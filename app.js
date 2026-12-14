@@ -3,6 +3,8 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -201,14 +203,52 @@ function getSafeAvatar(url, name) {
 // =========================================================================
 // 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
 // =========================================================================
+function isMobileBrowser() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+}
+
+getRedirectResult(auth).catch((err) => {
+  const notice = document.getElementById("authNotice");
+  if (notice && err && err.message) {
+    notice.textContent = "Info login: " + (err.code || err.message);
+  }
+});
+
 document.getElementById("btnGoogleLogin").addEventListener("click", async () => {
   const notice = document.getElementById("authNotice");
-  notice.textContent = "Membuka login Google...";
+  notice.style.color = "#0f766e";
+  notice.textContent = "Membuka halaman login Google...";
+
   try {
+    if (isMobileBrowser()) {
+      await signInWithRedirect(auth, provider);
+      return;
+    }
     await signInWithPopup(auth, provider);
     notice.textContent = "";
   } catch (err) {
-    notice.textContent = "Login gagal: " + (err.message || err);
+    const code = err && err.code ? err.code : "";
+    if (
+      code === "auth/popup-blocked" ||
+      code === "auth/popup-closed-by-user" ||
+      code === "auth/cancelled-popup-request" ||
+      code === "auth/operation-not-supported-in-this-environment"
+    ) {
+      try {
+        notice.textContent = "Mengalihkan ke login Google...";
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirErr) {
+        notice.style.color = "#b91c1c";
+        notice.textContent = "Login gagal (" + (redirErr.code || redirErr.message || redirErr) + ")";
+        return;
+      }
+    }
+    notice.style.color = "#b91c1c";
+    notice.textContent =
+      "Login gagal (" +
+      (code || err.message || err) +
+      "). Jika muncul unauthorized-domain, tambahkan domain GitHub Pages ini ke Firebase Auth -> Authorized domains.";
   }
 });
 

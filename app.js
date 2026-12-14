@@ -150,6 +150,7 @@ let currentZoomScale = 1;
 let workspaceInitialized = false;
 let swRegistration = null;
 let toastTimer = null;
+let cachedNotifAssets = null;
 
 let unsubMyAtt = null;
 let unsubMyRep = null;
@@ -158,7 +159,7 @@ let unsubSpvAtt = null;
 let unsubSpvRep = null;
 
 // =========================================================================
-// 3. UTILITAS TANGGAL, JAM, SUARA & SERVICE WORKER NOTIFIKASI
+// 3. UTILITAS TANGGAL, JAM, SUARA & IKON NOTIFIKASI PROPORSIONAL
 // =========================================================================
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
@@ -167,6 +168,113 @@ if ("serviceWorker" in navigator) {
       swRegistration = reg;
     })
     .catch(() => {});
+}
+
+function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function getNotificationAssets() {
+  if (cachedNotifAssets) return cachedNotifAssets;
+
+  const candidates = [
+    "logo-CS-INHOUSE.webp",
+    "logo-CS-INKES.webp",
+    "logo-CS-INHOUSE.png",
+    "logo-CS-INKES.png",
+    "notif-icon.png"
+  ];
+
+  let logoImg = null;
+  for (const url of candidates) {
+    try {
+      logoImg = await loadImageElement(url);
+      if (logoImg && logoImg.width > 0 && logoImg.height > 0) break;
+    } catch (_) {}
+  }
+
+  if (!logoImg) {
+    cachedNotifAssets = { icon: "notif-icon.png", badge: "notif-badge.png" };
+    return cachedNotifAssets;
+  }
+
+  try {
+    // 1. Right-side notification icon: 256x256 square (1:1) with proportional padding so Android never squishes/stretches it
+    const iconSize = 256;
+    const iconCanvas = document.createElement("canvas");
+    iconCanvas.width = iconSize;
+    iconCanvas.height = iconSize;
+    const ictx = iconCanvas.getContext("2d");
+
+    ictx.fillStyle = "#ffffff";
+    ictx.beginPath();
+    ictx.roundRect(0, 0, iconSize, iconSize, 48);
+    ictx.fill();
+
+    const maxDraw = 204;
+    const scale = Math.min(maxDraw / logoImg.width, maxDraw / logoImg.height);
+    const dw = Math.round(logoImg.width * scale);
+    const dh = Math.round(logoImg.height * scale);
+    const dx = Math.round((iconSize - dw) / 2);
+    const dy = Math.round((iconSize - dh) / 2);
+    ictx.drawImage(logoImg, dx, dy, dw, dh);
+    const squareIconDataUrl = iconCanvas.toDataURL("image/png");
+
+    // 2. Left-side Android badge: 96x96 alpha-transparent monochrome white silhouette of logo-CS-INHOUSE
+    const badgeSize = 96;
+    const badgeCanvas = document.createElement("canvas");
+    badgeCanvas.width = badgeSize;
+    badgeCanvas.height = badgeSize;
+    const bctx = badgeCanvas.getContext("2d");
+
+    const bMax = 80;
+    const bScale = Math.min(bMax / logoImg.width, bMax / logoImg.height);
+    const bw = Math.round(logoImg.width * bScale);
+    const bh = Math.round(logoImg.height * bScale);
+    const bx = Math.round((badgeSize - bw) / 2);
+    const by = Math.round((badgeSize - bh) / 2);
+    bctx.drawImage(logoImg, bx, by, bw, bh);
+
+    const imgData = bctx.getImageData(0, 0, badgeSize, badgeSize);
+    const d = imgData.data;
+
+    // Sample corner pixel to detect if logo has a solid white/light background
+    const bgR = d[0], bgG = d[1], bgB = d[2], bgA = d[3];
+    const hasSolidBg = bgA > 200 && bgR > 220 && bgG > 220 && bgB > 220;
+
+    let visiblePixels = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
+      if (a < 40) {
+        d[i + 3] = 0;
+        continue;
+      }
+      if (hasSolidBg && r > 228 && g > 228 && b > 228) {
+        d[i + 3] = 0;
+        continue;
+      }
+      // Convert foreground logo pixel to crisp white for Android monochrome badge
+      d[i] = 255;
+      d[i + 1] = 255;
+      d[i + 2] = 255;
+      d[i + 3] = a;
+      visiblePixels++;
+    }
+    bctx.putImageData(imgData, 0, 0);
+
+    const badgeDataUrl = visiblePixels > 40 ? badgeCanvas.toDataURL("image/png") : "notif-badge.png";
+    cachedNotifAssets = { icon: squareIconDataUrl, badge: badgeDataUrl };
+    return cachedNotifAssets;
+  } catch (_) {
+    cachedNotifAssets = { icon: "notif-icon.png", badge: "notif-badge.png" };
+    return cachedNotifAssets;
+  }
 }
 
 function getTodayKey(dateObj = new Date()) {
@@ -269,13 +377,14 @@ document.getElementById("btnCloseToast").addEventListener("click", () => {
 
 async function showSystemNotification(title, body) {
   if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const assets = await getNotificationAssets();
   try {
     const reg = swRegistration || (await navigator.serviceWorker?.getRegistration());
     if (reg && reg.showNotification) {
       await reg.showNotification(title, {
         body: body,
-        icon: "logo-CS-INHOUSE.webp",
-        badge: "logo-CS-INHOUSE.webp",
+        icon: assets.icon,
+        badge: assets.badge,
         tag: "cs-inhouse-reminder",
         renotify: true
       });
@@ -284,7 +393,7 @@ async function showSystemNotification(title, body) {
   } catch (_) {}
 
   try {
-    new Notification(title, { body, icon: "logo-CS-INHOUSE.webp" });
+    new Notification(title, { body, icon: assets.icon, badge: assets.badge });
   } catch (_) {}
 }
 
@@ -372,6 +481,7 @@ onAuthStateChanged(auth, async (user) => {
     await loadOrCreateUserProfile(user);
     applyRoleAccess();
     updateNotifButtonState();
+    getNotificationAssets();
     initWorkspace();
   } catch (err) {
     console.error("Gagal inisialisasi sesi:", err);
@@ -417,18 +527,56 @@ async function loadOrCreateUserProfile(user) {
       createdAt: serverTimestamp()
     };
     await setDoc(userRef, currentProfile);
+    isSpvUser = allowedAsSpv;
+    syncShiftSelectOptions();
     openProfileModal();
   } else {
     currentProfile = snap.data();
     const expectedRole = allowedAsSpv ? "spv" : "staff";
+    const patch = {};
+
     if (currentProfile.role !== expectedRole) {
-      await setDoc(userRef, { role: expectedRole }, { merge: true });
+      patch.role = expectedRole;
       currentProfile.role = expectedRole;
+    }
+
+    // Jika akun non-SPV sebelumnya sempat memilih shift "Supervisor (SPV)", otomatis kembalikan ke shift reguler
+    if (!allowedAsSpv && currentProfile.shift === "Supervisor (SPV)") {
+      patch.shift = "Pagi (06:00 - 14:00)";
+      currentProfile.shift = "Pagi (06:00 - 14:00)";
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await setDoc(userRef, patch, { merge: true });
     }
   }
 
   isSpvUser = allowedAsSpv;
+  syncShiftSelectOptions();
   updateHeaderProfileUI();
+}
+
+function syncShiftSelectOptions() {
+  const shiftSelect = document.getElementById("profShiftSelect");
+  if (!shiftSelect) return;
+  let spvOpt = shiftSelect.querySelector('option[value="Supervisor (SPV)"]');
+
+  if (isSpvUser) {
+    if (!spvOpt) {
+      spvOpt = document.createElement("option");
+      spvOpt.value = "Supervisor (SPV)";
+      spvOpt.textContent = "Supervisor (SPV)";
+      spvOpt.id = "optShiftSpv";
+      shiftSelect.appendChild(spvOpt);
+    }
+  } else {
+    if (spvOpt) {
+      spvOpt.remove();
+    }
+    if (shiftSelect.value === "Supervisor (SPV)" || !shiftSelect.value) {
+      shiftSelect.value = "Pagi (06:00 - 14:00)";
+    }
+  }
 }
 
 function updateHeaderProfileUI() {
@@ -444,6 +592,7 @@ function updateHeaderProfileUI() {
 }
 
 function applyRoleAccess() {
+  syncShiftSelectOptions();
   const tabSpv = document.getElementById("tabSpv");
   const tabSettings = document.getElementById("tabSettings");
   const viewSpv = document.getElementById("viewSpv");
@@ -1208,6 +1357,7 @@ document.getElementById("btnCloseProfileModal").addEventListener("click", () => 
 });
 
 function openProfileModal() {
+  syncShiftSelectOptions();
   pendingProfilePhotoDataUrl = null;
   const modalAvatar = document.getElementById("profileModalAvatar");
   const fallbackSrc = getFallbackAvatar(currentProfile.name);
@@ -1216,7 +1366,12 @@ function openProfileModal() {
   };
   modalAvatar.src = getSafeAvatar(currentProfile.photoUrl || currentUser.photoURL, currentProfile.name);
   document.getElementById("profNameInput").value = currentProfile.name || "";
-  document.getElementById("profShiftSelect").value = currentProfile.shift || "Pagi (06:00 - 14:00)";
+
+  let initialShift = currentProfile.shift || "Pagi (06:00 - 14:00)";
+  if (!isSpvUser && initialShift === "Supervisor (SPV)") {
+    initialShift = "Pagi (06:00 - 14:00)";
+  }
+  document.getElementById("profShiftSelect").value = initialShift;
   document.getElementById("profZoneInput").value = currentProfile.zone || "";
   document.getElementById("profWaInput").value = currentProfile.whatsapp || "";
   document.getElementById("profileModal").classList.remove("hidden");
@@ -1268,9 +1423,14 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
       }
     }
 
+    let chosenShift = document.getElementById("profShiftSelect").value;
+    if (!isSpvUser && (chosenShift === "Supervisor (SPV)" || !chosenShift)) {
+      chosenShift = "Pagi (06:00 - 14:00)";
+    }
+
     const updates = {
       name: name,
-      shift: document.getElementById("profShiftSelect").value,
+      shift: chosenShift,
       zone: document.getElementById("profZoneInput").value.trim() || "Area Umum",
       whatsapp: document.getElementById("profWaInput").value.trim(),
       photoUrl: finalPhotoUrl,

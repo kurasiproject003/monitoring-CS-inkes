@@ -9,6 +9,24 @@
   <link rel="stylesheet" href="style.css" />
   <style>
     .hidden { display: none !important; }
+
+    /* OPSI C: Clean Border + Subtle Tint (Tanpa garis tebal di tepi kiri) */
+    .attendance-card {
+      border: 1px solid #cbd5e1 !important;
+      border-left: 1px solid #cbd5e1 !important;
+      border-radius: 16px !important;
+      background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%) !important;
+      box-shadow: 0 4px 16px rgba(15, 118, 110, 0.06) !important;
+    }
+
+    .reminder-banner {
+      border: 1px solid #fde68a !important;
+      border-left: 1px solid #fde68a !important;
+      border-radius: 16px !important;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef9c3 60%, #fffbeb 100%) !important;
+      box-shadow: 0 4px 16px rgba(217, 119, 6, 0.06) !important;
+    }
+
     .notif-active-btn {
       background: #dcfce7 !important;
       border-color: #16a34a !important;
@@ -33,8 +51,8 @@
       margin: 0 auto;
       background: #0f172a;
       color: #ffffff;
-      border-left: 4px solid #14b8a6;
-      border-radius: 12px;
+      border: 1px solid rgba(94, 234, 212, 0.35);
+      border-radius: 14px;
       padding: 14px 16px;
       box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
       z-index: 9999;
@@ -80,7 +98,7 @@
         <img
           src="logo-CS-INHOUSE.webp"
           alt="Logo CS In-House"
-          onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.png';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+          onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INKES.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.png';}else{this.style.display='none';}"
         />
       </div>
       <span class="badge-teal">CS IN-HOUSE • INKES WDH</span>
@@ -130,7 +148,7 @@
               src="logo-CS-INHOUSE.webp"
               alt="Logo CS In-House"
               class="brand-logo"
-              onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.png';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+              onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INKES.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.png';}else{this.style.display='none';}"
             />
             <div>
               <div class="brand-title">CS In-House InKes WDH</div>
@@ -161,7 +179,7 @@
           <img
             src="logo-CS-INHOUSE.webp"
             alt="Logo CS"
-            onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.png';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+            onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INKES.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.png';}else{this.style.display='none';}"
           />
           <div>
             <strong>Menu Navigasi</strong>
@@ -416,7 +434,7 @@
               <option value="Pagi (06:00 - 14:00)">Pagi (06:00 - 14:00)</option>
               <option value="Siang (13:00 - 21:00)">Siang (13:00 - 21:00)</option>
               <option value="Full / Event">Full / Event</option>
-              <option value="Supervisor (SPV)">Supervisor (SPV)</option>
+              <option value="Supervisor (SPV)" id="optShiftSpv">Supervisor (SPV)</option>
             </select>
           </div>
           <div class="form-group">

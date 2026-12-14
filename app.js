@@ -15,13 +15,12 @@ import {
   collection,
   query,
   where,
-  getDocs,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // =========================================================================
-// 1. KONFIGURASI FIREBASE (Sudah terhubung ke proyek monitoring-db057)
+// 1. KONFIGURASI FIREBASE (Terhubung ke proyek monitoring-db057)
 // =========================================================================
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
@@ -128,12 +127,13 @@ const app = initializeApp(FIREBASE_CONFIG);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
 
 let currentUser = null;
 let currentProfile = null;
 let isSpvUser = false;
 let systemConfig = {
-  gasUrl: "https://script.google.com/macros/s/AKfycbyvSbZ_vzKwKKX6hUjG3kcnJz3yWpl-kIAnCZSURHDK8-z7CgrerjYgAcBZLs3B1tqK/exec",
+  gasUrl: "https://script.google.com/macros/s/AKfycbyA7uIBmIYFDGHcXSrTdedwkD107b6e3g9ZvEeiGcdRAk_3L2qmMcSe0Zm25__C1HBb/exec",
   driveFolderUrl: "",
   spvEmails: [...DEFAULT_SPV_EMAILS]
 };
@@ -146,9 +146,16 @@ let spvReportsList = [];
 let selectedDetailUid = null;
 let lastNotifiedSlotId = "";
 let currentZoomScale = 1;
+let workspaceInitialized = false;
+
+let unsubMyAtt = null;
+let unsubMyRep = null;
+let unsubSpvUsers = null;
+let unsubSpvAtt = null;
+let unsubSpvRep = null;
 
 // =========================================================================
-// 3. UTILITAS TANGGAL & JAM
+// 3. UTILITAS TANGGAL, JAM & AVATAR CADANGAN
 // =========================================================================
 function getTodayKey(dateObj = new Date()) {
   const y = dateObj.getFullYear();
@@ -182,6 +189,16 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+function getFallbackAvatar(name) {
+  const initial = (String(name || "CS").trim()[0] || "C").toUpperCase();
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'><rect width='96' height='96' rx='48' fill='#0f766e'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='40' font-weight='bold' fill='#ffffff'>${initial}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function getSafeAvatar(url, name) {
+  return url && String(url).trim() ? url : getFallbackAvatar(name);
+}
+
 // =========================================================================
 // 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
 // =========================================================================
@@ -196,7 +213,14 @@ document.getElementById("btnGoogleLogin").addEventListener("click", async () => 
   }
 });
 
-document.getElementById("btnLogout").addEventListener("click", () => signOut(auth));
+document.getElementById("btnLogout").addEventListener("click", () => {
+  if (unsubMyAtt) unsubMyAtt();
+  if (unsubMyRep) unsubMyRep();
+  if (unsubSpvUsers) unsubSpvUsers();
+  if (unsubSpvAtt) unsubSpvAtt();
+  if (unsubSpvRep) unsubSpvRep();
+  signOut(auth);
+});
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
@@ -222,9 +246,9 @@ async function loadSystemConfig() {
     if (snap.exists()) {
       const data = snap.data();
       if (data.gasUrl) systemConfig.gasUrl = data.gasUrl;
-      if (data.driveFolderUrl) systemConfig.driveFolderUrl = data.driveFolderUrl;
+      if (data.driveFolderUrl !== undefined) systemConfig.driveFolderUrl = data.driveFolderUrl;
       if (Array.isArray(data.spvEmails) && data.spvEmails.length) {
-        systemConfig.spvEmails = data.spvEmails.map(e => e.toLowerCase().trim());
+        systemConfig.spvEmails = data.spvEmails.map((e) => e.toLowerCase().trim());
       }
     }
   } catch (err) {
@@ -265,8 +289,12 @@ async function loadOrCreateUserProfile(user) {
 }
 
 function updateHeaderProfileUI() {
-  const avatar = currentProfile.photoUrl || currentUser.photoURL || "";
-  document.getElementById("headerAvatar").src = avatar;
+  const avatarEl = document.getElementById("headerAvatar");
+  const fallback = getFallbackAvatar(currentProfile.name);
+  avatarEl.onerror = () => {
+    avatarEl.src = fallback;
+  };
+  avatarEl.src = getSafeAvatar(currentProfile.photoUrl || currentUser.photoURL, currentProfile.name);
   document.getElementById("headerUserName").textContent = currentProfile.name;
   document.getElementById("headerRoleBadge").textContent = isSpvUser ? "SPV / KOORDINATOR" : "PERSONIL CS";
   document.getElementById("greetingTitle").textContent = `Halo, ${currentProfile.name}!`;
@@ -293,8 +321,10 @@ function applyRoleAccess() {
 document.querySelectorAll(".nav-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".view-pane").forEach((p) => p.classList.remove("active", "hidden"));
-    document.querySelectorAll(".view-pane").forEach((p) => p.classList.add("hidden"));
+    document.querySelectorAll(".view-pane").forEach((p) => {
+      p.classList.remove("active");
+      p.classList.add("hidden");
+    });
 
     btn.classList.add("active");
     const target = document.getElementById(btn.dataset.view);
@@ -308,14 +338,18 @@ function initWorkspace() {
   document.getElementById("todayDateLabel").textContent = formatIndoDateFull(todayKey);
 
   const select = document.getElementById("reportSessionSelect");
-  select.innerHTML = WORKDAY_SESSIONS.map(
-    (s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`
-  ).join("");
+  if (!workspaceInitialized) {
+    select.innerHTML = WORKDAY_SESSIONS.map(
+      (s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`
+    ).join("");
+    select.addEventListener("change", () => renderSessionChecklist(select.value));
 
-  select.addEventListener("change", () => renderSessionChecklist(select.value));
-
-  updateLiveClockAndReminder(true);
-  setInterval(() => updateLiveClockAndReminder(false), 30000);
+    updateLiveClockAndReminder(true);
+    setInterval(() => updateLiveClockAndReminder(false), 30000);
+    workspaceInitialized = true;
+  } else {
+    updateLiveClockAndReminder(true);
+  }
 
   listenTodayAttendance();
   listenMyTodayReports();
@@ -323,8 +357,8 @@ function initWorkspace() {
   if (isSpvUser) {
     const spvDateInput = document.getElementById("spvDateFilter");
     spvDateInput.value = todayKey;
-    spvDateInput.addEventListener("change", () => loadSpvMonitoringData(spvDateInput.value));
-    document.getElementById("spvSearchInput").addEventListener("input", renderSpvStaffGrid);
+    spvDateInput.onchange = () => loadSpvMonitoringData(spvDateInput.value);
+    document.getElementById("spvSearchInput").oninput = renderSpvStaffGrid;
     loadSpvMonitoringData(todayKey);
   }
 }
@@ -405,9 +439,10 @@ function triggerBrowserReminder(title, body) {
 // 6. ABSENSI MASUK HARIAN
 // =========================================================================
 function listenTodayAttendance() {
+  if (unsubMyAtt) unsubMyAtt();
   const todayKey = getTodayKey();
   const attRef = doc(db, "attendance", `${todayKey}_${currentUser.uid}`);
-  onSnapshot(attRef, (snap) => {
+  unsubMyAtt = onSnapshot(attRef, (snap) => {
     const btn = document.getElementById("btnClockIn");
     const box = document.getElementById("clockInDisplay");
     const valEl = document.getElementById("clockInTimeValue");
@@ -530,7 +565,7 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
 
   btn.disabled = true;
   feedback.style.color = "#0f766e";
-  feedback.textContent = "⏳ Mengunggah foto ke Google Drive & menyimpan laporan...";
+  feedback.textContent = "⏳ Mengunggah foto & menyimpan laporan...";
 
   try {
     const now = new Date();
@@ -554,7 +589,15 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
           base64Data: pendingReportPhotoDataUrl
         })
       });
-      const result = await res.json();
+
+      const rawText = await res.text();
+      let result;
+      try {
+        result = JSON.parse(rawText);
+      } catch (_) {
+        throw new Error("Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'.");
+      }
+
       if (result.status === "success" && result.imageUrl) {
         finalImageUrl = result.imageUrl;
         driveFileUrl = result.driveUrl || "";
@@ -593,13 +636,14 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
 });
 
 function listenMyTodayReports() {
+  if (unsubMyRep) unsubMyRep();
   const todayKey = getTodayKey();
   const q = query(
     collection(db, "reports"),
     where("uid", "==", currentUser.uid),
     where("dateKey", "==", todayKey)
   );
-  onSnapshot(q, (snap) => {
+  unsubMyRep = onSnapshot(q, (snap) => {
     const items = [];
     snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
     items.sort((a, b) => (a.timeStr || "").localeCompare(b.timeStr || ""));
@@ -609,6 +653,11 @@ function listenMyTodayReports() {
   });
 }
 
+function getDriveFallbackUrl(url) {
+  const match = String(url || "").match(/drive\.google\.com\/thumbnail\?id=([-\w]+)/);
+  return match ? `https://lh3.googleusercontent.com/d/${match[1]}=w1200` : "";
+}
+
 function renderTimelineList(container, items) {
   if (!items.length) {
     container.innerHTML = `<div class="empty-state">Belum ada laporan pekerjaan pada tanggal ini.</div>`;
@@ -616,43 +665,56 @@ function renderTimelineList(container, items) {
   }
 
   container.innerHTML = items
-    .map(
-      (item) => `
-      <div class="report-item">
-        <img
-          src="${escapeHtml(item.photoUrl)}"
-          alt="Bukti Kerja"
-          class="report-thumb"
-          title="Ketuk untuk zoom in / perbesar"
-          onclick="window.openPhotoZoom('${escapeHtml(item.photoUrl)}', '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
-        />
-        <div class="report-body">
-          <div class="report-meta">
-            <span class="report-time">🕒 ${escapeHtml(item.timeStr)} WIB</span>
-            <span class="badge-teal">${escapeHtml(item.sessionLabel)}</span>
+    .map((item) => {
+      const fallbackUrl = getDriveFallbackUrl(item.photoUrl);
+      const onerrorAttr = fallbackUrl
+        ? `onerror="if(!this.dataset.f){this.dataset.f='1';this.src='${escapeHtml(fallbackUrl)}';}"`
+        : "";
+
+      return `
+        <div class="report-item">
+          <img
+            src="${escapeHtml(item.photoUrl)}"
+            ${onerrorAttr}
+            alt="Bukti Kerja"
+            class="report-thumb"
+            title="Ketuk untuk zoom in / perbesar"
+            onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
+          />
+          <div class="report-body">
+            <div class="report-meta">
+              <span class="report-time">🕒 ${escapeHtml(item.timeStr)} WIB</span>
+              <span class="badge-teal">${escapeHtml(item.sessionLabel)}</span>
+            </div>
+            <div class="report-area">Lokasi: ${escapeHtml(item.area)}</div>
+            <div class="report-tasks"><b>Tugas:</b> ${escapeHtml((item.tasks || []).join(", ") || "-")}</div>
+            <div class="report-note"><b>Keterangan:</b> ${escapeHtml(item.note || "-")}</div>
           </div>
-          <div class="report-area">Lokasi: ${escapeHtml(item.area)}</div>
-          <div class="report-tasks"><b>Tugas:</b> ${escapeHtml((item.tasks || []).join(", ") || "-")}</div>
-          <div class="report-note"><b>Keterangan:</b> ${escapeHtml(item.note || "-")}</div>
         </div>
-      </div>
-    `
-    )
+      `;
+    })
     .join("");
 }
 
 // =========================================================================
 // 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
 // =========================================================================
-async function loadSpvMonitoringData(dateKey) {
-  const usersSnap = await getDocs(collection(db, "users"));
-  allUsersMap = {};
-  usersSnap.forEach((d) => {
-    allUsersMap[d.id] = d.data();
+function loadSpvMonitoringData(dateKey) {
+  if (unsubSpvUsers) unsubSpvUsers();
+  if (unsubSpvAtt) unsubSpvAtt();
+  if (unsubSpvRep) unsubSpvRep();
+
+  unsubSpvUsers = onSnapshot(collection(db, "users"), (usersSnap) => {
+    allUsersMap = {};
+    usersSnap.forEach((d) => {
+      allUsersMap[d.id] = d.data();
+    });
+    renderSpvStaffGrid();
+    if (selectedDetailUid) openSpvPersonDetail(selectedDetailUid);
   });
 
   const attQuery = query(collection(db, "attendance"), where("dateKey", "==", dateKey));
-  onSnapshot(attQuery, (snap) => {
+  unsubSpvAtt = onSnapshot(attQuery, (snap) => {
     spvAttendanceMap = {};
     snap.forEach((d) => {
       const data = d.data();
@@ -663,7 +725,7 @@ async function loadSpvMonitoringData(dateKey) {
   });
 
   const repQuery = query(collection(db, "reports"), where("dateKey", "==", dateKey));
-  onSnapshot(repQuery, (snap) => {
+  unsubSpvRep = onSnapshot(repQuery, (snap) => {
     spvReportsList = [];
     snap.forEach((d) => spvReportsList.push({ id: d.id, ...d.data() }));
     renderSpvStaffGrid();
@@ -701,11 +763,13 @@ function renderSpvStaffGrid() {
       const att = spvAttendanceMap[u.uid];
       const userReports = spvReportsList.filter((r) => r.uid === u.uid);
       const isSelected = selectedDetailUid === u.uid;
+      const avatarSrc = getSafeAvatar(u.photoUrl, u.name);
+      const fallbackSrc = getFallbackAvatar(u.name);
 
       return `
         <div class="staff-card ${isSelected ? "selected" : ""}" onclick="window.selectStaffForDetail('${u.uid}')">
           <div class="staff-card-top">
-            <img src="${escapeHtml(u.photoUrl || "")}" alt="${escapeHtml(u.name)}" />
+            <img src="${escapeHtml(avatarSrc)}" onerror="this.src='${escapeHtml(fallbackSrc)}'" alt="${escapeHtml(u.name)}" />
             <div>
               <div class="staff-name">${escapeHtml(u.name)}</div>
               <div class="staff-sub">${escapeHtml(u.shift || "-")} • ${escapeHtml(u.zone || "-")}</div>
@@ -743,7 +807,13 @@ function openSpvPersonDetail(uid) {
     .filter((r) => r.uid === uid)
     .sort((a, b) => (a.timeStr || "").localeCompare(b.timeStr || ""));
 
-  document.getElementById("detailAvatar").src = user.photoUrl || "";
+  const detailAvatar = document.getElementById("detailAvatar");
+  const fallbackSrc = getFallbackAvatar(user.name);
+  detailAvatar.onerror = () => {
+    detailAvatar.src = fallbackSrc;
+  };
+  detailAvatar.src = getSafeAvatar(user.photoUrl, user.name);
+
   document.getElementById("detailName").textContent = user.name;
   document.getElementById("detailShiftBadge").textContent = user.shift || "Personil";
   document.getElementById("detailMeta").textContent = `Zona: ${user.zone || "-"} • ${user.email || "-"}`;
@@ -780,7 +850,12 @@ document.getElementById("btnCloseProfileModal").addEventListener("click", () => 
 
 function openProfileModal() {
   pendingProfilePhotoDataUrl = null;
-  document.getElementById("profileModalAvatar").src = currentProfile.photoUrl || currentUser.photoURL || "";
+  const modalAvatar = document.getElementById("profileModalAvatar");
+  const fallbackSrc = getFallbackAvatar(currentProfile.name);
+  modalAvatar.onerror = () => {
+    modalAvatar.src = fallbackSrc;
+  };
+  modalAvatar.src = getSafeAvatar(currentProfile.photoUrl || currentUser.photoURL, currentProfile.name);
   document.getElementById("profNameInput").value = currentProfile.name || "";
   document.getElementById("profShiftSelect").value = currentProfile.shift || "Pagi (06:00 - 14:00)";
   document.getElementById("profZoneInput").value = currentProfile.zone || "";

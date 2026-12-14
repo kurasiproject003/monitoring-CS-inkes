@@ -200,55 +200,56 @@ function getSafeAvatar(url, name) {
   return url && String(url).trim() ? url : getFallbackAvatar(name);
 }
 
+function parseJsonSafe(rawText, fallbackMsg) {
+  try {
+    return JSON.parse(rawText);
+  } catch (_) {
+    throw new Error(fallbackMsg);
+  }
+}
+
 // =========================================================================
 // 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
 // =========================================================================
-function isMobileBrowser() {
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
-}
-
-getRedirectResult(auth).catch((err) => {
-  const notice = document.getElementById("authNotice");
-  if (notice && err && err.message) {
-    notice.textContent = "Info login: " + (err.code || err.message);
-  }
-});
-
 document.getElementById("btnGoogleLogin").addEventListener("click", async () => {
   const notice = document.getElementById("authNotice");
+  const btn = document.getElementById("btnGoogleLogin");
+  btn.disabled = true;
   notice.style.color = "#0f766e";
-  notice.textContent = "Membuka halaman login Google...";
+  notice.textContent = "Membuka login Google...";
 
   try {
-    if (isMobileBrowser()) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
     await signInWithPopup(auth, provider);
     notice.textContent = "";
   } catch (err) {
-    const code = err && err.code ? err.code : "";
+    const code = err?.code || "";
     if (
       code === "auth/popup-blocked" ||
       code === "auth/popup-closed-by-user" ||
-      code === "auth/cancelled-popup-request" ||
-      code === "auth/operation-not-supported-in-this-environment"
+      code === "auth/cancelled-popup-request"
     ) {
+      notice.textContent = "Mengalihkan ke halaman login Google...";
       try {
-        notice.textContent = "Mengalihkan ke login Google...";
         await signInWithRedirect(auth, provider);
         return;
       } catch (redirErr) {
         notice.style.color = "#b91c1c";
-        notice.textContent = "Login gagal (" + (redirErr.code || redirErr.message || redirErr) + ")";
-        return;
+        notice.textContent = "Login gagal: " + (redirErr.code || redirErr.message || redirErr);
       }
+    } else {
+      notice.style.color = "#b91c1c";
+      notice.textContent = "Login gagal: " + (code || err.message || err);
     }
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+getRedirectResult(auth).catch((err) => {
+  const notice = document.getElementById("authNotice");
+  if (notice && err) {
     notice.style.color = "#b91c1c";
-    notice.textContent =
-      "Login gagal (" +
-      (code || err.message || err) +
-      "). Jika muncul unauthorized-domain, tambahkan domain GitHub Pages ini ke Firebase Auth -> Authorized domains.";
+    notice.textContent = "Gagal memproses login Google: " + (err.code || err.message || err);
   }
 });
 
@@ -264,6 +265,8 @@ document.getElementById("btnLogout").addEventListener("click", () => {
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     currentUser = null;
+    currentProfile = null;
+    isSpvUser = false;
     document.getElementById("authScreen").classList.remove("hidden");
     document.getElementById("appShell").classList.add("hidden");
     return;
@@ -273,10 +276,15 @@ onAuthStateChanged(auth, async (user) => {
   document.getElementById("authScreen").classList.add("hidden");
   document.getElementById("appShell").classList.remove("hidden");
 
-  await loadSystemConfig();
-  await loadOrCreateUserProfile(user);
-  applyRoleAccess();
-  initWorkspace();
+  try {
+    await loadSystemConfig();
+    await loadOrCreateUserProfile(user);
+    applyRoleAccess();
+    initWorkspace();
+  } catch (err) {
+    console.error("Gagal inisialisasi sesi:", err);
+    alert("Terjadi kendala saat memuat data akun (" + (err.code || err.message || err) + ").");
+  }
 });
 
 async function loadSystemConfig() {
@@ -287,7 +295,7 @@ async function loadSystemConfig() {
       if (data.gasUrl) systemConfig.gasUrl = data.gasUrl;
       if (data.driveFolderUrl !== undefined) systemConfig.driveFolderUrl = data.driveFolderUrl;
       if (Array.isArray(data.spvEmails) && data.spvEmails.length) {
-        systemConfig.spvEmails = data.spvEmails.map((e) => e.toLowerCase().trim());
+        systemConfig.spvEmails = data.spvEmails.map((e) => e.toLowerCase().trim()).filter(Boolean);
       }
     }
   } catch (err) {
@@ -298,32 +306,35 @@ async function loadSystemConfig() {
 async function loadOrCreateUserProfile(user) {
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
-  const emailLower = (user.email || "").toLowerCase();
-  const emailIsSpv = systemConfig.spvEmails.includes(emailLower);
+  const emailLower = (user.email || "").toLowerCase().trim();
+  const emailIsDefaultSpv = DEFAULT_SPV_EMAILS.includes(emailLower);
+  const emailIsConfigSpv = systemConfig.spvEmails.includes(emailLower);
 
   if (!snap.exists()) {
+    const initialRole = emailIsDefaultSpv || emailIsConfigSpv ? "spv" : "staff";
     currentProfile = {
       uid: user.uid,
-      name: user.displayName || emailLower.split("@")[0],
+      name: user.displayName || emailLower.split("@")[0] || "Personil",
       email: user.email || "",
       photoUrl: user.photoURL || "",
-      shift: emailIsSpv ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
-      zone: emailIsSpv ? "Seluruh Gedung" : "Area Umum",
+      shift: initialRole === "spv" ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
+      zone: initialRole === "spv" ? "Seluruh Gedung" : "Area Umum",
       whatsapp: "",
-      role: emailIsSpv ? "spv" : "staff",
+      role: initialRole,
       createdAt: serverTimestamp()
     };
     await setDoc(userRef, currentProfile);
     openProfileModal();
   } else {
     currentProfile = snap.data();
-    if (emailIsSpv && currentProfile.role !== "spv") {
-      currentProfile.role = "spv";
+    const shouldPromoteToSpv = (emailIsDefaultSpv || emailIsConfigSpv) && currentProfile.role !== "spv";
+    if (shouldPromoteToSpv) {
       await setDoc(userRef, { role: "spv" }, { merge: true });
+      currentProfile.role = "spv";
     }
   }
 
-  isSpvUser = currentProfile.role === "spv" || emailIsSpv;
+  isSpvUser = emailIsDefaultSpv || currentProfile.role === "spv";
   updateHeaderProfileUI();
 }
 
@@ -563,7 +574,7 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
   } catch (err) {
     btn.disabled = false;
     btn.textContent = "✅ Absen Masuk Sekarang";
-    alert("Gagal mencatat absen: " + (err.message || err));
+    alert("Gagal mencatat absen: " + (err.code || err.message || err));
   }
 });
 
@@ -679,12 +690,10 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       });
 
       const rawText = await res.text();
-      let result;
-      try {
-        result = JSON.parse(rawText);
-      } catch (_) {
-        throw new Error("Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'.");
-      }
+      const result = parseJsonSafe(
+        rawText,
+        "Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'."
+      );
 
       if (result.status === "success" && result.imageUrl) {
         finalImageUrl = result.imageUrl;
@@ -717,7 +726,7 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
     feedback.textContent = "✅ Laporan berhasil dikirim dan tercatat di dashboard SPV!";
   } catch (err) {
     feedback.style.color = "#b91c1c";
-    feedback.textContent = "❌ Gagal mengirim laporan: " + (err.message || err);
+    feedback.textContent = "❌ Gagal mengirim laporan: " + (err.code || err.message || err);
   } finally {
     btn.disabled = false;
   }
@@ -990,7 +999,8 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
               base64Data: pendingProfilePhotoDataUrl
             })
           });
-          const r = await res.json();
+          const rawText = await res.text();
+          const r = parseJsonSafe(rawText, "Respon GAS tidak valid.");
           if (r.status === "success" && r.imageUrl) finalPhotoUrl = r.imageUrl;
         } catch (_) {}
       }
@@ -1003,13 +1013,16 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
       whatsapp: document.getElementById("profWaInput").value.trim(),
       photoUrl: finalPhotoUrl
     };
+    if (isSpvUser) {
+      updates.role = "spv";
+    }
 
     await setDoc(doc(db, "users", currentUser.uid), updates, { merge: true });
     currentProfile = { ...currentProfile, ...updates };
     updateHeaderProfileUI();
     document.getElementById("profileModal").classList.add("hidden");
   } catch (err) {
-    alert("Gagal menyimpan profil: " + (err.message || err));
+    alert("Gagal menyimpan profil: " + (err.code || err.message || err));
   } finally {
     btn.disabled = false;
     btn.textContent = "Simpan Profil";

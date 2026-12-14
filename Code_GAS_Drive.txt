@@ -31,11 +31,14 @@ function doPost(e) {
 
     const base64Str = String(data.base64Data || '').replace(/^data:[^;]+;base64,/, '');
     if (!base64Str) {
-      return jsonResponse({ status: 'error', message: 'Data gambar kosong.' });
+      return jsonResponse({ status: 'error', message: 'Data file kosong.' });
     }
 
     const mimeType = data.mimeType || 'image/jpeg';
-    const fileName = sanitizeName(data.fileName || ('foto_' + new Date().getTime() + '.jpg'));
+    const isZip = mimeType === 'application/zip' || String(data.fileName || '').toLowerCase().endsWith('.zip');
+    const defaultExt = isZip ? '.zip' : '.jpg';
+    const fileName = sanitizeName(data.fileName || ('bukti_' + new Date().getTime() + defaultExt));
+
     const bytes = Utilities.base64Decode(base64Str);
     const blob = Utilities.newBlob(bytes, mimeType, fileName);
 
@@ -44,7 +47,7 @@ function doPost(e) {
 
     const fileId = file.getId();
     const sizeParam = data.isProfilePhoto ? 'w400' : 'w1200';
-    const imageUrl = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam;
+    const imageUrl = isZip ? '' : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
 
     return jsonResponse({
       status: 'success',

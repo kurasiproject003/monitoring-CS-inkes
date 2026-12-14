@@ -742,6 +742,12 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       const att = pendingReportAttachments[i];
       feedback.textContent = `⏳ Mengunggah ${i + 1}/${pendingReportAttachments.length}: ${att.name}...`;
 
+      if (att.kind === "zip" && (!systemConfig.gasUrl || !systemConfig.driveFolderUrl)) {
+        throw new Error(
+          "Untuk mengirim file ZIP, pastikan SPV sudah mengisi Link Folder Induk Google Drive di menu Pengaturan Sistem."
+        );
+      }
+
       let finalUrl = att.dataUrl;
       let driveUrl = "";
 

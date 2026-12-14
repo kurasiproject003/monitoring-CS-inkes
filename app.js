@@ -21,19 +21,20 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // =========================================================================
-// 1. KONFIGURASI FIREBASE (Ganti dengan konfigurasi proyek Firebase Anda)
+// 1. KONFIGURASI FIREBASE (Sudah terhubung ke proyek monitoring-db057)
 // =========================================================================
 const FIREBASE_CONFIG = {
-  apiKey: "GANTI_DENGAN_API_KEY_FIREBASE",
-  authDomain: "GANTI_DENGAN_PROJECT_ID.firebaseapp.com",
-  projectId: "GANTI_DENGAN_PROJECT_ID",
-  storageBucket: "GANTI_DENGAN_PROJECT_ID.appspot.com",
-  messagingSenderId: "GANTI_DENGAN_SENDER_ID",
-  appId: "GANTI_DENGAN_APP_ID"
+  apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
+  authDomain: "monitoring-db057.firebaseapp.com",
+  projectId: "monitoring-db057",
+  storageBucket: "monitoring-db057.firebasestorage.app",
+  messagingSenderId: "1022876805782",
+  appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
 };
 
 // Email default yang otomatis mendapat hak akses SPV saat pertama kali login
 const DEFAULT_SPV_EMAILS = [
+  "khusnuladim3@gmail.com",
   "khusnuladim@gmail.com"
 ];
 
@@ -250,7 +251,6 @@ async function loadOrCreateUserProfile(user) {
       createdAt: serverTimestamp()
     };
     await setDoc(userRef, currentProfile);
-    // Tampilkan modal profil agar personil baru melengkapi nama & shift
     openProfileModal();
   } else {
     currentProfile = snap.data();
@@ -307,7 +307,6 @@ function initWorkspace() {
   const todayKey = getTodayKey();
   document.getElementById("todayDateLabel").textContent = formatIndoDateFull(todayKey);
 
-  // Isi pilihan sesi jadwal
   const select = document.getElementById("reportSessionSelect");
   select.innerHTML = WORKDAY_SESSIONS.map(
     (s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`
@@ -540,7 +539,6 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
     let finalImageUrl = pendingReportPhotoDataUrl;
     let driveFileUrl = "";
 
-    // Upload ke Google Drive jika URL GAS & Folder Induk sudah diatur oleh SPV
     if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
       const safeFileName = `${timeStr.replace(":", "-")}_${currentProfile.name}_${area}.jpg`;
       const res = await fetch(systemConfig.gasUrl, {
@@ -580,7 +578,6 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       createdAt: serverTimestamp()
     });
 
-    // Reset form
     document.getElementById("reportAreaInput").value = "";
     document.getElementById("reportNoteInput").value = "";
     document.getElementById("btnClearReportPhoto").click();
@@ -648,14 +645,12 @@ function renderTimelineList(container, items) {
 // 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
 // =========================================================================
 async function loadSpvMonitoringData(dateKey) {
-  // 1. Ambil semua profil personil
   const usersSnap = await getDocs(collection(db, "users"));
   allUsersMap = {};
   usersSnap.forEach((d) => {
     allUsersMap[d.id] = d.data();
   });
 
-  // 2. Pantau absensi tanggal terpilih secara real-time
   const attQuery = query(collection(db, "attendance"), where("dateKey", "==", dateKey));
   onSnapshot(attQuery, (snap) => {
     spvAttendanceMap = {};
@@ -667,7 +662,6 @@ async function loadSpvMonitoringData(dateKey) {
     if (selectedDetailUid) openSpvPersonDetail(selectedDetailUid);
   });
 
-  // 3. Pantau seluruh laporan foto tanggal terpilih secara real-time
   const repQuery = query(collection(db, "reports"), where("dateKey", "==", dateKey));
   onSnapshot(repQuery, (snap) => {
     spvReportsList = [];

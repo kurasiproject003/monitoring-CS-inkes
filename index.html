@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
+  <link rel="icon" type="image/png" href="Picsart_26-11-02_07-27-49-998.png" />
+  <link rel="apple-touch-icon" href="Picsart_26-11-02_07-27-49-998.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ==================== LAYAR LOGIN GOOGLE ==================== -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-logos">
+        <img src="LOGO%20INKES%20PNG.png" alt="Logo InKes" onerror="this.style.display='none'" />
+        <img src="Picsart_26-11-02_07-27-49-998.png" alt="Logo CS" onerror="this.style.display='none'" />
+      </div>
+      <span class="badge-teal">CS IN-HOUSE • INKES WDH</span>
+      <h1>Panduan & Monitoring Kerja Rutin</h1>
+      <p class="auth-desc">
+        Sistem pengingat jadwal kerja harian, absensi masuk, dan pelaporan bukti foto per personil secara real-time.
+      </p>
+
+      <button type="button" id="btnGoogleLogin" class="btn-google">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+        </svg>
+        <span>Masuk / Buat Akun dengan Google</span>
+      </button>
+
+      <div id="authNotice" class="auth-notice"></div>
+    </div>
+  </section>
+
+  <!-- ==================== APLIKASI UTAMA ==================== -->
+  <div id="appShell" class="app-shell hidden">
+
+    <!-- HEADER ATAS -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand-box">
+          <img src="Picsart_26-11-02_07-27-49-998.png" alt="Logo" class="brand-logo" onerror="this.style.display='none'" />
+          <div>
+            <div class="brand-title">CS In-House InKes WDH</div>
+            <div class="brand-sub" id="liveClockLabel">Memuat waktu...</div>
+          </div>
+        </div>
+
+        <div class="user-chip-wrap">
+          <button type="button" id="btnEnableNotif" class="btn-icon" title="Aktifkan Pengingat Suara/Notifikasi">🔔</button>
+          <button type="button" id="btnOpenProfile" class="user-chip" title="Edit Profil & Foto">
+            <img id="headerAvatar" src="" alt="Profil" />
+            <div class="user-chip-info">
+              <span id="headerUserName">Personil</span>
+              <small id="headerRoleBadge" class="role-tag">PERSONIL</small>
+            </div>
+          </button>
+          <button type="button" id="btnLogout" class="btn-outline-sm">Keluar</button>
+        </div>
+      </div>
+
+      <!-- NAVIGASI TAB -->
+      <nav class="nav-tabs">
+        <div class="nav-tabs-inner">
+          <button type="button" class="nav-tab active" data-view="viewKerja" id="tabKerja">📋 Jadwal & Laporan Saya</button>
+          <button type="button" class="nav-tab hidden" data-view="viewSpv" id="tabSpv">👥 Monitoring Tim (SPV)</button>
+          <button type="button" class="nav-tab hidden" data-view="viewSettings" id="tabSettings">⚙️ Pengaturan Sistem</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container">
+
+      <!-- ==================== VIEW 1: WORKSPACE PERSONIL ==================== -->
+      <section id="viewKerja" class="view-pane active">
+
+        <!-- KARTU ABSENSI MASUK HARIAN -->
+        <div class="card attendance-card">
+          <div class="attendance-left">
+            <div class="date-pill" id="todayDateLabel">Hari Ini</div>
+            <h2 id="greetingTitle">Halo, Personil!</h2>
+            <p id="attendanceStatusText" class="muted-text">Anda belum melakukan absen masuk hari ini.</p>
+          </div>
+          <div class="attendance-right">
+            <div id="clockInDisplay" class="clock-in-box hidden">
+              <span>Jam Masuk</span>
+              <strong id="clockInTimeValue">--:--</strong>
+            </div>
+            <button type="button" id="btnClockIn" class="btn-primary">✅ Absen Masuk Sekarang</button>
+          </div>
+        </div>
+
+        <!-- BANNER PENGINGAT SESI AKTIF OTOMATIS -->
+        <div id="activeSessionBanner" class="reminder-banner">
+          <div class="reminder-icon">⏰</div>
+          <div class="reminder-body">
+            <div class="reminder-label">JADWAL RUTIN AKTIF SAAT INI</div>
+            <h3 id="activeSessionTitle">Memeriksa jadwal...</h3>
+            <p id="activeSessionDesc">Menyesuaikan dengan jam operasional CS In-House.</p>
+          </div>
+        </div>
+
+        <!-- FORM UPLOAD LAPORAN KERJA -->
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h3>📸 Kirim Laporan Bukti Kerja</h3>
+              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti.</p>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="reportSessionSelect">Sesi Jadwal Kerja</label>
+              <select id="reportSessionSelect"></select>
+            </div>
+            <div class="form-group">
+              <label for="reportAreaInput">Lokasi / Lantai Spesifik</label>
+              <input type="text" id="reportAreaInput" placeholder="Contoh: Koridor Lt.3, Toilet Lt.8, Lift A1, B2..." />
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label>Checklist Pekerjaan pada Sesi Ini</label>
+            <div id="sessionChecklistBox" class="checklist-grid"></div>
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label for="reportNoteInput">Keterangan Pekerjaan / Temuan Kerusakan</label>
+            <textarea id="reportNoteInput" rows="2" placeholder="Contoh: Pembersihan rutin selesai, kondisi lift & lampu aman (atau catat jika ada kendala)."></textarea>
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label>Foto Bukti Pekerjaan (Kamera / Galeri)</label>
+            <div class="upload-box">
+              <input type="file" id="reportPhotoInput" accept="image/*" hidden />
+              <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih / Ambil Foto Bukti</button>
+              <span id="reportPhotoName" class="muted-text">Belum ada foto dipilih</span>
+            </div>
+            <div id="reportPhotoPreviewWrap" class="preview-box hidden">
+              <img id="reportPhotoPreview" src="" alt="Preview Bukti" />
+              <button type="button" id="btnClearReportPhoto" class="btn-danger-sm">Hapus Foto</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btnSubmitReport" class="btn-primary btn-block">🚀 Kirim Laporan ke SPV & Google Drive</button>
+          </div>
+          <div id="submitProgressText" class="status-feedback"></div>
+        </div>
+
+        <!-- RIWAYAT LAPORAN SAYA HARI INI -->
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h3>🗂️ Laporan Saya Hari Ini</h3>
+              <p class="muted-text">Daftar foto dan keterangan yang sudah Anda kirim hari ini.</p>
+            </div>
+            <span id="myReportCountBadge" class="badge-teal">0 Laporan</span>
+          </div>
+          <div id="myReportsList" class="timeline-list">
+            <div class="empty-state">Belum ada laporan dikirim hari ini.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: DASHBOARD MONITORING SPV ==================== -->
+      <section id="viewSpv" class="view-pane hidden">
+
+        <!-- FILTER TANGGAL & RINGKASAN -->
+        <div class="card">
+          <div class="spv-toolbar">
+            <div>
+              <h2>Dashboard Monitoring Personil</h2>
+              <p class="muted-text">Klik kartu nama personil (misalnya <b>Syahroni</b>) untuk melihat jam absen masuk dan detail foto kerjanya.</p>
+            </div>
+            <div class="date-filter-box">
+              <label for="spvDateFilter">Tanggal Monitoring</label>
+              <input type="date" id="spvDateFilter" />
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Total Personil</span>
+              <strong id="kpiTotalStaff">0</strong>
+            </div>
+            <div class="kpi-card kpi-green">
+              <span class="kpi-label">Sudah Absen Masuk</span>
+              <strong id="kpiPresentStaff">0</strong>
+            </div>
+            <div class="kpi-card kpi-amber">
+              <span class="kpi-label">Belum Absen</span>
+              <strong id="kpiAbsentStaff">0</strong>
+            </div>
+            <div class="kpi-card kpi-teal">
+              <span class="kpi-label">Total Laporan Foto</span>
+              <strong id="kpiTotalReports">0</strong>
+            </div>
+          </div>
+
+          <div class="search-bar-row">
+            <input type="text" id="spvSearchInput" placeholder="🔍 Cari nama personil atau zona lantai..." />
+          </div>
+        </div>
+
+        <!-- DAFTAR KARTU PERSONIL -->
+        <div id="spvStaffGrid" class="staff-grid">
+          <div class="empty-state">Memuat data personil...</div>
+        </div>
+
+        <!-- PANEL DETAIL PERSONIL TERPILIH -->
+        <div id="spvDetailCard" class="card detail-panel hidden">
+          <div class="detail-header">
+            <div class="detail-person-info">
+              <img id="detailAvatar" src="" alt="Foto Profil" />
+              <div>
+                <div class="detail-name-row">
+                  <h3 id="detailName">Nama Personil</h3>
+                  <span id="detailShiftBadge" class="badge-teal">Shift</span>
+                </div>
+                <p id="detailMeta" class="muted-text">Zona • Email</p>
+                <div id="detailAttendancePill" class="attendance-pill">Absen Masuk: --:--</div>
+              </div>
+            </div>
+            <div class="detail-actions">
+              <button type="button" id="btnDetailWaRemind" class="btn-wa">💬 Ingatkan via WA</button>
+              <button type="button" id="btnCloseDetail" class="btn-outline-sm">Tutup Detail ✕</button>
+            </div>
+          </div>
+
+          <hr class="divider" />
+
+          <h4 style="margin-bottom:12px;">📸 Lini Masa Laporan Pekerjaan</h4>
+          <div id="detailTimelineList" class="timeline-list">
+            <div class="empty-state">Belum ada laporan pada tanggal ini.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: PENGATURAN SISTEM (SPV) ==================== -->
+      <section id="viewSettings" class="view-pane hidden">
+        <div class="card">
+          <h3>⚙️ Integrasi Google Drive & Hak Akses SPV</h3>
+          <p class="muted-text" style="margin-bottom:14px;">
+            Pengaturan di bawah tersimpan di server sehingga otomatis berlaku untuk seluruh personil yang login.
+          </p>
+
+          <div class="form-group">
+            <label for="cfgGasUrl">URL Web App Google Apps Script (/exec)</label>
+            <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/...../exec" />
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label for="cfgDriveFolder">Link / ID Folder Induk Google Drive (Arsip Monitoring)</label>
+            <input type="text" id="cfgDriveFolder" placeholder="https://drive.google.com/drive/folders/1aBcDeF..." />
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
+            <label for="cfgSpvEmails">Daftar Email dengan Akses SPV (pisahkan dengan koma)</label>
+            <input type="text" id="cfgSpvEmails" placeholder="khusnuladim@gmail.com, spv2@gmail.com" />
+          </div>
+
+          <div class="form-actions">
+            <button type="button" id="btnSaveSystemConfig" class="btn-primary">💾 Simpan Pengaturan Sistem</button>
+          </div>
+          <div id="cfgSaveFeedback" class="status-feedback"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODAL PROFIL & FOTO PROFIL PERSONIL ==================== -->
+  <div id="profileModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Profil Personil</h3>
+        <button type="button" id="btnCloseProfileModal" class="btn-outline-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="profile-avatar-edit">
+          <img id="profileModalAvatar" src="" alt="Avatar" />
+          <div>
+            <input type="file" id="profilePhotoInput" accept="image/*" hidden />
+            <button type="button" id="btnChangeProfilePhoto" class="btn-secondary btn-sm">📷 Ganti Foto Profil</button>
+            <p class="muted-text" style="margin-top:4px; font-size:0.78rem;">Bisa pakai foto Google bawaan atau unggah foto baru.</p>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:12px;">
+          <label for="profNameInput">Nama Lengkap / Panggilan Kerja</label>
+          <input type="text" id="profNameInput" placeholder="Contoh: Syahroni" />
+        </div>
+
+        <div class="form-grid" style="margin-top:10px;">
+          <div class="form-group">
+            <label for="profShiftSelect">Shift Utama</label>
+            <select id="profShiftSelect">
+              <option value="Pagi (06:00 - 14:00)">Pagi (06:00 - 14:00)</option>
+              <option value="Siang (13:00 - 21:00)">Siang (13:00 - 21:00)</option>
+              <option value="Full / Event">Full / Event</option>
+              <option value="Supervisor (SPV)">Supervisor (SPV)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="profZoneInput">Zona / Area Tugas</label>
+            <input type="text" id="profZoneInput" placeholder="Contoh: Lt.1 - Lt.4 & Lift" />
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top:10px;">
+          <label for="profWaInput">Nomor WhatsApp (untuk pengingat cepat)</label>
+          <input type="tel" id="profWaInput" placeholder="Contoh: 081234567890" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="btnSaveProfile" class="btn-primary btn-block">Simpan Profil</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL ZOOM IN / ZOOM OUT FOTO ==================== -->
+  <div id="photoZoomModal" class="zoom-modal hidden">
+    <div class="zoom-toolbar">
+      <div id="photoZoomTitle" class="zoom-title">Preview Foto</div>
+      <div class="zoom-controls">
+        <button type="button" id="btnZoomOut">- Zoom Out</button>
+        <span id="photoZoomLevel">100%</span>
+        <button type="button" id="btnZoomIn">+ Zoom In</button>
+        <button type="button" id="btnZoomReset">Reset</button>
+        <button type="button" id="btnZoomClose" class="btn-zoom-close">Tutup &times;</button>
+      </div>
+    </div>
+    <div id="photoZoomViewport" class="zoom-viewport">
+      <img id="photoZoomImg" src="" alt="Zoom Preview" />
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

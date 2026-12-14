@@ -1,0 +1,97 @@
+/**
+ * Google Apps Script — Backend Penyimpanan Foto Monitoring CS-Inhouse InKes WDH
+ * Cara Deploy:
+ * 1. Buka https://script.google.com -> Proyek Baru -> tempel kode ini.
+ * 2. Klik Terapkan (Deploy) -> Deployment baru -> Jenis: Aplikasi web (Web app).
+ * 3. Jalankan sebagai: Saya (Me) | Yang memiliki akses: Siapa saja (Anyone).
+ * 4. Salin URL Web App (/exec) dan tempel di menu Pengaturan SPV pada aplikasi web.
+ */
+
+function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', service: 'CS-Inhouse Monitoring Drive Bridge' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const raw = e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const data = JSON.parse(raw);
+
+    const parentId = extractFolderId(data.parentFolderUrl);
+    if (!parentId) {
+      return jsonResponse({ status: 'error', message: 'Link atau ID Folder Induk Google Drive belum diatur oleh SPV.' });
+    }
+
+    const rootFolder = DriveApp.getFolderById(parentId);
+    let targetFolder;
+
+    if (data.isProfilePhoto) {
+      targetFolder = getOrCreateSubFolder(rootFolder, '_Foto_Profil_Personil');
+    } else {
+      const monthName = sanitizeName(data.monthFolder || 'Arsip_Bulanan');
+      const dateName = sanitizeName(data.dateFolder || 'Tanggal_Tidak_Diketahui');
+      const personName = sanitizeName(data.personName || 'Personil');
+
+      const monthFolder = getOrCreateSubFolder(rootFolder, monthName);
+      const dateFolder = getOrCreateSubFolder(monthFolder, dateName);
+      targetFolder = getOrCreateSubFolder(dateFolder, personName);
+    }
+
+    const base64Str = String(data.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!base64Str) {
+      return jsonResponse({ status: 'error', message: 'Data gambar kosong.' });
+    }
+
+    const mimeType = data.mimeType || 'image/jpeg';
+    const fileName = sanitizeName(data.fileName || ('foto_' + new Date().getTime() + '.jpg'));
+    const bytes = Utilities.base64Decode(base64Str);
+    const blob = Utilities.newBlob(bytes, mimeType, fileName);
+
+    const file = targetFolder.createFile(blob);
+    // Atur izin lihat agar foto langsung muncul mulus di Dashboard Monitoring SPV
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+    const fileId = file.getId();
+    const sizeParam = data.isProfilePhoto ? 'w400' : 'w1200';
+    const imageUrl = 'https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam;
+
+    return jsonResponse({
+      status: 'success',
+      fileId: fileId,
+      imageUrl: imageUrl,
+      driveUrl: file.getUrl(),
+      folderPath: targetFolder.getName()
+    });
+  } catch (err) {
+    return jsonResponse({ status: 'error', message: err.message || String(err) });
+  }
+}
+
+function extractFolderId(input) {
+  if (!input) return '';
+  const str = String(input).trim();
+  const match = str.match(/[-\w]{25,}/);
+  return match ? match[0] : '';
+}
+
+function getOrCreateSubFolder(parentFolder, name) {
+  const folders = parentFolder.getFoldersByName(name);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return parentFolder.createFolder(name);
+}
+
+function sanitizeName(name) {
+  return String(name || '')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}

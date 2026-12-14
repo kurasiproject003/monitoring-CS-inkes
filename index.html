@@ -10,7 +10,7 @@
 </head>
 <body>
 
-  <!-- ==================== LAYAR LOGIN GOOGLE ==================== -->
+  <!-- LAYAR LOGIN GOOGLE -->
   <section id="authScreen" class="auth-screen">
     <div class="auth-card">
       <div class="auth-logos">
@@ -45,7 +45,7 @@
     </div>
   </section>
 
-  <!-- ==================== APLIKASI UTAMA ==================== -->
+  <!-- APLIKASI UTAMA -->
   <div id="appShell" class="app-shell hidden">
 
     <!-- HEADER ATAS -->
@@ -127,10 +127,9 @@
 
     <main class="container">
 
-      <!-- ==================== VIEW 1: DASBOR UTAMA ==================== -->
+      <!-- VIEW 1: DASBOR UTAMA -->
       <section id="viewKerja" class="view-pane active">
 
-        <!-- KARTU ABSENSI MASUK HARIAN -->
         <div class="card attendance-card">
           <div class="attendance-left">
             <div class="date-pill" id="todayDateLabel">Hari Ini</div>
@@ -146,7 +145,6 @@
           </div>
         </div>
 
-        <!-- BANNER PENGINGAT SESI AKTIF OTOMATIS -->
         <div id="activeSessionBanner" class="reminder-banner">
           <div class="reminder-icon">⏰</div>
           <div class="reminder-body">
@@ -156,12 +154,11 @@
           </div>
         </div>
 
-        <!-- FORM UPLOAD LAPORAN KERJA -->
         <div class="card">
           <div class="card-header-row">
             <div>
               <h3>📸 Kirim Laporan Bukti Kerja</h3>
-              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti.</p>
+              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti atau file ZIP.</p>
             </div>
           </div>
 
@@ -187,15 +184,15 @@
           </div>
 
           <div class="form-group" style="margin-top:12px;">
-            <label>Foto Bukti Pekerjaan (Kamera / Galeri)</label>
+            <label>Foto Bukti Pekerjaan / File ZIP (Kamera / Galeri / File)</label>
             <div class="upload-box">
-              <input type="file" id="reportPhotoInput" accept="image/*" hidden />
-              <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih / Ambil Foto Bukti</button>
-              <span id="reportPhotoName" class="muted-text">Belum ada foto dipilih</span>
+              <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
+              <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih Foto atau File ZIP</button>
+              <span id="reportPhotoName" class="muted-text">Belum ada file dipilih</span>
             </div>
-            <div id="reportPhotoPreviewWrap" class="preview-box hidden">
-              <img id="reportPhotoPreview" src="" alt="Preview Bukti" />
-              <button type="button" id="btnClearReportPhoto" class="btn-danger-sm">Hapus Foto</button>
+            <div id="reportPhotoPreviewWrap" class="preview-box hidden" style="flex-wrap:wrap;">
+              <div id="reportMultiPreviewList" style="display:flex; gap:8px; flex-wrap:wrap; width:100%;"></div>
+              <button type="button" id="btnClearReportPhoto" class="btn-danger-sm">Hapus Pilihan</button>
             </div>
           </div>
 
@@ -205,7 +202,6 @@
           <div id="submitProgressText" class="status-feedback"></div>
         </div>
 
-        <!-- RIWAYAT LAPORAN SAYA HARI INI -->
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -220,10 +216,9 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 2: DASHBOARD MONITORING SPV ==================== -->
+      <!-- VIEW 2: DASHBOARD MONITORING SPV -->
       <section id="viewSpv" class="view-pane hidden">
 
-        <!-- FILTER TANGGAL & RINGKASAN -->
         <div class="card">
           <div class="spv-toolbar">
             <div>
@@ -260,12 +255,10 @@
           </div>
         </div>
 
-        <!-- DAFTAR KARTU PERSONIL -->
         <div id="spvStaffGrid" class="staff-grid">
           <div class="empty-state">Memuat data personil...</div>
         </div>
 
-        <!-- PANEL DETAIL PERSONIL TERPILIH -->
         <div id="spvDetailCard" class="card detail-panel hidden">
           <div class="detail-header">
             <div class="detail-person-info">
@@ -294,7 +287,7 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 3: PENGATURAN SISTEM (SPV) ==================== -->
+      <!-- VIEW 3: PENGATURAN SISTEM (SPV) -->
       <section id="viewSettings" class="view-pane hidden">
         <div class="card">
           <h3>⚙️ Integrasi Google Drive & Hak Akses SPV</h3>
@@ -327,7 +320,7 @@
     </main>
   </div>
 
-  <!-- ==================== MODAL PROFIL & FOTO PROFIL PERSONIL ==================== -->
+  <!-- MODAL PROFIL & FOTO PROFIL PERSONIL -->
   <div id="profileModal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-head">
@@ -376,7 +369,7 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL ZOOM IN / ZOOM OUT FOTO ==================== -->
+  <!-- MODAL ZOOM IN / ZOOM OUT FOTO -->
   <div id="photoZoomModal" class="zoom-modal hidden">
     <div class="zoom-toolbar">
       <div id="photoZoomTitle" class="zoom-title">Preview Foto</div>
@@ -396,5 +389,3 @@
   <script type="module" src="app.js"></script>
 </body>
 </html>
-
-```

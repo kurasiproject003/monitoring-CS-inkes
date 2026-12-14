@@ -1,33 +1,90 @@
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isSignedIn() {
-      return request.auth != null;
+function doGet(e) {
+  return ContentService
+    .createTextOutput(JSON.stringify({ status: 'ok', service: 'CS-Inhouse Monitoring Drive Bridge' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const raw = e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const data = JSON.parse(raw);
+
+    const parentId = extractFolderId(data.parentFolderUrl);
+    if (!parentId) {
+      return jsonResponse({ status: 'error', message: 'Link atau ID Folder Induk Google Drive belum diatur oleh SPV.' });
     }
-    function isSpv() {
-      return isSignedIn() && (
-        request.auth.token.email in ['khusnuladim3@gmail.com', 'khusnuladim@gmail.com'] ||
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'spv')
-      );
+
+    const rootFolder = DriveApp.getFolderById(parentId);
+    let targetFolder;
+
+    if (data.isProfilePhoto) {
+      targetFolder = getOrCreateSubFolder(rootFolder, '_Foto_Profil_Personil');
+    } else {
+      const monthName = sanitizeName(data.monthFolder || 'Arsip_Bulanan');
+      const dateName = sanitizeName(data.dateFolder || 'Tanggal_Tidak_Diketahui');
+      const personName = sanitizeName(data.personName || 'Personil');
+
+      const monthFolder = getOrCreateSubFolder(rootFolder, monthName);
+      const dateFolder = getOrCreateSubFolder(monthFolder, dateName);
+      targetFolder = getOrCreateSubFolder(dateFolder, personName);
     }
-    match /settings/{docId} {
-      allow read: if isSignedIn();
-      allow write: if isSpv();
+
+    const base64Str = String(data.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!base64Str) {
+      return jsonResponse({ status: 'error', message: 'Data file kosong.' });
     }
-    match /users/{userId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn() && (request.auth.uid == userId || isSpv());
-    }
-    match /attendance/{docId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isSpv();
-    }
-    match /reports/{reportId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if isSignedIn() && (resource.data.uid == request.auth.uid || isSpv());
-    }
+
+    const mimeType = data.mimeType || 'image/jpeg';
+    const isZip = mimeType === 'application/zip' || String(data.fileName || '').toLowerCase().endsWith('.zip');
+    const defaultExt = isZip ? '.zip' : '.jpg';
+    const fileName = sanitizeName(data.fileName || ('bukti_' + new Date().getTime() + defaultExt));
+
+    const bytes = Utilities.base64Decode(base64Str);
+    const blob = Utilities.newBlob(bytes, mimeType, fileName);
+
+    const file = targetFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+
+    const fileId = file.getId();
+    const sizeParam = data.isProfilePhoto ? 'w400' : 'w1200';
+    const imageUrl = isZip ? '' : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
+
+    return jsonResponse({
+      status: 'success',
+      fileId: fileId,
+      imageUrl: imageUrl,
+      driveUrl: file.getUrl(),
+      folderPath: targetFolder.getName()
+    });
+  } catch (err) {
+    return jsonResponse({ status: 'error', message: err.message || String(err) });
   }
+}
+
+function extractFolderId(input) {
+  if (!input) return '';
+  const str = String(input).trim();
+  const match = str.match(/[-\w]{25,}/);
+  return match ? match[0] : '';
+}
+
+function getOrCreateSubFolder(parentFolder, name) {
+  const folders = parentFolder.getFoldersByName(name);
+  if (folders.hasNext()) {
+    return folders.next();
+  }
+  return parentFolder.createFolder(name);
+}
+
+function sanitizeName(name) {
+  return String(name || '')
+    .replace(/[\\/:*?"<>|]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
 }

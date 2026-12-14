@@ -19,6 +19,9 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+// =========================================================================
+// 1. KONFIGURASI FIREBASE (Terhubung ke proyek monitoring-db057)
+// =========================================================================
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
   authDomain: "monitoring-db057.firebaseapp.com",
@@ -33,6 +36,9 @@ const DEFAULT_SPV_EMAILS = [
   "khusnuladim@gmail.com"
 ];
 
+// =========================================================================
+// 2. DATA JADWAL RUTIN (Panduan Kerja Workday CS In-House)
+// =========================================================================
 const WORKDAY_SESSIONS = [
   {
     id: "pagi-opening",
@@ -147,6 +153,9 @@ let unsubSpvUsers = null;
 let unsubSpvAtt = null;
 let unsubSpvRep = null;
 
+// =========================================================================
+// 3. UTILITAS TANGGAL, JAM & AVATAR CADANGAN
+// =========================================================================
 function getTodayKey(dateObj = new Date()) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -189,6 +198,9 @@ function getSafeAvatar(url, name) {
   return url && String(url).trim() ? url : getFallbackAvatar(name);
 }
 
+// =========================================================================
+// 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
+// =========================================================================
 document.getElementById("btnGoogleLogin").addEventListener("click", async () => {
   const notice = document.getElementById("authNotice");
   notice.textContent = "Membuka login Google...";
@@ -302,6 +314,9 @@ function applyRoleAccess() {
   }
 }
 
+// =========================================================================
+// 5. NAVIGASI SLIDE DRAWER (HAMBURGER) & PENGINGAT REAL-TIME
+// =========================================================================
 const leftDrawerEl = document.getElementById("leftDrawer");
 const drawerBackdropEl = document.getElementById("drawerBackdrop");
 
@@ -458,6 +473,9 @@ function triggerBrowserReminder(title, body) {
   }
 }
 
+// =========================================================================
+// 6. ABSENSI MASUK HARIAN
+// =========================================================================
 function listenTodayAttendance() {
   if (unsubMyAtt) unsubMyAtt();
   const todayKey = getTodayKey();
@@ -509,6 +527,9 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
   }
 });
 
+// =========================================================================
+// 7. KOMPRESI FOTO, UPLOAD KE GOOGLE DRIVE & SIMPAN KE FIRESTORE
+// =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
 });
@@ -723,6 +744,9 @@ function renderTimelineList(container, items) {
     .join("");
 }
 
+// =========================================================================
+// 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
+// =========================================================================
 function loadSpvMonitoringData(dateKey) {
   if (unsubSpvUsers) unsubSpvUsers();
   if (unsubSpvAtt) unsubSpvAtt();
@@ -864,6 +888,9 @@ document.getElementById("btnCloseDetail").addEventListener("click", () => {
   renderSpvStaffGrid();
 });
 
+// =========================================================================
+// 9. EDIT PROFIL & FOTO PROFIL PERSONIL
+// =========================================================================
 document.getElementById("btnOpenProfile").addEventListener("click", openProfileModal);
 document.getElementById("btnCloseProfileModal").addEventListener("click", () => {
   document.getElementById("profileModal").classList.add("hidden");
@@ -949,6 +976,9 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
   }
 });
 
+// =========================================================================
+// 10. SIMPAN PENGATURAN SISTEM (KHUSUS SPV)
+// =========================================================================
 document.getElementById("btnSaveSystemConfig").addEventListener("click", async () => {
   const feedback = document.getElementById("cfgSaveFeedback");
   const btn = document.getElementById("btnSaveSystemConfig");
@@ -985,6 +1015,9 @@ document.getElementById("btnSaveSystemConfig").addEventListener("click", async (
   }
 });
 
+// =========================================================================
+// 11. MODAL ZOOM IN / ZOOM OUT FOTO
+// =========================================================================
 function setPhotoZoom(scale) {
   currentZoomScale = Math.min(4, Math.max(0.5, Number(scale.toFixed(2))));
   const img = document.getElementById("photoZoomImg");

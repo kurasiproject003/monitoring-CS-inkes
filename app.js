@@ -139,7 +139,7 @@ let systemConfig = {
   spvEmails: [...DEFAULT_SPV_EMAILS]
 };
 
-let pendingReportPhotoDataUrl = null;
+let pendingReportAttachments = [];
 let pendingProfilePhotoDataUrl = null;
 let allUsersMap = {};
 let spvAttendanceMap = {};
@@ -206,6 +206,15 @@ function parseJsonSafe(rawText, fallbackMsg) {
   } catch (_) {
     throw new Error(fallbackMsg);
   }
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => resolve(ev.target.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }
 
 // =========================================================================
@@ -579,28 +588,83 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
 });
 
 // =========================================================================
-// 7. KOMPRESI FOTO, UPLOAD KE GOOGLE DRIVE & SIMPAN KE FIRESTORE
+// 7. KOMPRESI FOTO / FILE ZIP, UPLOAD KE GOOGLE DRIVE & SIMPAN KE FIRESTORE
 // =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
 });
 
 document.getElementById("reportPhotoInput").addEventListener("change", async (e) => {
-  const file = (e.target.files || [])[0];
-  if (!file) return;
-  document.getElementById("reportPhotoName").textContent = "Memproses & mengompresi foto...";
-  const stampText = `${currentProfile.name} • ${formatIndoDateFull(getTodayKey())} ${formatTimeWIB()} WIB`;
-  pendingReportPhotoDataUrl = await compressImage(file, 1080, 0.78, stampText);
+  const files = Array.from(e.target.files || []);
+  if (!files.length) return;
 
-  document.getElementById("reportPhotoName").textContent = file.name;
-  document.getElementById("reportPhotoPreview").src = pendingReportPhotoDataUrl;
-  document.getElementById("reportPhotoPreviewWrap").classList.remove("hidden");
+  const previewList = document.getElementById("reportMultiPreviewList");
+  const previewWrap = document.getElementById("reportPhotoPreviewWrap");
+  const nameLabel = document.getElementById("reportPhotoName");
+
+  const zipFiles = files.filter(
+    (f) => f.name.toLowerCase().endsWith(".zip") || f.type.includes("zip")
+  );
+  const imageFiles = files.filter((f) => f.type.startsWith("image/"));
+
+  if (zipFiles.length > 0) {
+    const zf = zipFiles[0];
+    if (zf.size > 25 * 1024 * 1024) {
+      alert("Ukuran file ZIP maksimal 25 MB agar unggahan ke Google Drive tidak gagal.");
+      e.target.value = "";
+      return;
+    }
+    nameLabel.textContent = `Membaca file ZIP: ${zf.name}...`;
+    const zipDataUrl = await readFileAsDataUrl(zf);
+    pendingReportAttachments = [
+      { kind: "zip", name: zf.name, mimeType: "application/zip", dataUrl: zipDataUrl }
+    ];
+    nameLabel.textContent = `1 File ZIP: ${zf.name} (${(zf.size / (1024 * 1024)).toFixed(2)} MB)`;
+    previewList.innerHTML = `<div class="badge-teal">📦 ${escapeHtml(zf.name)}</div>`;
+    previewWrap.classList.remove("hidden");
+    return;
+  }
+
+  if (!imageFiles.length) {
+    alert("Pilih minimal satu file gambar atau satu file .zip.");
+    return;
+  }
+
+  nameLabel.textContent = `Mengompresi ${imageFiles.length} foto...`;
+  const stampText = `${currentProfile.name} • ${formatIndoDateFull(getTodayKey())} ${formatTimeWIB()} WIB`;
+
+  const processed = [];
+  for (const file of imageFiles) {
+    const compressedUrl = await compressImage(file, 1080, 0.78, stampText);
+    processed.push({
+      kind: "image",
+      name: file.name,
+      mimeType: "image/jpeg",
+      dataUrl: compressedUrl
+    });
+  }
+
+  pendingReportAttachments = processed;
+  nameLabel.textContent = `${processed.length} foto siap dikirim`;
+  previewList.innerHTML = processed
+    .map(
+      (p) => `
+      <img
+        src="${escapeHtml(p.dataUrl)}"
+        alt="${escapeHtml(p.name)}"
+        style="width:92px; height:72px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;"
+      />
+    `
+    )
+    .join("");
+  previewWrap.classList.remove("hidden");
 });
 
 document.getElementById("btnClearReportPhoto").addEventListener("click", () => {
-  pendingReportPhotoDataUrl = null;
+  pendingReportAttachments = [];
   document.getElementById("reportPhotoInput").value = "";
-  document.getElementById("reportPhotoName").textContent = "Belum ada foto dipilih";
+  document.getElementById("reportPhotoName").textContent = "Belum ada file dipilih";
+  document.getElementById("reportMultiPreviewList").innerHTML = "";
   document.getElementById("reportPhotoPreviewWrap").classList.add("hidden");
 });
 
@@ -657,51 +721,79 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
     alert("Isi terlebih dahulu lokasi / lantai pekerjaan (misalnya: Koridor Lt.3 atau Toilet Lt.8).");
     return;
   }
-  if (!pendingReportPhotoDataUrl) {
-    alert("Silakan pilih atau ambil foto bukti pekerjaan terlebih dahulu.");
+  if (!pendingReportAttachments.length) {
+    alert("Silakan pilih minimal satu foto bukti atau file .zip terlebih dahulu.");
     return;
   }
 
   btn.disabled = true;
   feedback.style.color = "#0f766e";
-  feedback.textContent = "⏳ Mengunggah foto & menyimpan laporan...";
+  feedback.textContent = "⏳ Mengunggah file & menyimpan laporan...";
 
   try {
     const now = new Date();
     const todayKey = getTodayKey(now);
     const timeStr = formatTimeWIB(now);
-    let finalImageUrl = pendingReportPhotoDataUrl;
-    let driveFileUrl = "";
+    const uploadedPhotos = [];
+    let zipDriveUrl = "";
+    let zipFileName = "";
 
-    if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
-      const safeFileName = `${timeStr.replace(":", "-")}_${currentProfile.name}_${area}.jpg`;
-      const res = await fetch(systemConfig.gasUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          parentFolderUrl: systemConfig.driveFolderUrl,
-          monthFolder: getMonthFolderLabel(todayKey),
-          dateFolder: formatIndoDateFull(todayKey),
-          personName: currentProfile.name,
-          fileName: safeFileName,
-          mimeType: "image/jpeg",
-          base64Data: pendingReportPhotoDataUrl
-        })
-      });
+    for (let i = 0; i < pendingReportAttachments.length; i++) {
+      const att = pendingReportAttachments[i];
+      feedback.textContent = `⏳ Mengunggah ${i + 1}/${pendingReportAttachments.length}: ${att.name}...`;
 
-      const rawText = await res.text();
-      const result = parseJsonSafe(
-        rawText,
-        "Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'."
-      );
+      let finalUrl = att.dataUrl;
+      let driveUrl = "";
 
-      if (result.status === "success" && result.imageUrl) {
-        finalImageUrl = result.imageUrl;
-        driveFileUrl = result.driveUrl || "";
-      } else {
-        throw new Error(result.message || "Gagal mengunggah foto ke Google Drive.");
+      if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
+        const suffix = pendingReportAttachments.length > 1 ? `_${i + 1}` : "";
+        const ext = att.kind === "zip" ? ".zip" : ".jpg";
+        const safeFileName = `${timeStr.replace(":", "-")}_${currentProfile.name}_${area}${suffix}${ext}`;
+
+        const res = await fetch(systemConfig.gasUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            parentFolderUrl: systemConfig.driveFolderUrl,
+            monthFolder: getMonthFolderLabel(todayKey),
+            dateFolder: formatIndoDateFull(todayKey),
+            personName: currentProfile.name,
+            fileName: safeFileName,
+            mimeType: att.mimeType,
+            base64Data: att.dataUrl
+          })
+        });
+
+        const rawText = await res.text();
+        const result = parseJsonSafe(
+          rawText,
+          "Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'."
+        );
+
+        if (result.status === "success") {
+          driveUrl = result.driveUrl || "";
+          if (att.kind === "zip") {
+            zipDriveUrl = driveUrl;
+            zipFileName = safeFileName;
+          } else if (result.imageUrl) {
+            finalUrl = result.imageUrl;
+          }
+        } else {
+          throw new Error(result.message || "Gagal mengunggah file ke Google Drive.");
+        }
+      }
+
+      if (att.kind === "image") {
+        uploadedPhotos.push({
+          photoUrl: finalUrl,
+          driveUrl: driveUrl,
+          fileName: att.name
+        });
       }
     }
+
+    const primaryPhotoUrl = uploadedPhotos[0]?.photoUrl || "";
+    const primaryDriveUrl = zipDriveUrl || uploadedPhotos[0]?.driveUrl || "";
 
     await addDoc(collection(db, "reports"), {
       uid: currentUser.uid,
@@ -713,8 +805,10 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       area: area,
       tasks: checkedTasks,
       note: note || "-",
-      photoUrl: finalImageUrl,
-      driveUrl: driveFileUrl,
+      photoUrl: primaryPhotoUrl,
+      photos: uploadedPhotos,
+      driveUrl: primaryDriveUrl,
+      zipFileName: zipFileName,
       createdAt: serverTimestamp()
     });
 
@@ -763,21 +857,39 @@ function renderTimelineList(container, items) {
 
   container.innerHTML = items
     .map((item) => {
-      const fallbackUrl = getDriveFallbackUrl(item.photoUrl);
-      const onerrorAttr = fallbackUrl
-        ? `onerror="if(!this.dataset.f){this.dataset.f='1';this.src='${escapeHtml(fallbackUrl)}';}"`
+      const gallery =
+        Array.isArray(item.photos) && item.photos.length
+          ? item.photos
+          : item.photoUrl
+            ? [{ photoUrl: item.photoUrl }]
+            : [];
+
+      const thumbsHtml = gallery
+        .map((g) => {
+          const fallbackUrl = getDriveFallbackUrl(g.photoUrl);
+          const onerrorAttr = fallbackUrl
+            ? `onerror="if(!this.dataset.f){this.dataset.f='1';this.src='${escapeHtml(fallbackUrl)}';}"`
+            : "";
+          return `
+            <img
+              src="${escapeHtml(g.photoUrl)}"
+              ${onerrorAttr}
+              alt="Bukti Kerja"
+              class="report-thumb"
+              title="Ketuk untuk zoom in / perbesar"
+              onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
+            />
+          `;
+        })
+        .join("");
+
+      const zipBadgeHtml = item.zipFileName
+        ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.driveUrl || "#")}" target="_blank" rel="noopener" class="badge-teal">📦 Arsip ZIP: ${escapeHtml(item.zipFileName)}</a></div>`
         : "";
 
       return `
         <div class="report-item">
-          <img
-            src="${escapeHtml(item.photoUrl)}"
-            ${onerrorAttr}
-            alt="Bukti Kerja"
-            class="report-thumb"
-            title="Ketuk untuk zoom in / perbesar"
-            onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
-          />
+          ${thumbsHtml ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">${thumbsHtml}</div>` : ""}
           <div class="report-body">
             <div class="report-meta">
               <span class="report-time">🕒 ${escapeHtml(item.timeStr)} WIB</span>
@@ -786,6 +898,7 @@ function renderTimelineList(container, items) {
             <div class="report-area">Lokasi: ${escapeHtml(item.area)}</div>
             <div class="report-tasks"><b>Tugas:</b> ${escapeHtml((item.tasks || []).join(", ") || "-")}</div>
             <div class="report-note"><b>Keterangan:</b> ${escapeHtml(item.note || "-")}</div>
+            ${zipBadgeHtml}
           </div>
         </div>
       `;

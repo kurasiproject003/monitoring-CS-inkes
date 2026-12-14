@@ -148,6 +148,8 @@ let selectedDetailUid = null;
 let lastNotifiedSlotId = "";
 let currentZoomScale = 1;
 let workspaceInitialized = false;
+let swRegistration = null;
+let toastTimer = null;
 
 let unsubMyAtt = null;
 let unsubMyRep = null;
@@ -156,8 +158,17 @@ let unsubSpvAtt = null;
 let unsubSpvRep = null;
 
 // =========================================================================
-// 3. UTILITAS TANGGAL, JAM & AVATAR CADANGAN
+// 3. UTILITAS TANGGAL, JAM, SUARA & SERVICE WORKER NOTIFIKASI
 // =========================================================================
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("./sw.js")
+    .then((reg) => {
+      swRegistration = reg;
+    })
+    .catch(() => {});
+}
+
 function getTodayKey(dateObj = new Date()) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -215,6 +226,76 @@ function readFileAsDataUrl(file) {
     reader.onerror = reject;
     reader.readAsDataURL(file);
   });
+}
+
+function playReminderChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const start = ctx.currentTime + idx * 0.14;
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  } catch (_) {}
+}
+
+function showInAppToast(title, htmlBody, durationMs = 7000) {
+  const toast = document.getElementById("inAppToast");
+  if (!toast) return;
+  document.getElementById("inAppToastTitle").textContent = title;
+  document.getElementById("inAppToastBody").innerHTML = htmlBody;
+  toast.classList.remove("hidden");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.classList.add("hidden");
+  }, durationMs);
+}
+
+document.getElementById("btnCloseToast").addEventListener("click", () => {
+  document.getElementById("inAppToast").classList.add("hidden");
+});
+
+async function showSystemNotification(title, body) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const reg = swRegistration || (await navigator.serviceWorker?.getRegistration());
+    if (reg && reg.showNotification) {
+      await reg.showNotification(title, {
+        body: body,
+        icon: "logo-CS-INHOUSE.webp",
+        badge: "logo-CS-INHOUSE.webp",
+        tag: "cs-inhouse-reminder",
+        renotify: true
+      });
+      return;
+    }
+  } catch (_) {}
+
+  try {
+    new Notification(title, { body, icon: "logo-CS-INHOUSE.webp" });
+  } catch (_) {}
+}
+
+function updateNotifButtonState() {
+  const btn = document.getElementById("btnEnableNotif");
+  if (!btn) return;
+  const granted = "Notification" in window && Notification.permission === "granted";
+  btn.classList.toggle("notif-active-btn", granted);
+  btn.title = granted
+    ? "Pengingat Notifikasi & Suara Aktif (Ketuk untuk cek pengingat)"
+    : "Ketuk untuk Mengaktifkan Pengingat Suara & Notifikasi";
 }
 
 // =========================================================================
@@ -276,6 +357,7 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = null;
     currentProfile = null;
     isSpvUser = false;
+    applyRoleAccess();
     document.getElementById("authScreen").classList.remove("hidden");
     document.getElementById("appShell").classList.add("hidden");
     return;
@@ -289,6 +371,7 @@ onAuthStateChanged(auth, async (user) => {
     await loadSystemConfig();
     await loadOrCreateUserProfile(user);
     applyRoleAccess();
+    updateNotifButtonState();
     initWorkspace();
   } catch (err) {
     console.error("Gagal inisialisasi sesi:", err);
@@ -318,9 +401,10 @@ async function loadOrCreateUserProfile(user) {
   const emailLower = (user.email || "").toLowerCase().trim();
   const emailIsDefaultSpv = DEFAULT_SPV_EMAILS.includes(emailLower);
   const emailIsConfigSpv = systemConfig.spvEmails.includes(emailLower);
+  const allowedAsSpv = emailIsDefaultSpv || emailIsConfigSpv;
 
   if (!snap.exists()) {
-    const initialRole = emailIsDefaultSpv || emailIsConfigSpv ? "spv" : "staff";
+    const initialRole = allowedAsSpv ? "spv" : "staff";
     currentProfile = {
       uid: user.uid,
       name: user.displayName || emailLower.split("@")[0] || "Personil",
@@ -336,14 +420,14 @@ async function loadOrCreateUserProfile(user) {
     openProfileModal();
   } else {
     currentProfile = snap.data();
-    const shouldPromoteToSpv = (emailIsDefaultSpv || emailIsConfigSpv) && currentProfile.role !== "spv";
-    if (shouldPromoteToSpv) {
-      await setDoc(userRef, { role: "spv" }, { merge: true });
-      currentProfile.role = "spv";
+    const expectedRole = allowedAsSpv ? "spv" : "staff";
+    if (currentProfile.role !== expectedRole) {
+      await setDoc(userRef, { role: expectedRole }, { merge: true });
+      currentProfile.role = expectedRole;
     }
   }
 
-  isSpvUser = emailIsDefaultSpv || currentProfile.role === "spv";
+  isSpvUser = allowedAsSpv;
   updateHeaderProfileUI();
 }
 
@@ -362,15 +446,36 @@ function updateHeaderProfileUI() {
 function applyRoleAccess() {
   const tabSpv = document.getElementById("tabSpv");
   const tabSettings = document.getElementById("tabSettings");
+  const viewSpv = document.getElementById("viewSpv");
+  const viewSettings = document.getElementById("viewSettings");
+
   if (isSpvUser) {
     tabSpv.classList.remove("hidden");
+    tabSpv.style.display = "";
     tabSettings.classList.remove("hidden");
+    tabSettings.style.display = "";
     document.getElementById("cfgGasUrl").value = systemConfig.gasUrl || "";
     document.getElementById("cfgDriveFolder").value = systemConfig.driveFolderUrl || "";
     document.getElementById("cfgSpvEmails").value = systemConfig.spvEmails.join(", ");
   } else {
     tabSpv.classList.add("hidden");
+    tabSpv.style.display = "none";
     tabSettings.classList.add("hidden");
+    tabSettings.style.display = "none";
+
+    viewSpv.classList.add("hidden");
+    viewSpv.classList.remove("active");
+    viewSpv.style.display = "none";
+
+    viewSettings.classList.add("hidden");
+    viewSettings.classList.remove("active");
+    viewSettings.style.display = "none";
+
+    document.getElementById("cfgGasUrl").value = "";
+    document.getElementById("cfgDriveFolder").value = "";
+    document.getElementById("cfgSpvEmails").value = "";
+
+    switchActiveView("viewKerja");
   }
 }
 
@@ -393,6 +498,9 @@ function closeLeftDrawer() {
 }
 
 function switchActiveView(viewId) {
+  if (!isSpvUser && (viewId === "viewSpv" || viewId === "viewSettings")) {
+    viewId = "viewKerja";
+  }
   document.querySelectorAll(".nav-tab").forEach((b) => {
     b.classList.toggle("active", b.dataset.view === viewId);
   });
@@ -400,6 +508,7 @@ function switchActiveView(viewId) {
     const isTarget = p.id === viewId;
     p.classList.toggle("active", isTarget);
     p.classList.toggle("hidden", !isTarget);
+    p.style.display = isTarget ? "" : "none";
   });
   closeLeftDrawer();
 }
@@ -461,16 +570,19 @@ function initWorkspace() {
   }
 }
 
+function getCurrentActiveSession(now = new Date()) {
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  return WORKDAY_SESSIONS.find(
+    (s) => s.startMin >= 0 && nowMins >= s.startMin && nowMins <= s.endMin
+  );
+}
+
 function updateLiveClockAndReminder(isInitial) {
   const now = new Date();
   const timeStr = formatTimeWIB(now);
   document.getElementById("liveClockLabel").textContent = `${formatIndoDateFull(getTodayKey(now))} • ${timeStr} WIB`;
 
-  const nowMins = now.getHours() * 60 + now.getMinutes();
-  const activeSlot = WORKDAY_SESSIONS.find(
-    (s) => s.startMin >= 0 && nowMins >= s.startMin && nowMins <= s.endMin
-  );
-
+  const activeSlot = getCurrentActiveSession(now);
   const titleEl = document.getElementById("activeSessionTitle");
   const descEl = document.getElementById("activeSessionDesc");
   const select = document.getElementById("reportSessionSelect");
@@ -484,6 +596,7 @@ function updateLiveClockAndReminder(isInitial) {
     }
     if (lastNotifiedSlotId !== activeSlot.id) {
       lastNotifiedSlotId = activeSlot.id;
+      playReminderChime();
       triggerBrowserReminder(activeSlot.label, descEl.textContent);
     }
   } else {
@@ -511,26 +624,55 @@ function renderSessionChecklist(sessionId) {
 }
 
 document.getElementById("btnEnableNotif").addEventListener("click", async () => {
+  playReminderChime();
+
+  const activeSlot = getCurrentActiveSession(new Date());
+  const sessionSummary = activeSlot
+    ? `<b>Jadwal Aktif:</b> ${escapeHtml(activeSlot.label)}`
+    : `<b>Status Jadwal:</b> Di Luar Jam Sesi Utama (Standby & Kontrol Area)`;
+
+  const attBtn = document.getElementById("btnClockIn");
+  const attInfo = attBtn && attBtn.disabled
+    ? "✅ Absen masuk hari ini sudah tercatat."
+    : "⚠️ Anda belum klik <b>Absen Masuk Sekarang</b> hari ini.";
+
   if (!("Notification" in window)) {
-    alert("Browser ini tidak mendukung notifikasi popup.");
+    showInAppToast(
+      "🔔 Pengingat Suara Aktif",
+      `${sessionSummary}<br>${attInfo}<br><small style="color:#94a3b8;">Browser ini menggunakan pengingat suara & banner dalam aplikasi.</small>`
+    );
     return;
   }
-  const perm = await Notification.requestPermission();
+
+  let perm = Notification.permission;
+  if (perm === "default") {
+    perm = await Notification.requestPermission();
+  }
+  updateNotifButtonState();
+
   if (perm === "granted") {
-    new Notification("Pengingat Jadwal CS In-House Aktif", {
-      body: "Anda akan menerima pengingat otomatis setiap pergantian sesi kerja rutin."
-    });
+    await showSystemNotification(
+      "🔔 Pengingat CS In-House Aktif",
+      activeSlot
+        ? `Sesi saat ini: ${activeSlot.label}`
+        : "Notifikasi jadwal rutin & absensi CS In-House aktif."
+    );
+    showInAppToast(
+      "🔔 Notifikasi & Suara Pengingat Aktif",
+      `${sessionSummary}<br>${attInfo}`
+    );
   } else {
-    alert("Izin notifikasi belum diaktifkan di pengaturan browser.");
+    showInAppToast(
+      "🔕 Izin Notifikasi Browser Diblokir",
+      `${sessionSummary}<br>${attInfo}<br><small style="color:#fbbf24;">Untuk memunculkan popup sistem HP, ketuk ikon gembok/setelan di sebelah alamat web browser lalu izinkan Notifikasi.</small>`,
+      9000
+    );
   }
 });
 
 function triggerBrowserReminder(title, body) {
-  if ("Notification" in window && Notification.permission === "granted") {
-    try {
-      new Notification(`⏰ Pengingat: ${title}`, { body });
-    } catch (_) {}
-  }
+  showInAppToast(`⏰ ${escapeHtml(title)}`, escapeHtml(body), 8000);
+  showSystemNotification(`⏰ Pengingat: ${title}`, body);
 }
 
 // =========================================================================
@@ -916,6 +1058,7 @@ function renderTimelineList(container, items) {
 // 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
 // =========================================================================
 function loadSpvMonitoringData(dateKey) {
+  if (!isSpvUser) return;
   if (unsubSpvUsers) unsubSpvUsers();
   if (unsubSpvAtt) unsubSpvAtt();
   if (unsubSpvRep) unsubSpvRep();
@@ -1130,11 +1273,9 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
       shift: document.getElementById("profShiftSelect").value,
       zone: document.getElementById("profZoneInput").value.trim() || "Area Umum",
       whatsapp: document.getElementById("profWaInput").value.trim(),
-      photoUrl: finalPhotoUrl
+      photoUrl: finalPhotoUrl,
+      role: isSpvUser ? "spv" : "staff"
     };
-    if (isSpvUser) {
-      updates.role = "spv";
-    }
 
     await setDoc(doc(db, "users", currentUser.uid), updates, { merge: true });
     currentProfile = { ...currentProfile, ...updates };
@@ -1152,6 +1293,11 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
 // 10. SIMPAN PENGATURAN SISTEM (KHUSUS SPV)
 // =========================================================================
 document.getElementById("btnSaveSystemConfig").addEventListener("click", async () => {
+  if (!isSpvUser) {
+    alert("Akses ditolak: hanya akun SPV yang dapat mengubah pengaturan sistem.");
+    return;
+  }
+
   const feedback = document.getElementById("cfgSaveFeedback");
   const btn = document.getElementById("btnSaveSystemConfig");
   const gasUrl = document.getElementById("cfgGasUrl").value.trim();
@@ -1181,7 +1327,7 @@ document.getElementById("btnSaveSystemConfig").addEventListener("click", async (
     feedback.textContent =
       "❌ Gagal menyimpan (" +
       (err.code || err.message || err) +
-      "). Pastikan Firestore Rules di Firebase Console sudah diatur & di-Publish.";
+      "). Pastikan Anda login menggunakan akun SPV utama (khusnuladim3@gmail.com) dan Firestore Rules sudah di-Publish.";
   } finally {
     btn.disabled = false;
   }

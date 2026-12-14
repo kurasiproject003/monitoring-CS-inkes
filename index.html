@@ -7,6 +7,64 @@
   <link rel="icon" type="image/webp" href="logo-CS-INHOUSE.webp" />
   <link rel="apple-touch-icon" href="logo-CS-INHOUSE.webp" />
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .hidden { display: none !important; }
+    .notif-active-btn {
+      background: #dcfce7 !important;
+      border-color: #16a34a !important;
+      position: relative;
+    }
+    .notif-active-btn::after {
+      content: "";
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16a34a;
+    }
+    .inapp-toast {
+      position: fixed;
+      top: 72px;
+      right: 14px;
+      left: 14px;
+      max-width: 440px;
+      margin: 0 auto;
+      background: #0f172a;
+      color: #ffffff;
+      border-left: 4px solid #14b8a6;
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+      z-index: 9999;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      animation: slideDownToast 0.22s ease-out;
+    }
+    .inapp-toast-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-weight: 700;
+      color: #5eead4;
+    }
+    .inapp-toast-close {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+    @keyframes slideDownToast {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
 </head>
 <body>
 
@@ -45,6 +103,15 @@
     </div>
   </section>
 
+  <!-- TOAST NOTIFIKASI IN-APP -->
+  <div id="inAppToast" class="inapp-toast hidden" role="status" aria-live="polite">
+    <div class="inapp-toast-head">
+      <span id="inAppToastTitle">🔔 Pengingat Jadwal</span>
+      <button type="button" id="btnCloseToast" class="inapp-toast-close" aria-label="Tutup">&times;</button>
+    </div>
+    <div id="inAppToastBody"></div>
+  </div>
+
   <!-- APLIKASI UTAMA -->
   <div id="appShell" class="app-shell hidden">
 
@@ -73,7 +140,7 @@
         </div>
 
         <div class="user-chip-wrap">
-          <button type="button" id="btnEnableNotif" class="btn-icon" title="Aktifkan Pengingat Suara/Notifikasi">🔔</button>
+          <button type="button" id="btnEnableNotif" class="btn-icon" title="Aktifkan Pengingat Suara & Notifikasi">🔔</button>
           <button type="button" id="btnOpenProfile" class="user-chip" title="Edit Profil & Foto">
             <img id="headerAvatar" src="" alt="Profil" />
             <div class="user-chip-info">
@@ -109,11 +176,11 @@
           <span class="nav-icon">🏠</span>
           <span>Dasbor</span>
         </button>
-        <button type="button" class="nav-tab hidden" data-view="viewSpv" id="tabSpv">
+        <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSpv" id="tabSpv">
           <span class="nav-icon">👥</span>
           <span>Monitoring Tim (SPV)</span>
         </button>
-        <button type="button" class="nav-tab hidden" data-view="viewSettings" id="tabSettings">
+        <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSettings" id="tabSettings">
           <span class="nav-icon">⚙️</span>
           <span>Pengaturan Sistem</span>
         </button>
@@ -217,7 +284,7 @@
       </section>
 
       <!-- VIEW 2: DASHBOARD MONITORING SPV -->
-      <section id="viewSpv" class="view-pane hidden">
+      <section id="viewSpv" class="view-pane hidden" style="display:none;">
 
         <div class="card">
           <div class="spv-toolbar">
@@ -287,8 +354,8 @@
         </div>
       </section>
 
-      <!-- VIEW 3: PENGATURAN SISTEM (SPV) -->
-      <section id="viewSettings" class="view-pane hidden">
+      <!-- VIEW 3: PENGATURAN SISTEM (KHUSUS SPV) -->
+      <section id="viewSettings" class="view-pane hidden" style="display:none;">
         <div class="card">
           <h3>⚙️ Integrasi Google Drive & Hak Akses SPV</h3>
           <p class="muted-text" style="margin-bottom:14px;">

@@ -19,9 +19,6 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// =========================================================================
-// 1. KONFIGURASI FIREBASE (Terhubung ke proyek monitoring-db057)
-// =========================================================================
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
   authDomain: "monitoring-db057.firebaseapp.com",
@@ -31,15 +28,11 @@ const FIREBASE_CONFIG = {
   appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
 };
 
-// Email default yang otomatis mendapat hak akses SPV saat pertama kali login
 const DEFAULT_SPV_EMAILS = [
   "khusnuladim3@gmail.com",
   "khusnuladim@gmail.com"
 ];
 
-// =========================================================================
-// 2. DATA JADWAL RUTIN (Sesuai Poster Panduan Kerja Workday CS In-House)
-// =========================================================================
 const WORKDAY_SESSIONS = [
   {
     id: "pagi-opening",
@@ -154,9 +147,6 @@ let unsubSpvUsers = null;
 let unsubSpvAtt = null;
 let unsubSpvRep = null;
 
-// =========================================================================
-// 3. UTILITAS TANGGAL, JAM & AVATAR CADANGAN
-// =========================================================================
 function getTodayKey(dateObj = new Date()) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
@@ -199,9 +189,6 @@ function getSafeAvatar(url, name) {
   return url && String(url).trim() ? url : getFallbackAvatar(name);
 }
 
-// =========================================================================
-// 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
-// =========================================================================
 document.getElementById("btnGoogleLogin").addEventListener("click", async () => {
   const notice = document.getElementById("authNotice");
   notice.textContent = "Membuka login Google...";
@@ -315,21 +302,57 @@ function applyRoleAccess() {
   }
 }
 
-// =========================================================================
-// 5. NAVIGASI TAB & PENGINGAT REAL-TIME
-// =========================================================================
+const leftDrawerEl = document.getElementById("leftDrawer");
+const drawerBackdropEl = document.getElementById("drawerBackdrop");
+
+function openLeftDrawer() {
+  leftDrawerEl.classList.add("open");
+  leftDrawerEl.setAttribute("aria-hidden", "false");
+  drawerBackdropEl.classList.remove("hidden");
+}
+
+function closeLeftDrawer() {
+  leftDrawerEl.classList.remove("open");
+  leftDrawerEl.setAttribute("aria-hidden", "true");
+  drawerBackdropEl.classList.add("hidden");
+}
+
+function switchActiveView(viewId) {
+  document.querySelectorAll(".nav-tab").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === viewId);
+  });
+  document.querySelectorAll(".view-pane").forEach((p) => {
+    const isTarget = p.id === viewId;
+    p.classList.toggle("active", isTarget);
+    p.classList.toggle("hidden", !isTarget);
+  });
+  closeLeftDrawer();
+}
+
+document.getElementById("btnOpenDrawer").addEventListener("click", openLeftDrawer);
+document.getElementById("btnCloseDrawer").addEventListener("click", closeLeftDrawer);
+drawerBackdropEl.addEventListener("click", closeLeftDrawer);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeLeftDrawer();
+});
+
+document.getElementById("brandHomeBtn").addEventListener("click", () => {
+  switchActiveView("viewKerja");
+});
+
+document.getElementById("btnDrawerProfile").addEventListener("click", () => {
+  closeLeftDrawer();
+  openProfileModal();
+});
+
+document.getElementById("btnDrawerLogout").addEventListener("click", () => {
+  closeLeftDrawer();
+  document.getElementById("btnLogout").click();
+});
+
 document.querySelectorAll(".nav-tab").forEach((btn) => {
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".view-pane").forEach((p) => {
-      p.classList.remove("active");
-      p.classList.add("hidden");
-    });
-
-    btn.classList.add("active");
-    const target = document.getElementById(btn.dataset.view);
-    target.classList.remove("hidden");
-    target.classList.add("active");
+    switchActiveView(btn.dataset.view);
   });
 });
 
@@ -435,9 +458,6 @@ function triggerBrowserReminder(title, body) {
   }
 }
 
-// =========================================================================
-// 6. ABSENSI MASUK HARIAN
-// =========================================================================
 function listenTodayAttendance() {
   if (unsubMyAtt) unsubMyAtt();
   const todayKey = getTodayKey();
@@ -465,23 +485,30 @@ function listenTodayAttendance() {
 }
 
 document.getElementById("btnClockIn").addEventListener("click", async () => {
-  const now = new Date();
-  const todayKey = getTodayKey(now);
-  const clockInTime = formatTimeWIB(now);
-  const attRef = doc(db, "attendance", `${todayKey}_${currentUser.uid}`);
+  const btn = document.getElementById("btnClockIn");
+  btn.disabled = true;
+  btn.textContent = "⏳ Mencatat absen...";
 
-  await setDoc(attRef, {
-    uid: currentUser.uid,
-    name: currentProfile.name,
-    dateKey: todayKey,
-    clockInTime: clockInTime,
-    timestamp: serverTimestamp()
-  });
+  try {
+    const now = new Date();
+    const todayKey = getTodayKey(now);
+    const clockInTime = formatTimeWIB(now);
+    const attRef = doc(db, "attendance", `${todayKey}_${currentUser.uid}`);
+
+    await setDoc(attRef, {
+      uid: currentUser.uid,
+      name: currentProfile.name,
+      dateKey: todayKey,
+      clockInTime: clockInTime,
+      timestamp: serverTimestamp()
+    });
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = "✅ Absen Masuk Sekarang";
+    alert("Gagal mencatat absen: " + (err.message || err));
+  }
 });
 
-// =========================================================================
-// 7. KOMPRESI FOTO, UPLOAD KE GOOGLE DRIVE & SIMPAN KE FIRESTORE
-// =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
 });
@@ -696,9 +723,6 @@ function renderTimelineList(container, items) {
     .join("");
 }
 
-// =========================================================================
-// 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
-// =========================================================================
 function loadSpvMonitoringData(dateKey) {
   if (unsubSpvUsers) unsubSpvUsers();
   if (unsubSpvAtt) unsubSpvAtt();
@@ -840,9 +864,6 @@ document.getElementById("btnCloseDetail").addEventListener("click", () => {
   renderSpvStaffGrid();
 });
 
-// =========================================================================
-// 9. EDIT PROFIL & FOTO PROFIL PERSONIL
-// =========================================================================
 document.getElementById("btnOpenProfile").addEventListener("click", openProfileModal);
 document.getElementById("btnCloseProfileModal").addEventListener("click", () => {
   document.getElementById("profileModal").classList.add("hidden");
@@ -881,47 +902,56 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
     return;
   }
 
-  let finalPhotoUrl = currentProfile.photoUrl || currentUser.photoURL || "";
-  if (pendingProfilePhotoDataUrl) {
-    finalPhotoUrl = pendingProfilePhotoDataUrl;
-    if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
-      try {
-        const res = await fetch(systemConfig.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            isProfilePhoto: true,
-            parentFolderUrl: systemConfig.driveFolderUrl,
-            fileName: `profil_${currentUser.uid}.jpg`,
-            mimeType: "image/jpeg",
-            base64Data: pendingProfilePhotoDataUrl
-          })
-        });
-        const r = await res.json();
-        if (r.status === "success" && r.imageUrl) finalPhotoUrl = r.imageUrl;
-      } catch (_) {}
+  const btn = document.getElementById("btnSaveProfile");
+  btn.disabled = true;
+  btn.textContent = "⏳ Menyimpan profil...";
+
+  try {
+    let finalPhotoUrl = currentProfile.photoUrl || currentUser.photoURL || "";
+    if (pendingProfilePhotoDataUrl) {
+      finalPhotoUrl = pendingProfilePhotoDataUrl;
+      if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
+        try {
+          const res = await fetch(systemConfig.gasUrl, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              isProfilePhoto: true,
+              parentFolderUrl: systemConfig.driveFolderUrl,
+              fileName: `profil_${currentUser.uid}.jpg`,
+              mimeType: "image/jpeg",
+              base64Data: pendingProfilePhotoDataUrl
+            })
+          });
+          const r = await res.json();
+          if (r.status === "success" && r.imageUrl) finalPhotoUrl = r.imageUrl;
+        } catch (_) {}
+      }
     }
+
+    const updates = {
+      name: name,
+      shift: document.getElementById("profShiftSelect").value,
+      zone: document.getElementById("profZoneInput").value.trim() || "Area Umum",
+      whatsapp: document.getElementById("profWaInput").value.trim(),
+      photoUrl: finalPhotoUrl
+    };
+
+    await setDoc(doc(db, "users", currentUser.uid), updates, { merge: true });
+    currentProfile = { ...currentProfile, ...updates };
+    updateHeaderProfileUI();
+    document.getElementById("profileModal").classList.add("hidden");
+  } catch (err) {
+    alert("Gagal menyimpan profil: " + (err.message || err));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Simpan Profil";
   }
-
-  const updates = {
-    name: name,
-    shift: document.getElementById("profShiftSelect").value,
-    zone: document.getElementById("profZoneInput").value.trim() || "Area Umum",
-    whatsapp: document.getElementById("profWaInput").value.trim(),
-    photoUrl: finalPhotoUrl
-  };
-
-  await setDoc(doc(db, "users", currentUser.uid), updates, { merge: true });
-  currentProfile = { ...currentProfile, ...updates };
-  updateHeaderProfileUI();
-  document.getElementById("profileModal").classList.add("hidden");
 });
 
-// =========================================================================
-// 10. SIMPAN PENGATURAN SISTEM (KHUSUS SPV)
-// =========================================================================
 document.getElementById("btnSaveSystemConfig").addEventListener("click", async () => {
   const feedback = document.getElementById("cfgSaveFeedback");
+  const btn = document.getElementById("btnSaveSystemConfig");
   const gasUrl = document.getElementById("cfgGasUrl").value.trim();
   const driveFolderUrl = document.getElementById("cfgDriveFolder").value.trim();
   const spvEmails = document
@@ -930,20 +960,31 @@ document.getElementById("btnSaveSystemConfig").addEventListener("click", async (
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-  await setDoc(
-    doc(db, "settings", "general"),
-    { gasUrl, driveFolderUrl, spvEmails },
-    { merge: true }
-  );
+  btn.disabled = true;
+  feedback.style.color = "#0f766e";
+  feedback.textContent = "⏳ Menyimpan pengaturan ke server...";
 
-  systemConfig = { gasUrl, driveFolderUrl, spvEmails };
-  feedback.style.color = "#15803d";
-  feedback.textContent = "✅ Pengaturan Drive & akses SPV berhasil disimpan untuk seluruh personil.";
+  try {
+    await setDoc(
+      doc(db, "settings", "general"),
+      { gasUrl, driveFolderUrl, spvEmails },
+      { merge: true }
+    );
+
+    systemConfig = { gasUrl, driveFolderUrl, spvEmails };
+    feedback.style.color = "#15803d";
+    feedback.textContent = "✅ Pengaturan Drive & akses SPV berhasil disimpan untuk seluruh personil.";
+  } catch (err) {
+    feedback.style.color = "#b91c1c";
+    feedback.textContent =
+      "❌ Gagal menyimpan (" +
+      (err.code || err.message || err) +
+      "). Pastikan Firestore Rules di Firebase Console sudah diatur & di-Publish.";
+  } finally {
+    btn.disabled = false;
+  }
 });
 
-// =========================================================================
-// 11. MODAL ZOOM IN / ZOOM OUT FOTO
-// =========================================================================
 function setPhotoZoom(scale) {
   currentZoomScale = Math.min(4, Math.max(0.5, Number(scale.toFixed(2))));
   const img = document.getElementById("photoZoomImg");

@@ -4,18 +4,26 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
-  <link rel="icon" type="image/png" href="Picsart_26-11-02_07-27-49-998.png" />
-  <link rel="apple-touch-icon" href="Picsart_26-11-02_07-27-49-998.png" />
+  <link rel="icon" type="image/png" href="logo-CS-INHOUSE.png" />
+  <link rel="apple-touch-icon" href="logo-CS-INHOUSE.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
 
-  <!-- ==================== LAYAR LOGIN GOOGLE ==================== -->
+  <!-- LAYAR LOGIN GOOGLE -->
   <section id="authScreen" class="auth-screen">
     <div class="auth-card">
       <div class="auth-logos">
-        <img src="LOGO%20INKES%20PNG.png" alt="Logo InKes" onerror="this.style.display='none'" />
-        <img src="Picsart_26-11-02_07-27-49-998.png" alt="Logo CS" onerror="this.style.display='none'" />
+        <img
+          src="logo-INKES.png"
+          alt="Logo InKes"
+          onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-INKES.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-INKES.jpg';}else{this.style.display='none';}"
+        />
+        <img
+          src="logo-CS-INHOUSE.png"
+          alt="Logo CS In-House"
+          onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+        />
       </div>
       <span class="badge-teal">CS IN-HOUSE • INKES WDH</span>
       <h1>Panduan & Monitoring Kerja Rutin</h1>
@@ -37,17 +45,30 @@
     </div>
   </section>
 
-  <!-- ==================== APLIKASI UTAMA ==================== -->
+  <!-- APLIKASI UTAMA -->
   <div id="appShell" class="app-shell hidden">
 
     <!-- HEADER ATAS -->
     <header class="topbar">
       <div class="topbar-inner">
-        <div class="brand-box">
-          <img src="Picsart_26-11-02_07-27-49-998.png" alt="Logo" class="brand-logo" onerror="this.style.display='none'" />
-          <div>
-            <div class="brand-title">CS In-House InKes WDH</div>
-            <div class="brand-sub" id="liveClockLabel">Memuat waktu...</div>
+        <div class="topbar-left">
+          <button type="button" id="btnOpenDrawer" class="btn-hamburger" aria-label="Buka Menu Navigasi" title="Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
+
+          <div class="brand-box" id="brandHomeBtn" title="Kembali ke Dasbor">
+            <img
+              src="logo-CS-INHOUSE.png"
+              alt="Logo CS In-House"
+              class="brand-logo"
+              onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+            />
+            <div>
+              <div class="brand-title">CS In-House InKes WDH</div>
+              <div class="brand-sub" id="liveClockLabel">Memuat waktu...</div>
+            </div>
           </div>
         </div>
 
@@ -60,26 +81,55 @@
               <small id="headerRoleBadge" class="role-tag">PERSONIL</small>
             </div>
           </button>
-          <button type="button" id="btnLogout" class="btn-outline-sm">Keluar</button>
+          <button type="button" id="btnLogout" class="btn-outline-sm hide-xs">Keluar</button>
         </div>
       </div>
-
-      <!-- NAVIGASI TAB -->
-      <nav class="nav-tabs">
-        <div class="nav-tabs-inner">
-          <button type="button" class="nav-tab active" data-view="viewKerja" id="tabKerja">📋 Jadwal & Laporan Saya</button>
-          <button type="button" class="nav-tab hidden" data-view="viewSpv" id="tabSpv">👥 Monitoring Tim (SPV)</button>
-          <button type="button" class="nav-tab hidden" data-view="viewSettings" id="tabSettings">⚙️ Pengaturan Sistem</button>
-        </div>
-      </nav>
     </header>
+
+    <!-- OVERLAY & MENU GESER KIRI (HAMBURGER DRAWER) -->
+    <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+    <aside id="leftDrawer" class="left-drawer" aria-hidden="true">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <img
+            src="logo-CS-INHOUSE.png"
+            alt="Logo CS"
+            onerror="if(!this.dataset.f){this.dataset.f='1';this.src='logo-CS-INHOUSE.webp';}else if(this.dataset.f==='1'){this.dataset.f='2';this.src='logo-CS-INHOUSE.jpg';}else{this.style.display='none';}"
+          />
+          <div>
+            <strong>Menu Navigasi</strong>
+            <span>CS In-House InKes WDH</span>
+          </div>
+        </div>
+        <button type="button" id="btnCloseDrawer" class="btn-drawer-close" aria-label="Tutup Menu">&times;</button>
+      </div>
+
+      <nav class="drawer-nav">
+        <button type="button" class="nav-tab active" data-view="viewKerja" id="tabKerja">
+          <span class="nav-icon">🏠</span>
+          <span>Dasbor</span>
+        </button>
+        <button type="button" class="nav-tab hidden" data-view="viewSpv" id="tabSpv">
+          <span class="nav-icon">👥</span>
+          <span>Monitoring Tim (SPV)</span>
+        </button>
+        <button type="button" class="nav-tab hidden" data-view="viewSettings" id="tabSettings">
+          <span class="nav-icon">⚙️</span>
+          <span>Pengaturan Sistem</span>
+        </button>
+      </nav>
+
+      <div class="drawer-footer">
+        <button type="button" id="btnDrawerProfile" class="drawer-action-btn">👤 Edit Profil & Foto</button>
+        <button type="button" id="btnDrawerLogout" class="drawer-action-btn danger">🚪 Keluar Akun</button>
+      </div>
+    </aside>
 
     <main class="container">
 
-      <!-- ==================== VIEW 1: WORKSPACE PERSONIL ==================== -->
+      <!-- VIEW 1: DASBOR UTAMA -->
       <section id="viewKerja" class="view-pane active">
 
-        <!-- KARTU ABSENSI MASUK HARIAN -->
         <div class="card attendance-card">
           <div class="attendance-left">
             <div class="date-pill" id="todayDateLabel">Hari Ini</div>
@@ -95,7 +145,6 @@
           </div>
         </div>
 
-        <!-- BANNER PENGINGAT SESI AKTIF OTOMATIS -->
         <div id="activeSessionBanner" class="reminder-banner">
           <div class="reminder-icon">⏰</div>
           <div class="reminder-body">
@@ -105,7 +154,6 @@
           </div>
         </div>
 
-        <!-- FORM UPLOAD LAPORAN KERJA -->
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -154,7 +202,6 @@
           <div id="submitProgressText" class="status-feedback"></div>
         </div>
 
-        <!-- RIWAYAT LAPORAN SAYA HARI INI -->
         <div class="card">
           <div class="card-header-row">
             <div>
@@ -169,15 +216,14 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 2: DASHBOARD MONITORING SPV ==================== -->
+      <!-- VIEW 2: DASHBOARD MONITORING SPV -->
       <section id="viewSpv" class="view-pane hidden">
 
-        <!-- FILTER TANGGAL & RINGKASAN -->
         <div class="card">
           <div class="spv-toolbar">
             <div>
               <h2>Dashboard Monitoring Personil</h2>
-              <p class="muted-text">Klik kartu nama personil (misalnya <b>Syahroni</b>) untuk melihat jam absen masuk dan detail foto kerjanya.</p>
+              <p class="muted-text">Klik kartu nama personil untuk melihat jam absen masuk dan detail foto kerjanya.</p>
             </div>
             <div class="date-filter-box">
               <label for="spvDateFilter">Tanggal Monitoring</label>
@@ -209,12 +255,10 @@
           </div>
         </div>
 
-        <!-- DAFTAR KARTU PERSONIL -->
         <div id="spvStaffGrid" class="staff-grid">
           <div class="empty-state">Memuat data personil...</div>
         </div>
 
-        <!-- PANEL DETAIL PERSONIL TERPILIH -->
         <div id="spvDetailCard" class="card detail-panel hidden">
           <div class="detail-header">
             <div class="detail-person-info">
@@ -243,7 +287,7 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 3: PENGATURAN SISTEM (SPV) ==================== -->
+      <!-- VIEW 3: PENGATURAN SISTEM (SPV) -->
       <section id="viewSettings" class="view-pane hidden">
         <div class="card">
           <h3>⚙️ Integrasi Google Drive & Hak Akses SPV</h3>
@@ -263,7 +307,7 @@
 
           <div class="form-group" style="margin-top:12px;">
             <label for="cfgSpvEmails">Daftar Email dengan Akses SPV (pisahkan dengan koma)</label>
-            <input type="text" id="cfgSpvEmails" placeholder="khusnuladim@gmail.com, spv2@gmail.com" />
+            <input type="text" id="cfgSpvEmails" placeholder="khusnuladim3@gmail.com, spv2@gmail.com" />
           </div>
 
           <div class="form-actions">
@@ -276,7 +320,7 @@
     </main>
   </div>
 
-  <!-- ==================== MODAL PROFIL & FOTO PROFIL PERSONIL ==================== -->
+  <!-- MODAL PROFIL & FOTO PROFIL PERSONIL -->
   <div id="profileModal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div class="modal-head">
@@ -325,7 +369,7 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL ZOOM IN / ZOOM OUT FOTO ==================== -->
+  <!-- MODAL ZOOM IN / ZOOM OUT FOTO -->
   <div id="photoZoomModal" class="zoom-modal hidden">
     <div class="zoom-toolbar">
       <div id="photoZoomTitle" class="zoom-title">Preview Foto</div>
@@ -342,6 +386,4 @@
     </div>
   </div>
 
-  <script type="module" src="app.js"></script>
-</body>
-</html>
+  <script type="module" src="app.js">

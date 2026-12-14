@@ -1,12 +1,3 @@
-/**
- * Google Apps Script — Backend Penyimpanan Foto Monitoring CS-Inhouse InKes WDH
- * Cara Deploy:
- * 1. Buka https://script.google.com -> Proyek Baru -> tempel kode ini.
- * 2. Klik Terapkan (Deploy) -> Deployment baru -> Jenis: Aplikasi web (Web app).
- * 3. Jalankan sebagai: Saya (Me) | Yang memiliki akses: Siapa saja (Anyone).
- * 4. Salin URL Web App (/exec) dan tempel di menu Pengaturan SPV pada aplikasi web.
- */
-
 function doGet(e) {
   return ContentService
     .createTextOutput(JSON.stringify({ status: 'ok', service: 'CS-Inhouse Monitoring Drive Bridge' }))
@@ -49,7 +40,6 @@ function doPost(e) {
     const blob = Utilities.newBlob(bytes, mimeType, fileName);
 
     const file = targetFolder.createFile(blob);
-    // Atur izin lihat agar foto langsung muncul mulus di Dashboard Monitoring SPV
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     const fileId = file.getId();

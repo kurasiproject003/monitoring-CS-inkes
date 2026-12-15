@@ -2103,3 +2103,51 @@ if (btnCopyQrLink) {
     }
   });
 }
+
+
+// =========================================================================
+// TOMBOL CEK KEASLIAN FOTO DI MENU NAVIGASI (DRAWER)
+// =========================================================================
+function ensureDrawerCheckPhotoButton() {
+  const drawer = document.getElementById("leftDrawer");
+  if (!drawer) return;
+  if (document.getElementById("btnDrawerCheckPhoto")) return;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.id = "btnDrawerCheckPhoto";
+  btn.textContent = "🛡️ Cek Keaslian Foto";
+  btn.style.cssText = [
+    "display:flex",
+    "align-items:center",
+    "gap:8px",
+    "width:calc(100% - 24px)",
+    "margin:8px 12px",
+    "padding:11px 14px",
+    "border-radius:10px",
+    "border:1px solid #99f6e4",
+    "background:#f0fdfa",
+    "color:#0f766e",
+    "font-weight:700",
+    "font-size:14px",
+    "cursor:pointer",
+    "text-align:left"
+  ].join(";");
+
+  btn.addEventListener("click", () => {
+    window.location.href = "./cek.html";
+  });
+
+  const profileBtn = document.getElementById("btnDrawerProfile");
+  if (profileBtn && profileBtn.parentNode) {
+    profileBtn.parentNode.insertBefore(btn, profileBtn);
+  } else {
+    drawer.appendChild(btn);
+  }
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", ensureDrawerCheckPhotoButton);
+} else {
+  ensureDrawerCheckPhotoButton();
+}

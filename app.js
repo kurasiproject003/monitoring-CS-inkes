@@ -40,7 +40,7 @@ const DEFAULT_SPV_EMAILS = [
 ];
 
 const CAMPUS_ADDRESS =
-  "Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
+  "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
 // =========================================================================
 // 2. DATA JADWAL RUTIN (Panduan Kerja Workday CS In-House)
@@ -333,13 +333,16 @@ function formatTimemarkDateTime(dateObj = new Date()) {
   return `${hari}, ${tgl} ${bln} ${thn} ${formatTimeWIB(dateObj)} WIB`;
 }
 
-function generateVerifyCode() {
+function generatePhotoAuthCode(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 14; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
   }
-  return code;
+  return `WDH-${y}${m}${d}-${suffix}`;
 }
 
 function getMonthFolderLabel(dateStr) {
@@ -934,7 +937,7 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
 });
 
 // =========================================================================
-// 7. KOMPRESI FOTO (GAYA TIMEMARK: NOTIF-ICON + LOGO K3), ZIP & DRIVE
+// 7. KOMPRESI FOTO (WATERMARK CS-INKES WDH + KODE KEASLIAN), ZIP & DRIVE
 // =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
@@ -980,34 +983,41 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
   const now = new Date();
   const areaInputVal = (document.getElementById("reportAreaInput")?.value || "").trim();
   const areaLabel = areaInputVal || currentProfile.zone || "Area Umum";
-  const timemarkMeta = {
-    waktu: formatTimemarkDateTime(now),
-    personil: `${currentProfile.name} (${areaLabel})`,
-    alamat: CAMPUS_ADDRESS,
-    verifyCode: generateVerifyCode()
-  };
+  const waktuLabel = formatTimemarkDateTime(now);
 
   const processed = [];
   for (const file of imageFiles) {
+    const authCode = generatePhotoAuthCode(now);
+    const timemarkMeta = {
+      waktu: waktuLabel,
+      personil: currentProfile.name,
+      area: areaLabel,
+      alamat: CAMPUS_ADDRESS,
+      verifyCode: authCode
+    };
     const compressedUrl = await compressImage(file, 1080, 0.78, timemarkMeta);
     processed.push({
       kind: "image",
       name: file.name,
       mimeType: "image/jpeg",
-      dataUrl: compressedUrl
+      dataUrl: compressedUrl,
+      verifyCode: authCode
     });
   }
 
   pendingReportAttachments = processed;
-  nameLabel.textContent = `${processed.length} foto siap dikirim`;
+  nameLabel.textContent = `${processed.length} foto siap dikirim (Kode Asli terpasang)`;
   previewList.innerHTML = processed
     .map(
       (p) => `
-      <img
-        src="${escapeHtml(p.dataUrl)}"
-        alt="${escapeHtml(p.name)}"
-        style="width:92px; height:72px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;"
-      />
+      <div style="display:flex; flex-direction:column; align-items:center; gap:3px;">
+        <img
+          src="${escapeHtml(p.dataUrl)}"
+          alt="${escapeHtml(p.name)}"
+          style="width:104px; height:76px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;"
+        />
+        <span style="font-size:10px; font-weight:700; color:#0f766e; font-family:monospace;">${escapeHtml(p.verifyCode)}</span>
+      </div>
     `
     )
     .join("");
@@ -1021,6 +1031,17 @@ document.getElementById("btnClearReportPhoto").addEventListener("click", () => {
   document.getElementById("reportMultiPreviewList").innerHTML = "";
   document.getElementById("reportPhotoPreviewWrap").classList.add("hidden");
 });
+
+function drawRoundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
 
 function drawFallbackK3Logo(ctx, cx, cy, radius) {
   ctx.save();
@@ -1076,43 +1097,48 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const { logoLeft, logoK3 } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
 
-  // 1. Pojok Kanan Atas: "Timemark" (Time kuning + mark putih) & "Foto 100% akurat"
+  // =====================================================================
+  // 1. WATERMARK POJOK KANAN ATAS: "CS-INKES WDH" & "100% Asli"
+  // =====================================================================
   ctx.save();
-  const topMargin = Math.round(baseDim * 0.048);
+  const topMargin = Math.round(baseDim * 0.046);
   const rightMargin = Math.round(baseDim * 0.026);
-  const brandSize = Math.round(baseDim * 0.036);
-  const subSize = Math.round(baseDim * 0.0205);
+  const brandSize = Math.round(baseDim * 0.033);
+  const subSize = Math.round(baseDim * 0.0195);
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
   ctx.shadowBlur = Math.round(baseDim * 0.008);
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = Math.round(baseDim * 0.002);
 
-  ctx.font = `bold ${brandSize}px sans-serif`;
+  ctx.font = `800 ${brandSize}px sans-serif`;
   ctx.textAlign = "right";
-  const markW = ctx.measureText("mark").width;
+  const wdhW = ctx.measureText(" WDH").width;
 
   ctx.fillStyle = "#ffffff";
-  ctx.fillText("mark", canvasW - rightMargin, topMargin);
+  ctx.fillText(" WDH", canvasW - rightMargin, topMargin);
 
-  ctx.fillStyle = "#eab308";
-  ctx.fillText("Time", canvasW - rightMargin - markW, topMargin);
+  ctx.fillStyle = "#facc15";
+  ctx.fillText("CS-INKES", canvasW - rightMargin - wdhW, topMargin);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
   ctx.font = `600 ${subSize}px sans-serif`;
-  ctx.fillText("Foto 100% akurat", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.031));
+  ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.030));
   ctx.restore();
 
-  // 2. Cap Verifikasi Vertikal di Sisi Kanan Foto
+  // =====================================================================
+  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO
+  // =====================================================================
+  const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
   const sideFontSize = Math.round(baseDim * 0.0175);
-  const verifyLabel = `${meta.verifyCode || "INKESWDH2026CS"}  Timemark Verified`;
+  const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
   const sideX = canvasW - Math.round(baseDim * 0.016);
   const sideCenterY = Math.round(canvasH * 0.5);
 
   ctx.translate(sideX, sideCenterY);
   ctx.rotate(-Math.PI / 2);
-  ctx.font = `600 ${sideFontSize}px sans-serif`;
+  ctx.font = `600 ${sideFontSize}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
@@ -1125,14 +1151,14 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
   ctx.lineWidth = Math.max(1.5, baseDim * 0.0022);
   ctx.strokeText(verifyLabel, 0, 0);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
   ctx.fillText(verifyLabel, 0, 0);
 
-  // Ikon centang kecil di sebelah kiri teks vertikal
+  // Ikon perisai/centang keaslian
   ctx.beginPath();
   ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
-  ctx.lineWidth = Math.max(1.2, baseDim * 0.002);
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = Math.max(1.4, baseDim * 0.0022);
   ctx.stroke();
 
   ctx.beginPath();
@@ -1142,104 +1168,158 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.stroke();
   ctx.restore();
 
-  // 3. Kartu Timemark Kompak & Transparan di Pojok Kiri Bawah
-  const cardW = Math.round(baseDim * 0.51);
-  const pad = Math.round(baseDim * 0.017);
-  const headerH = Math.round(baseDim * 0.156);
-  const fontSize = Math.round(baseDim * 0.023);
-  const lineH = Math.round(baseDim * 0.031);
+  // =====================================================================
+  // 3. PANEL KARTU LUWES & TRANSPARAN DI POJOK KIRI BAWAH
+  // =====================================================================
+  const cardW = Math.round(baseDim * 0.53);
+  const pad = Math.round(baseDim * 0.018);
+  const headerH = Math.round(baseDim * 0.132);
+  const fontSize = Math.round(baseDim * 0.0215);
+  const lineH = Math.round(baseDim * 0.029);
+  const cornerRadius = Math.round(baseDim * 0.022);
 
   ctx.font = `600 ${fontSize}px sans-serif`;
-  const labelColW = Math.round(baseDim * 0.108);
-  const colonColW = Math.round(baseDim * 0.018);
+  const labelColW = Math.round(baseDim * 0.105);
+  const colonColW = Math.round(baseDim * 0.016);
   const valMaxW = cardW - pad * 2 - labelColW - colonColW;
 
+  const personilWithArea = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
   const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
-  const personilLines = wrapCanvasText(ctx, meta.personil, valMaxW);
+  const personilLines = wrapCanvasText(ctx, personilWithArea, valMaxW);
   const alamatLines = wrapCanvasText(ctx, meta.alamat, valMaxW);
+  const kodeLines = [authCode];
 
-  const totalLines = waktuLines.length + personilLines.length + alamatLines.length;
-  const rowGap = Math.round(baseDim * 0.006);
-  const bodyH = pad * 2 + totalLines * lineH + rowGap * 2;
+  const totalLines = waktuLines.length + personilLines.length + alamatLines.length + kodeLines.length;
+  const rowGap = Math.round(baseDim * 0.005);
+  const bodyH = pad * 2 + totalLines * lineH + rowGap * 3;
   const cardH = headerH + bodyH;
   const cardX = Math.round(baseDim * 0.022);
   const cardY = canvasH - cardH - Math.round(baseDim * 0.022);
 
-  // Header Biru Kobalt Transparan (sudut tajam seperti Gambar 2)
   ctx.save();
-  ctx.fillStyle = "rgba(34, 72, 175, 0.74)";
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+  ctx.clip();
+
+  // Header Gradasi Teal-Biru Transparan yang Luwes
+  const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
+  hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.80)");
+  hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.80)");
+  ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Dua Kotak Putih Solid: Kiri (notif-icon), Kanan (logo-k3)
-  const boxGap = Math.round(baseDim * 0.013);
-  const boxW = Math.floor((cardW - pad * 2 - boxGap) / 2);
-  const boxH = Math.round(baseDim * 0.085);
-  const boxY = cardY + Math.round(baseDim * 0.015);
-  const leftBoxX = cardX + pad;
-  const rightBoxX = leftBoxX + boxW + boxGap;
+  // Dua Badge Logo Putih Membulat (Kiri: notif-icon, Kanan: logo-k3) + Teks Tengah
+  const logoBoxSize = Math.round(headerH * 0.72);
+  const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
+  const leftLogoX = cardX + pad;
+  const rightLogoX = cardX + cardW - pad - logoBoxSize;
+  const logoBoxRad = Math.round(logoBoxSize * 0.24);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(leftBoxX, boxY, boxW, boxH);
-  ctx.fillRect(rightBoxX, boxY, boxW, boxH);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  drawRoundRectPath(ctx, leftLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
+  ctx.fill();
+  drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
+  ctx.fill();
 
-  // Logo Kiri (notif-icon)
+  // Gambar Logo Kiri (notif-icon dari repo)
   if (logoLeft) {
-    const maxLogoW = boxW - Math.round(baseDim * 0.02);
-    const maxLogoH = boxH - Math.round(baseDim * 0.01);
-    const s = Math.min(maxLogoW / logoLeft.width, maxLogoH / logoLeft.height);
+    const innerPad = Math.round(logoBoxSize * 0.12);
+    const maxS = logoBoxSize - innerPad * 2;
+    const s = Math.min(maxS / logoLeft.width, maxS / logoLeft.height);
     const dw = logoLeft.width * s;
     const dh = logoLeft.height * s;
-    ctx.drawImage(logoLeft, leftBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+    ctx.drawImage(
+      logoLeft,
+      leftLogoX + (logoBoxSize - dw) / 2,
+      logoBoxY + (logoBoxSize - dh) / 2,
+      dw,
+      dh
+    );
   }
 
-  // Logo Kanan (logo-k3)
+  // Gambar Logo Kanan (logo-k3 dari repo)
   if (logoK3) {
-    const maxLogoW = boxW - Math.round(baseDim * 0.02);
-    const maxLogoH = boxH - Math.round(baseDim * 0.01);
-    const s = Math.min(maxLogoW / logoK3.width, maxLogoH / logoK3.height);
+    const innerPad = Math.round(logoBoxSize * 0.12);
+    const maxS = logoBoxSize - innerPad * 2;
+    const s = Math.min(maxS / logoK3.width, maxS / logoK3.height);
     const dw = logoK3.width * s;
     const dh = logoK3.height * s;
-    ctx.drawImage(logoK3, rightBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+    ctx.drawImage(
+      logoK3,
+      rightLogoX + (logoBoxSize - dw) / 2,
+      logoBoxY + (logoBoxSize - dh) / 2,
+      dw,
+      dh
+    );
   } else {
-    drawFallbackK3Logo(ctx, rightBoxX + boxW / 2, boxY + boxH / 2, Math.min(boxW, boxH) * 0.44);
+    drawFallbackK3Logo(
+      ctx,
+      rightLogoX + logoBoxSize / 2,
+      logoBoxY + logoBoxSize / 2,
+      logoBoxSize * 0.42
+    );
   }
 
-  // Tulisan "InKes WDH" di Header Biru
+  // Judul Tengah di Header
   ctx.save();
+  ctx.textAlign = "center";
   ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
   ctx.shadowBlur = Math.round(baseDim * 0.004);
+
   ctx.fillStyle = "#ffffff";
-  ctx.font = `bold ${Math.round(baseDim * 0.029)}px sans-serif`;
-  ctx.textAlign = "center";
-  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH - Math.round(baseDim * 0.016));
+  ctx.font = `800 ${Math.round(baseDim * 0.027)}px sans-serif`;
+  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + Math.round(headerH * 0.46));
+
+  ctx.fillStyle = "#fef08a";
+  ctx.font = `700 ${Math.round(baseDim * 0.0175)}px sans-serif`;
+  ctx.fillText("CS-INKES WDH • 100% ASLI", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
   ctx.restore();
 
-  // Badan Kartu Putih Transparan
+  // Badan Panel Putih Transparan (Glassmorphism)
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
+
+  // Garis pemisah tipis antara header dan body
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
 
   ctx.textAlign = "left";
   let curY = bodyY + pad + fontSize - Math.round(baseDim * 0.003);
   const rows = [
-    { label: "Waktu", lines: waktuLines },
-    { label: "Personil", lines: personilLines },
-    { label: "Alamat", lines: alamatLines }
+    { label: "Waktu", lines: waktuLines, isCode: false },
+    { label: "Personil", lines: personilLines, isCode: false },
+    { label: "Alamat", lines: alamatLines, isCode: false },
+    { label: "Kode Asli", lines: kodeLines, isCode: true }
   ];
 
   for (const row of rows) {
     ctx.fillStyle = "#0f172a";
-    ctx.font = `bold ${fontSize}px sans-serif`;
+    ctx.font = `700 ${fontSize}px sans-serif`;
     ctx.fillText(row.label, cardX + pad, curY);
     ctx.fillText(":", cardX + pad + labelColW, curY);
 
-    ctx.font = `600 ${fontSize}px sans-serif`;
+    if (row.isCode) {
+      ctx.fillStyle = "#0f766e";
+      ctx.font = `800 ${fontSize}px monospace`;
+    } else {
+      ctx.fillStyle = "#1e293b";
+      ctx.font = `600 ${fontSize}px sans-serif`;
+    }
+
     row.lines.forEach((ln, idx) => {
       ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
     });
     curY += row.lines.length * lineH + rowGap;
   }
 
+  ctx.restore();
+
+  // Bingkai luar tipis agar panel tampak luwes & menyatu rapi dengan foto
+  ctx.save();
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+  ctx.lineWidth = Math.max(1.2, baseDim * 0.0018);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -1309,6 +1389,7 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
     const todayKey = getTodayKey(now);
     const timeStr = formatTimeWIB(now);
     const uploadedPhotos = [];
+    const verifyCodes = [];
     let zipDriveUrl = "";
     let zipFileName = "";
 
@@ -1364,10 +1445,13 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       }
 
       if (att.kind === "image") {
+        const code = att.verifyCode || generatePhotoAuthCode(now);
+        verifyCodes.push(code);
         uploadedPhotos.push({
           photoUrl: finalUrl,
           driveUrl: driveUrl,
-          fileName: att.name
+          fileName: att.name,
+          verifyCode: code
         });
       }
     }
@@ -1387,6 +1471,7 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       note: note || "-",
       photoUrl: primaryPhotoUrl,
       photos: uploadedPhotos,
+      verifyCodes: verifyCodes,
       driveUrl: primaryDriveUrl,
       zipFileName: zipFileName,
       createdAt: serverTimestamp()
@@ -1397,7 +1482,7 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
     document.getElementById("btnClearReportPhoto").click();
 
     feedback.style.color = "#15803d";
-    feedback.textContent = "✅ Laporan berhasil dikirim dan tercatat di dashboard SPV!";
+    feedback.textContent = "✅ Laporan & kode keaslian foto berhasil tersimpan di dashboard SPV!";
   } catch (err) {
     feedback.style.color = "#b91c1c";
     feedback.textContent = "❌ Gagal mengirim laporan: " + (err.code || err.message || err);
@@ -1441,7 +1526,7 @@ function renderTimelineList(container, items) {
         Array.isArray(item.photos) && item.photos.length
           ? item.photos
           : item.photoUrl
-            ? [{ photoUrl: item.photoUrl }]
+            ? [{ photoUrl: item.photoUrl, verifyCode: (item.verifyCodes || [])[0] || "" }]
             : [];
 
       const thumbsHtml = gallery
@@ -1450,15 +1535,21 @@ function renderTimelineList(container, items) {
           const onerrorAttr = fallbackUrl
             ? `onerror="if(!this.dataset.f){this.dataset.f='1';this.src='${escapeHtml(fallbackUrl)}';}"`
             : "";
+          const codeBadge = g.verifyCode
+            ? `<span style="font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</span>`
+            : "";
           return `
-            <img
-              src="${escapeHtml(g.photoUrl)}"
-              ${onerrorAttr}
-              alt="Bukti Kerja"
-              class="report-thumb"
-              title="Ketuk untuk zoom in / perbesar"
-              onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
-            />
+            <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+              <img
+                src="${escapeHtml(g.photoUrl)}"
+                ${onerrorAttr}
+                alt="Bukti Kerja"
+                class="report-thumb"
+                title="Ketuk untuk zoom in / perbesar"
+                onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
+              />
+              ${codeBadge}
+            </div>
           `;
         })
         .join("");

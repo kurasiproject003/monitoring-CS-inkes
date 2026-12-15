@@ -1168,7 +1168,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
 
   // =====================================================================
-  // 3. PANEL KARTU LUWES & TRANSPARAN DI POJOK KIRI BAWAH
+  // 3. PANEL KARTU TRANSPARAN DI POJOK KIRI BAWAH (LOGO TETAP JELAS)
   // =====================================================================
   const cardW = Math.round(baseDim * 0.53);
   const pad = Math.round(baseDim * 0.018);
@@ -1195,23 +1195,91 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const cardX = Math.round(baseDim * 0.022);
   const cardY = canvasH - cardH - Math.round(baseDim * 0.022);
 
+  // Latar belakang papan panel dibuat semi-transparan agar foto di baliknya tetap terlihat
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.80)");
-  hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.80)");
+  hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.54)");
+  hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.54)");
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
+  const bodyY = cardY + headerH;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.44)";
+  ctx.fillRect(cardX, bodyY, cardW, bodyH);
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+  ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
+
+  ctx.save();
+  ctx.textAlign = "center";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.70)";
+  ctx.shadowBlur = Math.round(baseDim * 0.006);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${Math.round(baseDim * 0.027)}px sans-serif`;
+  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + Math.round(headerH * 0.46));
+
+  ctx.fillStyle = "#fef08a";
+  ctx.font = `700 ${Math.round(baseDim * 0.0175)}px sans-serif`;
+  ctx.fillText("laporan CS-INKes", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
+  ctx.restore();
+
+  ctx.textAlign = "left";
+  let curY = bodyY + pad + fontSize - Math.round(baseDim * 0.003);
+  const rows = [
+    { label: "Waktu", lines: waktuLines, isCode: false },
+    { label: "Personil", lines: personilLines, isCode: false },
+    { label: "Alamat", lines: alamatLines, isCode: false },
+    { label: "Kode Asli", lines: kodeLines, isCode: true }
+  ];
+
+  for (const row of rows) {
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
+    ctx.shadowBlur = Math.round(baseDim * 0.004);
+    ctx.fillStyle = "#0f172a";
+    ctx.font = `700 ${fontSize}px sans-serif`;
+    ctx.fillText(row.label, cardX + pad, curY);
+    ctx.fillText(":", cardX + pad + labelColW, curY);
+
+    if (row.isCode) {
+      ctx.fillStyle = "#065f46";
+      ctx.font = `800 ${fontSize}px monospace`;
+    } else {
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `600 ${fontSize}px sans-serif`;
+    }
+
+    row.lines.forEach((ln, idx) => {
+      ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
+    });
+    ctx.restore();
+    curY += row.lines.length * lineH + rowGap;
+  }
+
+  ctx.restore();
+
+  // Bingkai luar papan panel transparan
+  ctx.save();
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = Math.max(1.2, baseDim * 0.0018);
+  ctx.stroke();
+  ctx.restore();
+
+  // Logo digambar terpisah dengan opasitas penuh (100%) agar tetap tajam & jelas
   const logoBoxSize = Math.round(headerH * 0.72);
   const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
   const leftLogoX = cardX + pad;
   const rightLogoX = cardX + cardW - pad - logoBoxSize;
   const logoBoxRad = Math.round(logoBoxSize * 0.24);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.save();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#ffffff";
   drawRoundRectPath(ctx, leftLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
   ctx.fill();
   drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
@@ -1253,64 +1321,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
       logoBoxSize * 0.42
     );
   }
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-  ctx.shadowBlur = Math.round(baseDim * 0.004);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `800 ${Math.round(baseDim * 0.027)}px sans-serif`;
-  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + Math.round(headerH * 0.46));
-
-  ctx.fillStyle = "#fef08a";
-  ctx.font = `700 ${Math.round(baseDim * 0.0175)}px sans-serif`;
-  ctx.fillText("CS-INKES WDH • 100% ASLI", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
-  ctx.restore();
-
-  const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
-  ctx.fillRect(cardX, bodyY, cardW, bodyH);
-
-  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
-  ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
-
-  ctx.textAlign = "left";
-  let curY = bodyY + pad + fontSize - Math.round(baseDim * 0.003);
-  const rows = [
-    { label: "Waktu", lines: waktuLines, isCode: false },
-    { label: "Personil", lines: personilLines, isCode: false },
-    { label: "Alamat", lines: alamatLines, isCode: false },
-    { label: "Kode Asli", lines: kodeLines, isCode: true }
-  ];
-
-  for (const row of rows) {
-    ctx.fillStyle = "#0f172a";
-    ctx.font = `700 ${fontSize}px sans-serif`;
-    ctx.fillText(row.label, cardX + pad, curY);
-    ctx.fillText(":", cardX + pad + labelColW, curY);
-
-    if (row.isCode) {
-      ctx.fillStyle = "#0f766e";
-      ctx.font = `800 ${fontSize}px monospace`;
-    } else {
-      ctx.fillStyle = "#1e293b";
-      ctx.font = `600 ${fontSize}px sans-serif`;
-    }
-
-    row.lines.forEach((ln, idx) => {
-      ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
-    });
-    curY += row.lines.length * lineH + rowGap;
-  }
-
-  ctx.restore();
-
-  ctx.save();
-  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
-  ctx.lineWidth = Math.max(1.2, baseDim * 0.0018);
-  ctx.stroke();
   ctx.restore();
 }
 
@@ -1493,7 +1503,12 @@ function listenMyTodayReports() {
   unsubMyRep = onSnapshot(q, (snap) => {
     const items = [];
     snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
-    items.sort((a, b) => (a.timeStr || "").localeCompare(b.timeStr || ""));
+    items.sort((a, b) => {
+      const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+      const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+      if (tb !== ta) return tb - ta;
+      return (b.timeStr || "").localeCompare(a.timeStr || "");
+    });
 
     document.getElementById("myReportCountBadge").textContent = `${items.length} Laporan`;
     renderTimelineList(document.getElementById("myReportsList"), items);
@@ -1678,7 +1693,12 @@ function openSpvPersonDetail(uid) {
   const att = spvAttendanceMap[uid];
   const userReports = spvReportsList
     .filter((r) => r.uid === uid)
-    .sort((a, b) => (a.timeStr || "").localeCompare(b.timeStr || ""));
+    .sort((a, b) => {
+      const ta = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+      const tb = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+      if (tb !== ta) return tb - ta;
+      return (b.timeStr || "").localeCompare(a.timeStr || "");
+    });
 
   const detailAvatar = document.getElementById("detailAvatar");
   const fallbackSrc = getFallbackAvatar(user.name);

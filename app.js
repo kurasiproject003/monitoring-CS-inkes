@@ -2106,48 +2106,85 @@ if (btnCopyQrLink) {
 
 
 // =========================================================================
-// TOMBOL CEK KEASLIAN FOTO DI MENU NAVIGASI (DRAWER)
+// TOMBOL MENU NAVIGASI (DRAWER): CEK KEASLIAN FOTO & LAPORAN BULANAN CS-INKES
 // =========================================================================
-function ensureDrawerCheckPhotoButton() {
-  const drawer = document.getElementById("leftDrawer");
-  if (!drawer) return;
-  if (document.getElementById("btnDrawerCheckPhoto")) return;
+const MONTHLY_REPORT_URL = "https://kurasiproject003.github.io/laporan-bulanan-cs-inkes/";
 
+function createDrawerActionButton(id, label, styles) {
   const btn = document.createElement("button");
   btn.type = "button";
-  btn.id = "btnDrawerCheckPhoto";
-  btn.textContent = "🛡️ Cek Keaslian Foto";
-  btn.style.cssText = [
-    "display:flex",
-    "align-items:center",
-    "gap:8px",
-    "width:calc(100% - 24px)",
-    "margin:8px 12px",
-    "padding:11px 14px",
-    "border-radius:10px",
-    "border:1px solid #99f6e4",
-    "background:#f0fdfa",
-    "color:#0f766e",
-    "font-weight:700",
-    "font-size:14px",
-    "cursor:pointer",
-    "text-align:left"
-  ].join(";");
+  btn.id = id;
+  btn.textContent = label;
+  btn.style.cssText = styles.join(";");
+  return btn;
+}
 
-  btn.addEventListener("click", () => {
-    window.location.href = "./cek.html";
-  });
+function ensureDrawerNavButtons() {
+  const drawer = document.getElementById("leftDrawer");
+  if (!drawer) return;
 
   const profileBtn = document.getElementById("btnDrawerProfile");
-  if (profileBtn && profileBtn.parentNode) {
-    profileBtn.parentNode.insertBefore(btn, profileBtn);
-  } else {
-    drawer.appendChild(btn);
+  const anchorEl = profileBtn && profileBtn.parentNode ? profileBtn : null;
+
+  if (!document.getElementById("btnDrawerMonthlyReport")) {
+    const monthlyBtn = createDrawerActionButton(
+      "btnDrawerMonthlyReport",
+      "📊 Laporan Bulanan CS-INKES",
+      [
+        "display:flex",
+        "align-items:center",
+        "gap:8px",
+        "width:calc(100% - 24px)",
+        "margin:8px 12px 4px",
+        "padding:11px 14px",
+        "border-radius:10px",
+        "border:1px solid #bfdbfe",
+        "background:#eff6ff",
+        "color:#1d4ed8",
+        "font-weight:700",
+        "font-size:14px",
+        "cursor:pointer",
+        "text-align:left"
+      ]
+    );
+    monthlyBtn.addEventListener("click", () => {
+      window.open(MONTHLY_REPORT_URL, "_blank", "noopener,noreferrer");
+    });
+    if (anchorEl) anchorEl.parentNode.insertBefore(monthlyBtn, anchorEl);
+    else drawer.appendChild(monthlyBtn);
+  }
+
+  if (!document.getElementById("btnDrawerCheckPhoto")) {
+    const checkBtn = createDrawerActionButton(
+      "btnDrawerCheckPhoto",
+      "🛡️ Cek Keaslian Foto",
+      [
+        "display:flex",
+        "align-items:center",
+        "gap:8px",
+        "width:calc(100% - 24px)",
+        "margin:4px 12px 8px",
+        "padding:11px 14px",
+        "border-radius:10px",
+        "border:1px solid #99f6e4",
+        "background:#f0fdfa",
+        "color:#0f766e",
+        "font-weight:700",
+        "font-size:14px",
+        "cursor:pointer",
+        "text-align:left"
+      ]
+    );
+    checkBtn.addEventListener("click", () => {
+      window.location.href = "./cek.html";
+    });
+    if (anchorEl) anchorEl.parentNode.insertBefore(checkBtn, anchorEl);
+    else drawer.appendChild(checkBtn);
   }
 }
 
 if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", ensureDrawerCheckPhotoButton);
+  document.addEventListener("DOMContentLoaded", ensureDrawerNavButtons);
 } else {
-  ensureDrawerCheckPhotoButton();
+  ensureDrawerNavButtons();
 }

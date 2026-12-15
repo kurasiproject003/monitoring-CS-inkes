@@ -198,25 +198,24 @@ async function loadFirstAvailableImage(candidates) {
 async function getTimemarkLogos() {
   if (cachedTimemarkLogos) return cachedTimemarkLogos;
 
-  const [logoInkes, logoK3] = await Promise.all([
+  const [logoLeft, logoK3] = await Promise.all([
     loadFirstAvailableImage([
+      "notif-icon.png",
+      "notif-icon.webp",
+      "notif-icon.jpg",
       "logo-inkes.webp",
-      "logo-inkes.png",
-      "logo-CS-INKES.webp",
-      "logo-CS-INKES.png",
-      "logo-CS-INHOUSE.webp",
-      "logo-CS-INHOUSE.png"
+      "logo-inkes.png"
     ]),
     loadFirstAvailableImage([
-      "logo-k3.webp",
       "logo-k3.png",
+      "logo-k3.webp",
       "logo-k3.jpg",
       "logo-k3.jpeg",
       "logo-k3.svg"
     ])
   ]);
 
-  cachedTimemarkLogos = { logoInkes, logoK3 };
+  cachedTimemarkLogos = { logoLeft, logoK3 };
   return cachedTimemarkLogos;
 }
 
@@ -926,7 +925,7 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
 });
 
 // =========================================================================
-// 7. KOMPRESI FOTO (TIMEMARK INKES WDH + LOGO K3), ZIP & UPLOAD DRIVE
+// 7. KOMPRESI FOTO (TIMEMARK TRANSPARAN: NOTIF-ICON + LOGO K3), ZIP & DRIVE
 // =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
@@ -1075,7 +1074,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
 }
 
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
-  const { logoInkes, logoK3 } = await getTimemarkLogos();
+  const { logoLeft, logoK3 } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
   const scale = Math.max(0.68, baseDim / 840);
 
@@ -1096,14 +1095,14 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("InKes WDH • Verified", canvasW - Math.round(22 * scale), Math.round(62 * scale));
   ctx.restore();
 
-  // 2. Kartu Timemark Pojok Kiri Bawah
+  // 2. Kartu Timemark Transparan Pojok Kiri Bawah
   const cardW = Math.round(Math.min(canvasW - Math.round(36 * scale), Math.max(canvasW * 0.52, 430 * scale)));
   const pad = Math.round(13 * scale);
   const headerH = Math.round(104 * scale);
   const fontSize = Math.round(16.5 * scale);
   const lineH = Math.round(23 * scale);
 
-  ctx.font = `500 ${fontSize}px sans-serif`;
+  ctx.font = `600 ${fontSize}px sans-serif`;
   const labelColW = Math.round(84 * scale);
   const colonColW = Math.round(13 * scale);
   const valMaxW = cardW - pad * 2 - labelColW - colonColW;
@@ -1117,33 +1116,24 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const cardH = headerH + bodyH;
   const cardX = Math.round(18 * scale);
   const cardY = canvasH - cardH - Math.round(18 * scale);
-  const radius = Math.round(13 * scale);
-
-  ctx.save();
-  ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
-  ctx.shadowBlur = Math.round(14 * scale);
-  ctx.shadowOffsetY = Math.round(4 * scale);
-  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.restore();
+  const radius = Math.round(8 * scale);
 
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
   ctx.clip();
 
-  // Header Biru
-  ctx.fillStyle = "#1d4ed8";
+  // Header Biru Semi-Transparan
+  ctx.fillStyle = "rgba(29, 78, 216, 0.76)";
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Dua Kotak Putih: Kiri (Logo InKes WDH), Kanan (Logo K3)
+  // Dua Kotak Putih Solid: Kiri (notif-icon), Kanan (logo-k3)
   const boxGap = Math.round(9 * scale);
   const boxW = Math.floor((cardW - pad * 2 - boxGap) / 2);
   const boxH = Math.round(58 * scale);
   const boxY = cardY + Math.round(10 * scale);
   const leftBoxX = cardX + pad;
   const rightBoxX = leftBoxX + boxW + boxGap;
-  const boxRad = Math.round(7 * scale);
+  const boxRad = Math.round(4 * scale);
 
   ctx.fillStyle = "#ffffff";
   drawRoundRectPath(ctx, leftBoxX, boxY, boxW, boxH, boxRad);
@@ -1151,17 +1141,17 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   drawRoundRectPath(ctx, rightBoxX, boxY, boxW, boxH, boxRad);
   ctx.fill();
 
-  // Gambar Logo Kiri (InKes WDH)
-  if (logoInkes) {
+  // Gambar Logo Kiri (notif-icon dari repo)
+  if (logoLeft) {
     const maxLogoW = boxW - Math.round(14 * scale);
     const maxLogoH = boxH - Math.round(8 * scale);
-    const s = Math.min(maxLogoW / logoInkes.width, maxLogoH / logoInkes.height);
-    const dw = logoInkes.width * s;
-    const dh = logoInkes.height * s;
-    ctx.drawImage(logoInkes, leftBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+    const s = Math.min(maxLogoW / logoLeft.width, maxLogoH / logoLeft.height);
+    const dw = logoLeft.width * s;
+    const dh = logoLeft.height * s;
+    ctx.drawImage(logoLeft, leftBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
   }
 
-  // Gambar Logo Kanan (Logo K3)
+  // Gambar Logo Kanan (logo-k3 dari repo)
   if (logoK3) {
     const maxLogoW = boxW - Math.round(14 * scale);
     const maxLogoH = boxH - Math.round(8 * scale);
@@ -1174,14 +1164,18 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   }
 
   // Label "InKes WDH" di Header Biru
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+  ctx.shadowBlur = Math.round(3 * scale);
   ctx.fillStyle = "#ffffff";
   ctx.font = `bold ${Math.round(19 * scale)}px sans-serif`;
   ctx.textAlign = "center";
   ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH - Math.round(11 * scale));
+  ctx.restore();
 
-  // Badan Kartu Putih
+  // Badan Kartu Putih Semi-Transparan
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.74)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
   ctx.textAlign = "left";
@@ -1193,12 +1187,12 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ];
 
   for (const row of rows) {
-    ctx.fillStyle = "#1e293b";
+    ctx.fillStyle = "#0f172a";
     ctx.font = `bold ${fontSize}px sans-serif`;
     ctx.fillText(row.label, cardX + pad, curY);
     ctx.fillText(":", cardX + pad + labelColW, curY);
 
-    ctx.font = `500 ${fontSize}px sans-serif`;
+    ctx.font = `600 ${fontSize}px sans-serif`;
     row.lines.forEach((ln, idx) => {
       ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
     });

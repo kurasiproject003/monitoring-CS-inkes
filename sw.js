@@ -1,3 +1,7 @@
+const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
+const FIRESTORE_REPORTS_URL =
+  "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents/reports";
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -16,8 +20,238 @@ self.addEventListener("notificationclick", (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow("./");
+        return self.clients.openWindow("./lapor.html");
       }
     })
   );
+});
+
+function buildTextProgressBar(percent) {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  const filled = Math.round(clamped / 10);
+  const empty = 10 - filled;
+  return `${"█".repeat(filled)}${"░".repeat(empty)} ${clamped}%`;
+}
+
+async function updateSystemNotification(title, body, isFinished = false) {
+  try {
+    if (self.Notification && Notification.permission !== "granted") return;
+    await self.registration.showNotification(title, {
+      body: body,
+      icon: "notif-icon.png",
+      badge: "notif-badge.png",
+      tag: UPLOAD_NOTIF_TAG,
+      renotify: isFinished,
+      requireInteraction: false,
+      silent: !isFinished
+    });
+  } catch (_) {}
+}
+
+async function broadcastToClients(msg) {
+  try {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      client.postMessage(msg);
+    }
+  } catch (_) {}
+}
+
+function toFirestoreValue(val) {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === "boolean") return { booleanValue: val };
+  if (typeof val === "number") {
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (typeof val === "string") return { stringValue: val };
+  if (Array.isArray(val)) {
+    return { arrayValue: { values: val.map((item) => toFirestoreValue(item)) } };
+  }
+  if (typeof val === "object") {
+    const fields = {};
+    for (const [k, v] of Object.entries(val)) {
+      fields[k] = toFirestoreValue(v);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+async function saveReportToFirestoreRest(idToken, reportDoc) {
+  const fields = {};
+  for (const [k, v] of Object.entries(reportDoc)) {
+    fields[k] = toFirestoreValue(v);
+  }
+  fields.createdAt = { timestampValue: new Date().toISOString() };
+
+  const res = await fetch(FIRESTORE_REPORTS_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`
+    },
+    body: JSON.stringify({ fields })
+  });
+
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error(`Firestore HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+  }
+  return res.json();
+}
+
+async function runBackgroundQrUpload(job) {
+  const { jobId, payload } = job;
+  const {
+    idToken,
+    gasUrl,
+    driveFolderUrl,
+    monthFolder,
+    dateFolder,
+    personName,
+    uid,
+    todayKey,
+    timeStr,
+    sessionId,
+    sessionLabel,
+    area,
+    tasks,
+    note,
+    photos
+  } = payload;
+
+  const totalSteps = photos.length + 1; // N photos + 1 Firestore save
+  const uploadedPhotos = [];
+
+  try {
+    for (let i = 0; i < photos.length; i++) {
+      const item = photos[i];
+      const pct = Math.round((i / totalSteps) * 100);
+      const stepLabel = `Mengunggah foto ${i + 1} dari ${photos.length} (${area})...`;
+
+      await updateSystemNotification(
+        `Mengunggah Laporan (${i + 1}/${photos.length})`,
+        `${buildTextProgressBar(pct)} • ${area}`,
+        false
+      );
+      await broadcastToClients({
+        type: "QR_UPLOAD_PROGRESS",
+        jobId,
+        percent: pct,
+        statusText: stepLabel
+      });
+
+      let finalUrl = item.dataUrl;
+      let driveUrl = "";
+
+      if (gasUrl && driveFolderUrl) {
+        const suffix = photos.length > 1 ? `_${i + 1}` : "";
+        const safeFileName = `${timeStr.replace(":", "-")}_${personName}_${area}${suffix}.jpg`;
+
+        const res = await fetch(gasUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            parentFolderUrl: driveFolderUrl,
+            monthFolder,
+            dateFolder,
+            personName,
+            fileName: safeFileName,
+            mimeType: "image/jpeg",
+            base64Data: item.dataUrl
+          })
+        });
+
+        const rawText = await res.text();
+        let result = null;
+        try {
+          result = JSON.parse(rawText);
+        } catch (_) {
+          throw new Error("Respon Google Apps Script tidak valid.");
+        }
+
+        if (result.status === "success") {
+          driveUrl = result.driveUrl || "";
+          if (result.imageUrl) finalUrl = result.imageUrl;
+        } else {
+          throw new Error(result.message || "Gagal mengunggah foto ke Google Drive.");
+        }
+      }
+
+      uploadedPhotos.push({
+        photoUrl: finalUrl,
+        driveUrl: driveUrl,
+        fileName: item.name || `foto_${i + 1}.jpg`
+      });
+    }
+
+    const savePct = Math.round((photos.length / totalSteps) * 100);
+    await updateSystemNotification(
+      "Menyimpan ke Web Monitoring...",
+      `${buildTextProgressBar(savePct)} • ${area}`,
+      false
+    );
+    await broadcastToClients({
+      type: "QR_UPLOAD_PROGRESS",
+      jobId,
+      percent: savePct,
+      statusText: "Menyimpan data laporan ke Web Monitoring..."
+    });
+
+    const reportDoc = {
+      uid,
+      personName,
+      dateKey: todayKey,
+      timeStr,
+      sessionId,
+      sessionLabel,
+      area,
+      tasks,
+      note,
+      photoUrl: uploadedPhotos[0]?.photoUrl || "",
+      photos: uploadedPhotos,
+      driveUrl: uploadedPhotos[0]?.driveUrl || "",
+      source: "qr-scan"
+    };
+
+    await saveReportToFirestoreRest(idToken, reportDoc);
+
+    await updateSystemNotification(
+      "✅ Laporan Berhasil Terkirim!",
+      `${personName} • ${area} (${photos.length} foto) pada ${timeStr} WIB`,
+      true
+    );
+    await broadcastToClients({
+      type: "QR_UPLOAD_DONE",
+      jobId,
+      percent: 100,
+      summary: {
+        personName,
+        area,
+        photoCount: uploadedPhotos.length,
+        timeStr,
+        dateFolder,
+        note
+      }
+    });
+  } catch (err) {
+    const errMsg = err?.message || String(err);
+    await updateSystemNotification(
+      "❌ Gagal Mengunggah Laporan",
+      `${area}: ${errMsg}`,
+      true
+    );
+    await broadcastToClients({
+      type: "QR_UPLOAD_ERROR",
+      jobId,
+      error: errMsg
+    });
+  }
+}
+
+self.addEventListener("message", (event) => {
+  const data = event.data;
+  if (data && data.type === "START_QR_UPLOAD") {
+    event.waitUntil(runBackgroundQrUpload(data));
+  }
 });

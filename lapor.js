@@ -69,6 +69,11 @@ setPersistence(auth, browserLocalPersistence).catch(() => {});
 let currentUser = null;
 let currentProfile = null;
 let isSpvUser = false;
+let accountReady = false;
+let activeStep = 1;
+let activeJobId = null;
+let wakeLockSentinel = null;
+
 let systemConfig = {
   gasUrl: "https://script.google.com/macros/s/AKfycbyA7uIBmIYFDGHcXSrTdedwkD107b6e3g9ZvEeiGcdRAk_3L2qmMcSe0Zm25__C1HBb/exec",
   driveFolderUrl: "",
@@ -80,9 +85,30 @@ let selectedTemplates = new Set();
 let clockInterval = null;
 let unsubTodayAtt = null;
 
-// Read ?area=... from QR URL if present
 const urlParams = new URLSearchParams(window.location.search);
 const qrPresetArea = (urlParams.get("area") || "").trim();
+
+// Register Service Worker immediately for background upload & notification bar progress
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || (activeJobId && msg.jobId && msg.jobId !== activeJobId)) return;
+
+    if (msg.type === "QR_UPLOAD_PROGRESS") {
+      updateProgressUI(msg.percent, msg.statusText);
+    } else if (msg.type === "QR_UPLOAD_DONE") {
+      releaseWakeLock();
+      showUploadSuccess(msg.summary);
+    } else if (msg.type === "QR_UPLOAD_ERROR") {
+      releaseWakeLock();
+      goToStep(4);
+      const statusEl = document.getElementById("qrSubmitStatus");
+      statusEl.style.color = "#b91c1c";
+      statusEl.textContent = "❌ Gagal mengunggah: " + (msg.error || "Terjadi kesalahan jaringan.");
+    }
+  });
+}
 
 function getTodayKey(d = new Date()) {
   const y = d.getFullYear();
@@ -139,15 +165,78 @@ function getFallbackAvatar(name) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-function showScreen(screenId) {
-  ["qrLoadingCard", "qrLoginCard", "qrBiodataCard", "qrReportShell"].forEach((id) => {
-    document.getElementById(id).classList.toggle("hidden", id !== screenId);
+// =========================================================================
+// NAVIGASI 4 TAHAP (1: AKUN -> 2: AREA -> 3: FOTO -> 4: KETERANGAN)
+// =========================================================================
+function hideAllCards() {
+  ["step1Card", "step2Card", "step3Card", "step4Card", "uploadProgressCard", "qrSuccessCard"].forEach((id) => {
+    document.getElementById(id).classList.add("hidden");
+  });
+}
+
+function goToStep(stepNum) {
+  activeStep = stepNum;
+  hideAllCards();
+
+  const cardMap = {
+    1: "step1Card",
+    2: "step2Card",
+    3: "step3Card",
+    4: "step4Card"
+  };
+  document.getElementById(cardMap[stepNum]).classList.remove("hidden");
+
+  for (let s = 1; s <= 4; s++) {
+    const pill = document.getElementById(`pillStep${s}`);
+    const numEl = document.getElementById(`numStep${s}`);
+    pill.classList.remove("active", "done");
+
+    if (s < stepNum || (s === 1 && accountReady && stepNum > 1)) {
+      pill.classList.add("done");
+      numEl.textContent = "✓";
+    } else if (s === stepNum) {
+      pill.classList.add("active");
+      numEl.textContent = String(s);
+    } else {
+      numEl.textContent = String(s);
+    }
+  }
+
+  if (stepNum === 3) {
+    const areaVal = document.getElementById("qrAreaInput").value.trim() || "-";
+    document.getElementById("step3AreaSummary").textContent = `📍 Area: ${areaVal}`;
+  } else if (stepNum === 4) {
+    const areaVal = document.getElementById("qrAreaInput").value.trim() || "-";
+    document.getElementById("step4FullSummary").textContent = `📍 ${areaVal} • 📸 ${queuedPhotos.length} Foto`;
+    renderTemplateChips();
+  }
+}
+
+// Allow tapping completed stepper pills to jump back
+[1, 2, 3, 4].forEach((s) => {
+  document.getElementById(`pillStep${s}`).addEventListener("click", () => {
+    if (s === 1 && accountReady) {
+      openBiodataForm(currentProfile);
+      return;
+    }
+    if (accountReady && s < activeStep) {
+      goToStep(s);
+    }
+  });
+});
+
+function showStep1SubView(subId) {
+  goToStep(1);
+  ["step1Loading", "step1Login", "step1Biodata"].forEach((id) => {
+    document.getElementById(id).classList.toggle("hidden", id !== subId);
   });
 }
 
 // =========================================================================
-// 1. AUTENTIKASI OTOMATIS & CEK BIODATA
+// TAHAP 1: AUTENTIKASI OTOMATIS (SKIP KE TAHAP 2 JIKA SUDAH LOGIN)
 // =========================================================================
+startRealTimeClock();
+
 document.getElementById("btnQrGoogleLogin").addEventListener("click", async () => {
   const btn = document.getElementById("btnQrGoogleLogin");
   const msg = document.getElementById("qrAuthMsg");
@@ -186,7 +275,9 @@ onAuthStateChanged(auth, async (user) => {
   if (!user) {
     currentUser = null;
     currentProfile = null;
-    showScreen("qrLoginCard");
+    accountReady = false;
+    document.getElementById("btnEditBioQuick").classList.add("hidden");
+    showStep1SubView("step1Login");
     return;
   }
 
@@ -200,7 +291,7 @@ onAuthStateChanged(auth, async (user) => {
   const snap = await getDoc(userRef);
 
   if (!snap.exists()) {
-    // Personil baru -> minta isi biodata singkat dulu
+    accountReady = false;
     openBiodataForm({
       name: user.displayName || emailLower.split("@")[0] || "",
       shift: isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
@@ -217,11 +308,13 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   if (!currentProfile.name || !String(currentProfile.name).trim()) {
+    accountReady = false;
     openBiodataForm(currentProfile);
     return;
   }
 
-  enterQuickReportUI();
+  // Sudah pernah login & punya biodata -> langsung SKIP Tahap 1 ke Tahap 2!
+  completeStep1AndJumpToStep2();
 });
 
 async function loadSystemConfig() {
@@ -254,7 +347,7 @@ function openBiodataForm(prefill) {
   document.getElementById("bioShiftSelect").value = prefill.shift || "Pagi (06:00 - 14:00)";
   document.getElementById("bioZoneInput").value = prefill.zone || "";
   document.getElementById("bioWaInput").value = prefill.whatsapp || "";
-  showScreen("qrBiodataCard");
+  showStep1SubView("step1Biodata");
 }
 
 document.getElementById("btnSaveBiodata").addEventListener("click", async () => {
@@ -288,28 +381,26 @@ document.getElementById("btnSaveBiodata").addEventListener("click", async () => 
 
     await setDoc(doc(db, "users", currentUser.uid), profileData, { merge: true });
     currentProfile = { ...currentProfile, ...profileData };
-    enterQuickReportUI();
+    completeStep1AndJumpToStep2();
   } catch (err) {
     alert("Gagal menyimpan biodata: " + (err.code || err.message));
   } finally {
     btn.disabled = false;
-    btn.textContent = "Simpan Biodata & Lanjut Lapor";
+    btn.textContent = "Simpan Biodata & Lanjut ke Tahap 2 →";
   }
 });
 
-// =========================================================================
-// 2. ANTARMUKA SIMPLE QUICK-REPORT & REAL-TIME SYNC
-// =========================================================================
-function enterQuickReportUI() {
-  showScreen("qrReportShell");
+function completeStep1AndJumpToStep2() {
+  accountReady = true;
 
+  const userPill = document.getElementById("btnEditBioQuick");
+  userPill.classList.remove("hidden");
   const avatarEl = document.getElementById("qrUserAvatar");
   const fb = getFallbackAvatar(currentProfile.name);
   avatarEl.onerror = () => { avatarEl.src = fb; };
   avatarEl.src = currentProfile.photoUrl || currentUser.photoURL || fb;
   document.getElementById("qrUserName").textContent = currentProfile.name;
 
-  // Area preset from QR URL (?area=...)
   if (qrPresetArea) {
     document.getElementById("qrLockedAreaText").textContent = `📍 ${qrPresetArea}`;
     document.getElementById("qrAreaInput").value = qrPresetArea;
@@ -320,31 +411,17 @@ function enterQuickReportUI() {
     document.getElementById("qrManualAreaBox").classList.remove("hidden");
   }
 
-  renderTemplateChips();
-  startRealTimeClock();
   listenTodayAttendanceMini();
+  goToStep(2);
 }
 
 document.getElementById("btnEditBioQuick").addEventListener("click", () => {
-  openBiodataForm(currentProfile);
+  if (currentProfile) openBiodataForm(currentProfile);
 });
 
-document.getElementById("btnUnlockArea").addEventListener("click", () => {
-  document.getElementById("qrLockedAreaBox").classList.add("hidden");
-  document.getElementById("qrManualAreaBox").classList.remove("hidden");
-  document.getElementById("qrAreaInput").focus();
-});
-
-document.querySelectorAll("#quickAreaChips .area-chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
-    chip.classList.add("active");
-    const input = document.getElementById("qrAreaInput");
-    input.value = chip.dataset.area + " ";
-    input.focus();
-  });
-});
-
+// =========================================================================
+// REAL-TIME CLOCK & ABSEN MASUK MINI
+// =========================================================================
 function startRealTimeClock() {
   const update = () => {
     const now = new Date();
@@ -390,36 +467,40 @@ document.getElementById("btnQrQuickClockIn").addEventListener("click", async () 
 });
 
 // =========================================================================
-// 3. TEMPLATE KETERANGAN TINGGAL KLIK
+// TAHAP 2: ISI AREA
 // =========================================================================
-function renderTemplateChips() {
-  const listEl = document.getElementById("qrTemplateList");
-  listEl.innerHTML = QUICK_TEMPLATES.map((text, idx) => {
-    const active = selectedTemplates.has(text);
-    return `
-      <button type="button" class="tpl-chip ${active ? "selected" : ""}" data-idx="${idx}">
-        <span class="chk-dot">✓</span>
-        <span>${escapeHtml(text)}</span>
-      </button>
-    `;
-  }).join("");
+document.getElementById("btnUnlockArea").addEventListener("click", () => {
+  document.getElementById("qrLockedAreaBox").classList.add("hidden");
+  document.getElementById("qrManualAreaBox").classList.remove("hidden");
+  document.getElementById("qrAreaInput").focus();
+});
 
-  listEl.querySelectorAll(".tpl-chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const text = QUICK_TEMPLATES[Number(btn.dataset.idx)];
-      if (selectedTemplates.has(text)) {
-        selectedTemplates.delete(text);
-      } else {
-        selectedTemplates.add(text);
-      }
-      renderTemplateChips();
-    });
+document.querySelectorAll("#quickAreaChips .area-chip").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
+    chip.classList.add("active");
+    const input = document.getElementById("qrAreaInput");
+    input.value = chip.dataset.area + " ";
+    input.focus();
   });
-}
+});
+
+document.getElementById("btnToStep3").addEventListener("click", () => {
+  const area = document.getElementById("qrAreaInput").value.trim();
+  if (!area) {
+    alert("Isi atau pilih lokasi/area pekerjaan terlebih dahulu.");
+    document.getElementById("qrAreaInput").focus();
+    return;
+  }
+  goToStep(3);
+});
 
 // =========================================================================
-// 4. UPLOAD FOTO SATUAN / MULTI-UPLOAD + KOMPRESI & WATERMARK REAL-TIME
+// TAHAP 3: ISI FOTO (SATUAN / MULTI-UPLOAD)
 // =========================================================================
+document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
+document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
+
 document.getElementById("btnQrCamera").addEventListener("click", () => {
   document.getElementById("qrCameraInput").click();
 });
@@ -470,7 +551,7 @@ function renderQueuedPhotos() {
     return;
   }
 
-  countLabel.textContent = `✅ ${queuedPhotos.length} foto siap dikirim (ketuk kamera/galeri lagi untuk tambah foto)`;
+  countLabel.textContent = `✅ ${queuedPhotos.length} foto siap (bisa tambah foto lagi atau lanjut ke Tahap 4)`;
   grid.classList.remove("hidden");
   grid.innerHTML = queuedPhotos
     .map(
@@ -490,6 +571,14 @@ function renderQueuedPhotos() {
     });
   });
 }
+
+document.getElementById("btnToStep4").addEventListener("click", () => {
+  if (!queuedPhotos.length) {
+    alert("Ambil atau pilih minimal 1 foto bukti pekerjaan terlebih dahulu.");
+    return;
+  }
+  goToStep(4);
+});
 
 function compressImage(file, maxWidth, quality, watermarkText) {
   return new Promise((resolve, reject) => {
@@ -529,22 +618,90 @@ function compressImage(file, maxWidth, quality, watermarkText) {
 }
 
 // =========================================================================
-// 5. KIRIM LAPORAN KE GOOGLE DRIVE & WEB MONITORING (FIRESTORE)
+// TAHAP 4: KETERANGAN & BACKGROUND UPLOAD (BISA MINIMIZE / HOME)
 // =========================================================================
+document.getElementById("btnEditPhotoFromStep4").addEventListener("click", () => goToStep(3));
+document.getElementById("btnBackToStep3").addEventListener("click", () => goToStep(3));
+
+function renderTemplateChips() {
+  const listEl = document.getElementById("qrTemplateList");
+  listEl.innerHTML = QUICK_TEMPLATES.map((text, idx) => {
+    const active = selectedTemplates.has(text);
+    return `
+      <button type="button" class="tpl-chip ${active ? "selected" : ""}" data-idx="${idx}">
+        <span class="chk-dot">✓</span>
+        <span>${escapeHtml(text)}</span>
+      </button>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".tpl-chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = QUICK_TEMPLATES[Number(btn.dataset.idx)];
+      if (selectedTemplates.has(text)) {
+        selectedTemplates.delete(text);
+      } else {
+        selectedTemplates.add(text);
+      }
+      renderTemplateChips();
+    });
+  });
+}
+
+async function requestNotificationPermissionSafely() {
+  try {
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+  } catch (_) {}
+}
+
+async function acquireWakeLock() {
+  try {
+    if ("wakeLock" in navigator) {
+      wakeLockSentinel = await navigator.wakeLock.request("screen");
+    }
+  } catch (_) {}
+}
+
+function releaseWakeLock() {
+  try {
+    if (wakeLockSentinel) {
+      wakeLockSentinel.release();
+      wakeLockSentinel = null;
+    }
+  } catch (_) {}
+}
+
+function updateProgressUI(percent, statusText) {
+  const pct = Math.max(0, Math.min(100, Math.round(percent || 0)));
+  document.getElementById("uploadProgressFill").style.width = `${pct}%`;
+  document.getElementById("uploadPercentLabel").textContent = `${pct}%`;
+  if (statusText) {
+    document.getElementById("uploadProgressText").textContent = statusText;
+  }
+}
+
+function showUploadSuccess(summary) {
+  hideAllCards();
+  document.getElementById("qrSuccessCard").classList.remove("hidden");
+  document.getElementById("qrSuccessSummary").innerHTML =
+    `<b>${escapeHtml(summary.personName)}</b> • ${escapeHtml(summary.area)}<br>` +
+    `${summary.photoCount} foto terkirim pada <b>${escapeHtml(summary.timeStr)} WIB</b> (${escapeHtml(summary.dateFolder)})<br>` +
+    `<span style="color:#0f766e; font-weight:600;">${escapeHtml(summary.note)}</span>`;
+}
+
 document.getElementById("btnQrSubmit").addEventListener("click", async () => {
   const area = document.getElementById("qrAreaInput").value.trim();
   const optionalNote = document.getElementById("qrOptionalNote").value.trim();
   const chosenTemplates = Array.from(selectedTemplates);
-  const statusEl = document.getElementById("qrSubmitStatus");
-  const btn = document.getElementById("btnQrSubmit");
 
   if (!area) {
-    alert("Pilih atau ketik lokasi/area pekerjaan terlebih dahulu.");
-    document.getElementById("qrAreaInput").focus();
+    goToStep(2);
     return;
   }
   if (!queuedPhotos.length) {
-    alert("Ambil atau pilih minimal 1 foto bukti pekerjaan.");
+    goToStep(3);
     return;
   }
   if (!chosenTemplates.length && !optionalNote) {
@@ -552,20 +709,64 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
     return;
   }
 
-  btn.disabled = true;
-  statusEl.style.color = "#0f766e";
-  statusEl.textContent = "⏳ Mengirim foto ke Google Drive & Web Monitoring...";
+  // Request notification permission so progress appears in Android notification bar
+  await requestNotificationPermissionSafely();
+  await acquireWakeLock();
 
+  const now = new Date();
+  const todayKey = getTodayKey(now);
+  const timeStr = formatTimeWIB(now);
+  const activeSession = getCurrentActiveSession(now);
+  const dateFolder = formatIndoDateFolder(todayKey);
+  const combinedNote = optionalNote ? optionalNote : chosenTemplates.join(" • ");
+
+  hideAllCards();
+  document.getElementById("uploadProgressCard").classList.remove("hidden");
+  updateProgressUI(5, `Memulai unggahan ${queuedPhotos.length} foto...`);
+
+  // Hand off to Service Worker so upload keeps running even if user minimizes or presses Home!
+  if ("serviceWorker" in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      if (reg && reg.active) {
+        const idToken = await currentUser.getIdToken();
+        activeJobId = `job_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+        reg.active.postMessage({
+          type: "START_QR_UPLOAD",
+          jobId: activeJobId,
+          payload: {
+            idToken,
+            gasUrl: systemConfig.gasUrl,
+            driveFolderUrl: systemConfig.driveFolderUrl,
+            monthFolder: getMonthFolderLabel(todayKey),
+            dateFolder,
+            personName: currentProfile.name,
+            uid: currentUser.uid,
+            todayKey,
+            timeStr,
+            sessionId: activeSession.id,
+            sessionLabel: activeSession.label,
+            area,
+            tasks: chosenTemplates.length ? chosenTemplates : [optionalNote],
+            note: combinedNote,
+            photos: queuedPhotos
+          }
+        });
+        return;
+      }
+    } catch (_) {}
+  }
+
+  // Fallback direct upload if Service Worker is unavailable (e.g. in-app WebView)
   try {
-    const now = new Date();
-    const todayKey = getTodayKey(now);
-    const timeStr = formatTimeWIB(now);
-    const activeSession = getCurrentActiveSession(now);
     const uploadedPhotos = [];
+    const totalSteps = queuedPhotos.length + 1;
 
     for (let i = 0; i < queuedPhotos.length; i++) {
       const item = queuedPhotos[i];
-      statusEl.textContent = `⏳ Mengunggah foto ${i + 1} dari ${queuedPhotos.length}...`;
+      const pct = Math.round((i / totalSteps) * 100);
+      updateProgressUI(pct, `Mengunggah foto ${i + 1} dari ${queuedPhotos.length}...`);
 
       let finalUrl = item.dataUrl;
       let driveUrl = "";
@@ -580,7 +781,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
           body: JSON.stringify({
             parentFolderUrl: systemConfig.driveFolderUrl,
             monthFolder: getMonthFolderLabel(todayKey),
-            dateFolder: formatIndoDateFolder(todayKey),
+            dateFolder,
             personName: currentProfile.name,
             fileName: safeFileName,
             mimeType: "image/jpeg",
@@ -589,13 +790,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
         });
 
         const rawText = await res.text();
-        let result = null;
-        try {
-          result = JSON.parse(rawText);
-        } catch (_) {
-          throw new Error("Respon Google Apps Script tidak valid.");
-        }
-
+        const result = JSON.parse(rawText);
         if (result.status === "success") {
           driveUrl = result.driveUrl || "";
           if (result.imageUrl) finalUrl = result.imageUrl;
@@ -606,23 +801,20 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
 
       uploadedPhotos.push({
         photoUrl: finalUrl,
-        driveUrl: driveUrl,
+        driveUrl,
         fileName: item.name
       });
     }
 
-    const combinedNote = optionalNote
-      ? optionalNote
-      : chosenTemplates.join(" • ");
-
+    updateProgressUI(90, "Menyimpan data laporan ke Web Monitoring...");
     await addDoc(collection(db, "reports"), {
       uid: currentUser.uid,
       personName: currentProfile.name,
       dateKey: todayKey,
-      timeStr: timeStr,
+      timeStr,
       sessionId: activeSession.id,
       sessionLabel: activeSession.label,
-      area: area,
+      area,
       tasks: chosenTemplates.length ? chosenTemplates : [optionalNote],
       note: combinedNote,
       photoUrl: uploadedPhotos[0]?.photoUrl || "",
@@ -632,34 +824,37 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
       createdAt: serverTimestamp()
     });
 
-    // Show success screen
-    document.getElementById("qrFormCard").classList.add("hidden");
-    document.getElementById("qrSuccessCard").classList.remove("hidden");
-    document.getElementById("qrSuccessSummary").innerHTML =
-      `<b>${escapeHtml(currentProfile.name)}</b> • ${escapeHtml(area)}<br>` +
-      `${uploadedPhotos.length} foto terkirim pada <b>${timeStr} WIB</b> (${escapeHtml(formatIndoDateFolder(todayKey))})<br>` +
-      `<span style="color:#0f766e; font-weight:600;">${escapeHtml(chosenTemplates.join(", ") || optionalNote)}</span>`;
-    statusEl.textContent = "";
+    releaseWakeLock();
+    showUploadSuccess({
+      personName: currentProfile.name,
+      area,
+      photoCount: uploadedPhotos.length,
+      timeStr,
+      dateFolder,
+      note: combinedNote
+    });
   } catch (err) {
+    releaseWakeLock();
+    goToStep(4);
+    const statusEl = document.getElementById("qrSubmitStatus");
     statusEl.style.color = "#b91c1c";
     statusEl.textContent = "❌ Gagal mengirim: " + (err.code || err.message || err);
-  } finally {
-    btn.disabled = false;
   }
 });
 
 document.getElementById("btnQrSendAnother").addEventListener("click", () => {
   queuedPhotos = [];
   selectedTemplates.clear();
+  activeJobId = null;
   document.getElementById("qrOptionalNote").value = "";
+  document.getElementById("qrSubmitStatus").textContent = "";
   if (!qrPresetArea) {
     document.getElementById("qrAreaInput").value = "";
     document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
   }
   renderQueuedPhotos();
   renderTemplateChips();
-  document.getElementById("qrSuccessCard").classList.add("hidden");
-  document.getElementById("qrFormCard").classList.remove("hidden");
+  goToStep(2);
 });
 
 document.getElementById("btnQrGoWeb").addEventListener("click", () => {

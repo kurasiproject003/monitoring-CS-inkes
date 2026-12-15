@@ -3,9 +3,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth,
   GoogleAuthProvider,
+  setPersistence,
+  browserLocalPersistence,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -131,6 +131,8 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
+setPersistence(auth, browserLocalPersistence).catch(() => {});
+
 let currentUser = null;
 let currentProfile = null;
 let isSpvUser = false;
@@ -206,7 +208,6 @@ async function getNotificationAssets() {
   }
 
   try {
-    // 1. Right-side notification icon: 256x256 square (1:1) with proportional padding so Android never squishes/stretches it
     const iconSize = 256;
     const iconCanvas = document.createElement("canvas");
     iconCanvas.width = iconSize;
@@ -227,7 +228,6 @@ async function getNotificationAssets() {
     ictx.drawImage(logoImg, dx, dy, dw, dh);
     const squareIconDataUrl = iconCanvas.toDataURL("image/png");
 
-    // 2. Left-side Android badge: 96x96 alpha-transparent monochrome white silhouette of logo-CS-INHOUSE
     const badgeSize = 96;
     const badgeCanvas = document.createElement("canvas");
     badgeCanvas.width = badgeSize;
@@ -245,7 +245,6 @@ async function getNotificationAssets() {
     const imgData = bctx.getImageData(0, 0, badgeSize, badgeSize);
     const d = imgData.data;
 
-    // Sample corner pixel to detect if logo has a solid white/light background
     const bgR = d[0], bgG = d[1], bgB = d[2], bgA = d[3];
     const hasSolidBg = bgA > 200 && bgR > 220 && bgG > 220 && bgB > 220;
 
@@ -260,7 +259,6 @@ async function getNotificationAssets() {
         d[i + 3] = 0;
         continue;
       }
-      // Convert foreground logo pixel to crisp white for Android monochrome badge
       d[i] = 255;
       d[i + 1] = 255;
       d[i + 2] = 255;
@@ -416,7 +414,7 @@ document.getElementById("btnGoogleLogin").addEventListener("click", async () => 
   const btn = document.getElementById("btnGoogleLogin");
   btn.disabled = true;
   notice.style.color = "#0f766e";
-  notice.textContent = "Membuka login Google...";
+  notice.textContent = "Membuka jendela login Google...";
 
   try {
     await signInWithPopup(auth, provider);
@@ -428,28 +426,14 @@ document.getElementById("btnGoogleLogin").addEventListener("click", async () => 
       code === "auth/popup-closed-by-user" ||
       code === "auth/cancelled-popup-request"
     ) {
-      notice.textContent = "Mengalihkan ke halaman login Google...";
-      try {
-        await signInWithRedirect(auth, provider);
-        return;
-      } catch (redirErr) {
-        notice.style.color = "#b91c1c";
-        notice.textContent = "Login gagal: " + (redirErr.code || redirErr.message || redirErr);
-      }
+      notice.style.color = "#b91c1c";
+      notice.textContent = "Popup login diblokir atau tertutup. Izinkan popup di browser lalu ketuk tombol Masuk lagi.";
     } else {
       notice.style.color = "#b91c1c";
       notice.textContent = "Login gagal: " + (code || err.message || err);
     }
   } finally {
     btn.disabled = false;
-  }
-});
-
-getRedirectResult(auth).catch((err) => {
-  const notice = document.getElementById("authNotice");
-  if (notice && err) {
-    notice.style.color = "#b91c1c";
-    notice.textContent = "Gagal memproses login Google: " + (err.code || err.message || err);
   }
 });
 
@@ -541,7 +525,6 @@ async function loadOrCreateUserProfile(user) {
       currentProfile.role = expectedRole;
     }
 
-    // Jika akun non-SPV sebelumnya sempat memilih shift "Supervisor (SPV)", otomatis kembalikan ke shift reguler
     if (!allowedAsSpv && currentProfile.shift === "Supervisor (SPV)") {
       patch.shift = "Pagi (06:00 - 14:00)";
       currentProfile.shift = "Pagi (06:00 - 14:00)";
@@ -883,7 +866,7 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
 });
 
 // =========================================================================
-// 7. KOMPRESI FOTO / FILE ZIP, UPLOAD KE GOOGLE DRIVE & SIMPAN KE FIRESTORE
+// 7. KOMPRESI FOTO HD (1920 PX), STAMP KARTU TIMEMARK & UPLOAD GOOGLE DRIVE
 // =========================================================================
 document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
@@ -925,18 +908,19 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
     return;
   }
 
-  nameLabel.textContent = `Mengompresi ${imageFiles.length} foto...`;
+  nameLabel.textContent = `Mengompresi ${imageFiles.length} foto HD...`;
   const nowStamp = new Date();
+  const typedArea = (document.getElementById("reportAreaInput")?.value || "").trim();
   const stampText = `${currentProfile.name} • ${formatIndoDateFull(getTodayKey(nowStamp))} ${formatTimeWIB(nowStamp)} WIB`;
   const stampMeta = {
     personName: currentProfile.name || "Personil CS",
-    zone: currentProfile.zone || "Area Umum",
+    zone: typedArea || currentProfile.zone || "Area Umum",
     dateObj: nowStamp
   };
 
   const processed = [];
   for (const file of imageFiles) {
-    const compressedUrl = await compressImage(file, 1280, 0.84, stampText, stampMeta);
+    const compressedUrl = await compressImage(file, 1920, 0.9, stampText, stampMeta);
     processed.push({
       kind: "image",
       name: file.name,
@@ -946,7 +930,7 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
   }
 
   pendingReportAttachments = processed;
-  nameLabel.textContent = `${processed.length} foto siap dikirim`;
+  nameLabel.textContent = `${processed.length} foto HD siap dikirim`;
   previewList.innerHTML = processed
     .map(
       (p) => `
@@ -1088,7 +1072,7 @@ async function drawTimemarkWatermarkCard(ctx, w, h, watermarkText, watermarkMeta
 
   const dt = watermarkMeta.dateObj instanceof Date ? watermarkMeta.dateObj : new Date();
   const waktuStr = formatTimemarkWaktuWIB(dt);
-  const personName = (watermarkMeta.personName || watermarkText.split("•")[0] || "Personil CS").trim();
+  const personName = (watermarkMeta.personName || String(watermarkText || "").split("•")[0] || "Personil CS").trim();
   const zoneStr = (watermarkMeta.zone || "").trim();
   const personilStr = zoneStr ? `${personName} (${zoneStr})` : personName;
   const alamatStr = "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
@@ -1158,7 +1142,6 @@ async function drawTimemarkWatermarkCard(ctx, w, h, watermarkText, watermarkMeta
     ctx.drawImage(img, dx, dy, dw, dh);
   };
 
-  // Logo kiri: logo-INKES.webp | Logo kanan: logo-K3.png
   drawLogoCentered(logoKiri, leftBoxX, boxY, boxW, boxH);
   drawLogoCentered(logoKanan, rightBoxX, boxY, boxW, boxH);
 
@@ -1759,7 +1742,6 @@ document.getElementById("photoZoomModal").onclick = (e) => {
   }
 };
 
-
 // =========================================================================
 // 12. GENERATOR & UNDUH POSTER QR CODE LAPORAN CEPAT (KHUSUS SPV)
 // =========================================================================
@@ -1791,14 +1773,12 @@ function renderQrPosterPreview() {
   posterCanvas.height = H;
   const ctx = posterCanvas.getContext("2d");
 
-  // Clean white card background with teal border
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "#0f766e";
   ctx.lineWidth = 8;
   ctx.strokeRect(12, 12, W - 24, H - 24);
 
-  // Header band
   ctx.fillStyle = "#0f766e";
   ctx.fillRect(12, 12, W - 24, 92);
 
@@ -1811,11 +1791,9 @@ function renderQrPosterPreview() {
   ctx.font = "bold 15px sans-serif";
   ctx.fillText("SCAN QR UNTUK KIRIM LAPORAN FOTO", W / 2, 82);
 
-  // Draw QR Code centered
   const qrSize = 330;
   ctx.drawImage(qrOffscreen, (W - qrSize) / 2, 124, qrSize, qrSize);
 
-  // Area badge
   ctx.fillStyle = "#f0fdfa";
   ctx.fillRect(36, 472, W - 72, 46);
   ctx.strokeStyle = "#5eead4";
@@ -1826,7 +1804,6 @@ function renderQrPosterPreview() {
   ctx.font = "bold 18px sans-serif";
   ctx.fillText(`LOKASI: ${areaTitle.slice(0, 32)}`, W / 2, 501);
 
-  // Footer instruction
   ctx.fillStyle = "#334155";
   ctx.font = "14px sans-serif";
   ctx.fillText("1. Scan QR pakai Kamera HP / Google Lens", W / 2, 546);
@@ -1902,7 +1879,6 @@ if (btnDownloadQrPoster) {
           if (!blob) throw new Error("Blob kosong");
           triggerBlobDownload(blob);
 
-          // Jika dibuka di HP/WebView yang memblokir auto-download, tawarkan Web Share API sebagai cadangan
           const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
           if (isMobile && navigator.canShare && navigator.share) {
             const file = new File([blob], fname, { type: "image/png" });

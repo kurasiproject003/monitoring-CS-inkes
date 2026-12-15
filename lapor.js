@@ -5,8 +5,6 @@ import {
   setPersistence,
   browserLocalPersistence,
   signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
@@ -242,7 +240,7 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
   const msg = document.getElementById("qrAuthMsg");
   btn.disabled = true;
   msg.style.color = "#0f766e";
-  msg.textContent = "Membuka akun Google...";
+  msg.textContent = "Membuka jendela login Google...";
   try {
     await signInWithPopup(auth, provider);
     msg.textContent = "";
@@ -253,13 +251,8 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
       code === "auth/popup-closed-by-user" ||
       code === "auth/cancelled-popup-request"
     ) {
-      try {
-        await signInWithRedirect(auth, provider);
-        return;
-      } catch (rErr) {
-        msg.style.color = "#b91c1c";
-        msg.textContent = "Gagal login: " + (rErr.code || rErr.message);
-      }
+      msg.style.color = "#b91c1c";
+      msg.textContent = "Jendela popup login tertutup/diblokir. Izinkan popup di browser lalu ketuk tombol lagi.";
     } else {
       msg.style.color = "#b91c1c";
       msg.textContent = "Gagal login: " + (code || err.message);
@@ -268,8 +261,6 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
     btn.disabled = false;
   }
 });
-
-getRedirectResult(auth).catch(() => {});
 
 onAuthStateChanged(auth, async (user) => {
   if (!user) {

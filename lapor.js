@@ -754,7 +754,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
 
   // =====================================================================
-  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO
+  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO (BERLATAR PUTIH SOLID)
   // =====================================================================
   const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
@@ -765,32 +765,41 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   ctx.translate(sideX, sideCenterY);
   ctx.rotate(-Math.PI / 2);
-  ctx.font = `600 ${sideFontSize}px monospace`;
+  ctx.font = `700 ${sideFontSize}px monospace`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
   const textW = ctx.measureText(verifyLabel).width;
   const iconR = sideFontSize * 0.52;
   const iconCx = -textW / 2 - iconR * 1.6;
+  const pillPadX = Math.round(sideFontSize * 1.6);
+  const pillPadY = Math.round(sideFontSize * 0.45);
+  const pillW = Math.round(textW + iconR * 3.4 + pillPadX * 1.4);
+  const pillH = Math.round(sideFontSize + pillPadY * 2);
+  const pillX = Math.round(-pillW / 2 - iconR * 0.6);
+  const pillY = Math.round(-pillH / 2);
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-  ctx.shadowBlur = Math.round(baseDim * 0.006);
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
-  ctx.lineWidth = Math.max(1.5, baseDim * 0.0022);
-  ctx.strokeText(verifyLabel, 0, 0);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+  drawRoundRectPath(ctx, pillX, pillY, pillW, pillH, Math.round(pillH / 2));
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.fill();
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = Math.max(1, baseDim * 0.0014);
+  ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
   ctx.fillText(verifyLabel, 0, 0);
 
   ctx.beginPath();
   ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
-  ctx.strokeStyle = "#facc15";
-  ctx.lineWidth = Math.max(1.4, baseDim * 0.0022);
-  ctx.stroke();
+  ctx.fillStyle = "#0f766e";
+  ctx.fill();
 
   ctx.beginPath();
-  ctx.moveTo(iconCx - iconR * 0.45, 0);
-  ctx.lineTo(iconCx - iconR * 0.1, iconR * 0.38);
-  ctx.lineTo(iconCx + iconR * 0.5, -iconR * 0.35);
+  ctx.moveTo(iconCx - iconR * 0.42, 0);
+  ctx.lineTo(iconCx - iconR * 0.08, iconR * 0.36);
+  ctx.lineTo(iconCx + iconR * 0.48, -iconR * 0.34);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = Math.max(1.4, baseDim * 0.002);
   ctx.stroke();
   ctx.restore();
 
@@ -872,17 +881,39 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     ctx.fillText(row.label, cardX + pad, curY);
     ctx.fillText(":", cardX + pad + labelColW, curY);
 
+    const valStartX = cardX + pad + labelColW + colonColW;
     if (row.isCode) {
-      ctx.fillStyle = "#065f46";
       ctx.font = `800 ${fontSize}px monospace`;
+      row.lines.forEach((ln, idx) => {
+        const lineY = curY + idx * lineH;
+        const boxPadX = Math.round(fontSize * 0.45);
+        const boxPadY = Math.round(fontSize * 0.2);
+        const boxW = Math.round(ctx.measureText(ln).width + boxPadX * 2);
+        const boxH = Math.round(fontSize * 1.15 + boxPadY * 2);
+        const boxX = valStartX - boxPadX;
+        const boxY = lineY - fontSize + boxPadY;
+
+        ctx.save();
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        drawRoundRectPath(ctx, boxX, boxY, boxW, boxH, Math.round(fontSize * 0.35));
+        ctx.fillStyle = "#ffffff";
+        ctx.fill();
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = Math.max(1.2, baseDim * 0.0016);
+        ctx.stroke();
+
+        ctx.fillStyle = "#064e3b";
+        ctx.fillText(ln, valStartX, lineY);
+        ctx.restore();
+      });
     } else {
       ctx.fillStyle = "#0f172a";
       ctx.font = `600 ${fontSize}px sans-serif`;
+      row.lines.forEach((ln, idx) => {
+        ctx.fillText(ln, valStartX, curY + idx * lineH);
+      });
     }
-
-    row.lines.forEach((ln, idx) => {
-      ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
-    });
     ctx.restore();
     curY += row.lines.length * lineH + rowGap;
   }

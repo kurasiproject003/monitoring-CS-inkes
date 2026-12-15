@@ -519,10 +519,15 @@ async function handleSelectedFiles(fileList) {
   countLabel.textContent = `⏳ Memproses ${files.length} foto...`;
 
   const now = new Date();
-  const stampText = `${currentProfile.name} • ${formatIndoDateFolder(getTodayKey(now))} ${formatTimeWIB(now)} WIB`;
+  const areaLabel = getComposedAreaValue();
+  const stampMeta = {
+    waktuText: `${HARI_INDO[now.getDay()]}, ${String(now.getDate()).padStart(2, "0")} ${BULAN_INDO[now.getMonth()]} ${now.getFullYear()} ${formatTimeWIB(now)} WIB`,
+    personilText: areaLabel ? `${currentProfile.name} (${areaLabel})` : currentProfile.name,
+    alamatText: "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417"
+  };
 
   for (const file of files) {
-    const compressed = await compressImage(file, 1080, 0.78, stampText);
+    const compressed = await compressImage(file, 1080, 0.78, stampMeta);
     queuedPhotos.push({
       name: file.name || `foto_${queuedPhotos.length + 1}.jpg`,
       dataUrl: compressed
@@ -582,12 +587,221 @@ document.getElementById("btnToStep4").addEventListener("click", () => {
   goToStep(4);
 });
 
-function compressImage(file, maxWidth, quality, watermarkText) {
+// =========================================================================
+// WATERMARK KARTU KAMPUS (GAYA TIMEMARK INKES WDH + CS IN-HOUSE)
+// =========================================================================
+let cachedWatermarkLogos = null;
+
+function loadImageSafe(src) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function getWatermarkLogos() {
+  if (cachedWatermarkLogos) return cachedWatermarkLogos;
+  const [inkesImg, csImg] = await Promise.all([
+    loadImageSafe("logo-INKES.webp"),
+    loadImageSafe("logo-CS-INHOUSE.webp")
+  ]);
+  cachedWatermarkLogos = { inkesImg, csImg };
+  return cachedWatermarkLogos;
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
+function drawImageContain(ctx, img, boxX, boxY, boxW, boxH) {
+  if (!img || !img.naturalWidth || !img.naturalHeight) return;
+  const scale = Math.min(boxW / img.naturalWidth, boxH / img.naturalHeight);
+  const drawW = img.naturalWidth * scale;
+  const drawH = img.naturalHeight * scale;
+  const dx = boxX + (boxW - drawW) / 2;
+  const dy = boxY + (boxH - drawH) / 2;
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+}
+
+function wrapCanvasLines(ctx, text, maxWidth) {
+  const words = String(text || "").split(/\s+/);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+async function drawTimemarkStyleCard(ctx, w, h, meta) {
+  const logos = await getWatermarkLogos();
+  const shortSide = Math.min(w, h);
+  const scale = Math.max(0.55, shortSide / 720);
+
+  const margin = Math.round(14 * scale);
+  const cardW = Math.min(Math.round(335 * scale), w - margin * 2);
+  const padX = Math.round(12 * scale);
+  const padY = Math.round(10 * scale);
+  const headerH = Math.round(78 * scale);
+
+  const fontSize = Math.max(11, Math.round(14.5 * scale));
+  const lineH = Math.round(fontSize * 1.32);
+  ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+  const labelColW = Math.round(74 * scale);
+  const colonColW = Math.round(12 * scale);
+  const valueMaxW = cardW - padX * 2 - labelColW - colonColW;
+
+  const waktuText = meta?.waktuText || "";
+  const personilText = meta?.personilText || "-";
+  const alamatText =
+    meta?.alamatText ||
+    "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
+
+  const waktuLines = wrapCanvasLines(ctx, waktuText, valueMaxW);
+  const personilLines = wrapCanvasLines(ctx, personilText, valueMaxW);
+  const alamatLines = wrapCanvasLines(ctx, alamatText, valueMaxW);
+
+  const rowGap = Math.round(6 * scale);
+  const bodyH =
+    padY * 2 +
+    waktuLines.length * lineH +
+    rowGap +
+    personilLines.length * lineH +
+    rowGap +
+    alamatLines.length * lineH;
+
+  const totalH = headerH + bodyH;
+  const x = margin;
+  const y = Math.max(margin, h - margin - totalH);
+  const radius = Math.round(10 * scale);
+
+  ctx.save();
+
+  // Soft shadow behind card
+  ctx.shadowColor = "rgba(15, 23, 42, 0.35)";
+  ctx.shadowBlur = Math.round(10 * scale);
+  ctx.shadowOffsetY = Math.round(3 * scale);
+
+  // Clip rounded card
+  drawRoundedRectPath(ctx, x, y, cardW, totalH, radius);
+  ctx.clip();
+
+  ctx.shadowColor = "transparent";
+
+  // Top Blue Banner (InKes WDH + Dual Logo Boxes)
+  ctx.fillStyle = "rgba(30, 64, 175, 0.90)";
+  ctx.fillRect(x, y, cardW, headerH);
+
+  const logoBoxGap = Math.round(8 * scale);
+  const logoBoxW = Math.floor((cardW - padX * 2 - logoBoxGap) / 2);
+  const logoBoxH = Math.round(42 * scale);
+  const logoBoxY = y + Math.round(8 * scale);
+
+  // Left white pill box (Logo InKes WDH)
+  ctx.fillStyle = "#ffffff";
+  drawRoundedRectPath(ctx, x + padX, logoBoxY, logoBoxW, logoBoxH, Math.round(4 * scale));
+  ctx.fill();
+  drawImageContain(
+    ctx,
+    logos.inkesImg,
+    x + padX + Math.round(4 * scale),
+    logoBoxY + Math.round(3 * scale),
+    logoBoxW - Math.round(8 * scale),
+    logoBoxH - Math.round(6 * scale)
+  );
+
+  // Right white pill box (Logo CS In-House / K3)
+  const rightBoxX = x + padX + logoBoxW + logoBoxGap;
+  ctx.fillStyle = "#ffffff";
+  drawRoundedRectPath(ctx, rightBoxX, logoBoxY, logoBoxW, logoBoxH, Math.round(4 * scale));
+  ctx.fill();
+  drawImageContain(
+    ctx,
+    logos.csImg,
+    rightBoxX + Math.round(4 * scale),
+    logoBoxY + Math.round(3 * scale),
+    logoBoxW - Math.round(8 * scale),
+    logoBoxH - Math.round(6 * scale)
+  );
+
+  // Title "InKes WDH" centered under logos
+  const titleFontSize = Math.max(12, Math.round(16 * scale));
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("InKes WDH", x + cardW / 2, logoBoxY + logoBoxH + Math.round(14 * scale));
+
+  // Bottom Translucent Light Body (Waktu, Personil, Alamat)
+  ctx.fillStyle = "rgba(241, 245, 249, 0.86)";
+  ctx.fillRect(x, y + headerH, cardW, bodyH);
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = "#0f172a";
+  ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+  let curY = y + headerH + padY;
+
+  const drawMetaRow = (label, lines) => {
+    ctx.fillText(label, x + padX, curY);
+    ctx.fillText(":", x + padX + labelColW, curY);
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, x + padX + labelColW + colonColW, curY + idx * lineH);
+    });
+    curY += lines.length * lineH + rowGap;
+  };
+
+  drawMetaRow("Waktu", waktuLines);
+  drawMetaRow("Personil", personilLines);
+  drawMetaRow("Alamat", alamatLines);
+
+  ctx.restore();
+
+  // Subtle top-right verification badge
+  ctx.save();
+  const badgeFont = Math.max(11, Math.round(13.5 * scale));
+  ctx.font = `700 ${badgeFont}px sans-serif`;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "top";
+  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.shadowBlur = 4;
+  ctx.fillStyle = "#facc15";
+  ctx.fillText("CS IN-HOUSE", w - margin, margin);
+  ctx.font = `600 ${Math.max(9, Math.round(10.5 * scale))}px sans-serif`;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("InKes WDH • Verified", w - margin, margin + badgeFont + 3);
+  ctx.restore();
+}
+
+function compressImage(file, maxWidth, quality, watermarkMeta) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (ev) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         let w = img.width;
         let h = img.height;
         if (w > maxWidth) {
@@ -600,13 +814,12 @@ function compressImage(file, maxWidth, quality, watermarkText) {
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, w, h);
 
-        if (watermarkText) {
-          const barH = Math.max(26, Math.round(h * 0.045));
-          ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-          ctx.fillRect(0, h - barH, w, barH);
-          ctx.fillStyle = "#ffffff";
-          ctx.font = `bold ${Math.max(12, Math.round(barH * 0.48))}px sans-serif`;
-          ctx.fillText(watermarkText, 10, h - Math.round(barH * 0.3));
+        if (watermarkMeta) {
+          const metaObj =
+            typeof watermarkMeta === "string"
+              ? { waktuText: watermarkMeta, personilText: "-", alamatText: "" }
+              : watermarkMeta;
+          await drawTimemarkStyleCard(ctx, w, h, metaObj);
         }
 
         resolve(canvas.toDataURL("image/jpeg", quality));

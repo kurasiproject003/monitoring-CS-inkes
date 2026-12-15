@@ -244,16 +244,42 @@ async function verifyPhotoCode(rawCode) {
   }
 }
 
-btnPickCheckPhoto.addEventListener("click", () => {
-  photoCheckInput.click();
-});
+function handlePickPhotoClick(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const inputEl = document.getElementById("photoCheckInput");
+  if (!inputEl) return;
+  try {
+    inputEl.value = "";
+  } catch (_) {}
+  if (typeof inputEl.showPicker === "function") {
+    try {
+      inputEl.showPicker();
+      return;
+    } catch (_) {}
+  }
+  inputEl.click();
+}
 
-photoCheckInput.addEventListener("change", async (e) => {
-  const file = (e.target.files || [])[0];
+function handlePhotoFileChange(e) {
+  const files = e && e.target && e.target.files ? Array.from(e.target.files) : [];
+  const file = files[0];
   if (!file) return;
-  await scanCodeFromUploadedPhoto(file);
-  e.target.value = "";
-});
+  scanCodeFromUploadedPhoto(file).finally(() => {
+    try {
+      e.target.value = "";
+    } catch (_) {}
+  });
+}
+
+if (btnPickCheckPhoto) {
+  btnPickCheckPhoto.addEventListener("click", handlePickPhotoClick);
+}
+if (photoCheckInput) {
+  photoCheckInput.addEventListener("change", handlePhotoFileChange);
+}
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();

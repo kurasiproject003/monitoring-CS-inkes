@@ -781,7 +781,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
   ctx.fillText(verifyLabel, 0, 0);
 
-  // Ikon perisai/centang keaslian
   ctx.beginPath();
   ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
   ctx.strokeStyle = "#facc15";
@@ -827,14 +826,12 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
-  // Header Gradasi Teal-Biru Transparan yang Luwes
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
   hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.80)");
   hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.80)");
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Dua Badge Logo Putih Membulat (Kiri: notif-icon, Kanan: logo-k3) + Teks Tengah
   const logoBoxSize = Math.round(headerH * 0.72);
   const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
   const leftLogoX = cardX + pad;
@@ -847,7 +844,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
   ctx.fill();
 
-  // Gambar Logo Kiri (notif-icon dari repo)
   if (logoLeft) {
     const innerPad = Math.round(logoBoxSize * 0.12);
     const maxS = logoBoxSize - innerPad * 2;
@@ -863,7 +859,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     );
   }
 
-  // Gambar Logo Kanan (logo-k3 dari repo)
   if (logoK3) {
     const innerPad = Math.round(logoBoxSize * 0.12);
     const maxS = logoBoxSize - innerPad * 2;
@@ -886,7 +881,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     );
   }
 
-  // Judul Tengah di Header
   ctx.save();
   ctx.textAlign = "center";
   ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
@@ -901,12 +895,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("CS-INKES WDH • 100% ASLI", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
   ctx.restore();
 
-  // Badan Panel Putih Transparan (Glassmorphism)
   const bodyY = cardY + headerH;
   ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
-  // Garis pemisah tipis antara header dan body
   ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
   ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
 
@@ -941,7 +933,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   ctx.restore();
 
-  // Bingkai luar tipis agar panel tampak luwes & menyatu rapi dengan foto
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";

@@ -202,6 +202,10 @@
           <span class="nav-icon">⚙️</span>
           <span>Pengaturan Sistem</span>
         </button>
+        <button type="button" class="nav-tab hidden" style="display:none;" id="btnDrawerOpenQr">
+          <span class="nav-icon">📲</span>
+          <span>Cetak / Unduh QR Laporan</span>
+        </button>
       </nav>
 
       <div class="drawer-footer">
@@ -310,9 +314,12 @@
               <h2>Dashboard Monitoring Personil</h2>
               <p class="muted-text">Klik kartu nama personil untuk melihat jam absen masuk dan detail foto kerjanya.</p>
             </div>
-            <div class="date-filter-box">
-              <label for="spvDateFilter">Tanggal Monitoring</label>
-              <input type="date" id="spvDateFilter" />
+            <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
+              <div class="date-filter-box">
+                <label for="spvDateFilter">Tanggal Monitoring</label>
+                <input type="date" id="spvDateFilter" />
+              </div>
+              <button type="button" id="btnOpenQrModal" class="btn-primary" style="height:42px; white-space:nowrap;">📲 QR Laporan</button>
             </div>
           </div>
 
@@ -468,6 +475,44 @@
     </div>
     <div id="photoZoomViewport" class="zoom-viewport">
       <img id="photoZoomImg" src="" alt="Zoom Preview" />
+    </div>
+  </div>
+
+
+  <!-- MODAL GENERATOR & CETAK QR CODE LAPORAN CEPAT (KHUSUS SPV) -->
+  <div id="qrGeneratorModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <h3>📲 QR Code Laporan Cepat Personil</h3>
+        <button type="button" id="btnCloseQrModal" class="btn-outline-sm">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text" style="margin-bottom:10px;">
+          Saat personil memindai (scan) QR ini di HP, otomatis terbuka antarmuka simpel untuk kirim foto satuan/banyak dengan template keterangan & waktu real-time.
+        </p>
+
+        <div class="form-group">
+          <label for="qrTypeSelect">Jenis QR Code</label>
+          <select id="qrTypeSelect">
+            <option value="general">1 QR Umum (Semua Area / Personil)</option>
+            <option value="area">QR Khusus Titik Lokasi / Lantai</option>
+          </select>
+        </div>
+
+        <div id="qrAreaNameGroup" class="form-group hidden" style="margin-top:10px;">
+          <label for="qrCustomAreaInput">Nama Lokasi / Titik Tempel QR</label>
+          <input type="text" id="qrCustomAreaInput" placeholder="Contoh: Toilet Lt.3, Koridor Lt.2, Lift Lobby..." />
+        </div>
+
+        <div style="margin-top:14px; text-align:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:14px; padding:14px;">
+          <canvas id="qrPosterCanvas" style="max-width:250px; width:100%; height:auto; border-radius:10px; box-shadow:0 4px 12px rgba(15,23,42,0.08);"></canvas>
+          <div id="qrGeneratedUrlLabel" style="margin-top:8px; font-size:0.72rem; color:#64748b; word-break:break-all;"></div>
+        </div>
+      </div>
+      <div class="modal-foot" style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="btnDownloadQrPoster" class="btn-primary" style="flex:1;">⬇️ Unduh Gambar QR (PNG)</button>
+        <button type="button" id="btnCopyQrLink" class="btn-secondary" style="flex:1;">📋 Salin Link QR</button>
+      </div>
     </div>
   </div>
 

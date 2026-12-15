@@ -1,3 +1,4 @@
+import { drawQrToCanvas } from "./qrcode-gen.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
@@ -595,6 +596,7 @@ function applyRoleAccess() {
   syncShiftSelectOptions();
   const tabSpv = document.getElementById("tabSpv");
   const tabSettings = document.getElementById("tabSettings");
+  const btnDrawerOpenQr = document.getElementById("btnDrawerOpenQr");
   const viewSpv = document.getElementById("viewSpv");
   const viewSettings = document.getElementById("viewSettings");
 
@@ -603,6 +605,7 @@ function applyRoleAccess() {
     tabSpv.style.display = "";
     tabSettings.classList.remove("hidden");
     tabSettings.style.display = "";
+    if (btnDrawerOpenQr) { btnDrawerOpenQr.classList.remove("hidden"); btnDrawerOpenQr.style.display = ""; }
     document.getElementById("cfgGasUrl").value = systemConfig.gasUrl || "";
     document.getElementById("cfgDriveFolder").value = systemConfig.driveFolderUrl || "";
     document.getElementById("cfgSpvEmails").value = systemConfig.spvEmails.join(", ");
@@ -611,6 +614,7 @@ function applyRoleAccess() {
     tabSpv.style.display = "none";
     tabSettings.classList.add("hidden");
     tabSettings.style.display = "none";
+    if (btnDrawerOpenQr) { btnDrawerOpenQr.classList.add("hidden"); btnDrawerOpenQr.style.display = "none"; }
 
     viewSpv.classList.add("hidden");
     viewSpv.classList.remove("active");
@@ -1527,3 +1531,141 @@ document.getElementById("photoZoomModal").onclick = (e) => {
     document.getElementById("photoZoomModal").classList.add("hidden");
   }
 };
+
+
+// =========================================================================
+// 12. GENERATOR & UNDUH POSTER QR CODE LAPORAN CEPAT (KHUSUS SPV)
+// =========================================================================
+function getQrTargetUrl() {
+  const baseDir = window.location.href.split("?")[0].split("#")[0].replace(/[^/]*$/, "");
+  const qrType = document.getElementById("qrTypeSelect")?.value || "general";
+  const areaVal = (document.getElementById("qrCustomAreaInput")?.value || "").trim();
+  if (qrType === "area" && areaVal) {
+    return `${baseDir}lapor.html?area=${encodeURIComponent(areaVal)}`;
+  }
+  return `${baseDir}lapor.html`;
+}
+
+function renderQrPosterPreview() {
+  const posterCanvas = document.getElementById("qrPosterCanvas");
+  if (!posterCanvas) return;
+
+  const targetUrl = getQrTargetUrl();
+  const qrType = document.getElementById("qrTypeSelect").value;
+  const areaVal = (document.getElementById("qrCustomAreaInput").value || "").trim();
+  const areaTitle = qrType === "area" && areaVal ? areaVal.toUpperCase() : "SEMUA AREA / PERSONIL";
+
+  const qrOffscreen = document.createElement("canvas");
+  drawQrToCanvas(qrOffscreen, targetUrl, { size: 360, quietZone: 3, darkColor: "#0f172a", lightColor: "#ffffff" });
+
+  const W = 480;
+  const H = 620;
+  posterCanvas.width = W;
+  posterCanvas.height = H;
+  const ctx = posterCanvas.getContext("2d");
+
+  // Clean white card background with teal border
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#0f766e";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+
+  // Header band
+  ctx.fillStyle = "#0f766e";
+  ctx.fillRect(12, 12, W - 24, 92);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 22px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("CS IN-HOUSE • INKES WDH", W / 2, 52);
+
+  ctx.fillStyle = "#ccfbf1";
+  ctx.font = "bold 15px sans-serif";
+  ctx.fillText("SCAN QR UNTUK KIRIM LAPORAN FOTO", W / 2, 82);
+
+  // Draw QR Code centered
+  const qrSize = 330;
+  ctx.drawImage(qrOffscreen, (W - qrSize) / 2, 124, qrSize, qrSize);
+
+  // Area badge
+  ctx.fillStyle = "#f0fdfa";
+  ctx.fillRect(36, 472, W - 72, 46);
+  ctx.strokeStyle = "#5eead4";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(36, 472, W - 72, 46);
+
+  ctx.fillStyle = "#0f766e";
+  ctx.font = "bold 18px sans-serif";
+  ctx.fillText(`LOKASI: ${areaTitle.slice(0, 32)}`, W / 2, 501);
+
+  // Footer instruction
+  ctx.fillStyle = "#334155";
+  ctx.font = "14px sans-serif";
+  ctx.fillText("1. Scan QR pakai Kamera HP / Google Lens", W / 2, 546);
+  ctx.fillText("2. Upload Foto & Klik Template Keterangan", W / 2, 570);
+
+  document.getElementById("qrGeneratedUrlLabel").textContent = targetUrl;
+}
+
+function openQrGeneratorModal() {
+  if (!isSpvUser) return;
+  closeLeftDrawer();
+  document.getElementById("qrGeneratorModal").classList.remove("hidden");
+  renderQrPosterPreview();
+}
+
+const btnOpenQrModal = document.getElementById("btnOpenQrModal");
+if (btnOpenQrModal) btnOpenQrModal.addEventListener("click", openQrGeneratorModal);
+
+const btnDrawerOpenQrEl = document.getElementById("btnDrawerOpenQr");
+if (btnDrawerOpenQrEl) btnDrawerOpenQrEl.addEventListener("click", openQrGeneratorModal);
+
+const btnCloseQrModal = document.getElementById("btnCloseQrModal");
+if (btnCloseQrModal) {
+  btnCloseQrModal.addEventListener("click", () => {
+    document.getElementById("qrGeneratorModal").classList.add("hidden");
+  });
+}
+
+const qrTypeSelect = document.getElementById("qrTypeSelect");
+if (qrTypeSelect) {
+  qrTypeSelect.addEventListener("change", () => {
+    const isArea = qrTypeSelect.value === "area";
+    document.getElementById("qrAreaNameGroup").classList.toggle("hidden", !isArea);
+    renderQrPosterPreview();
+  });
+}
+
+const qrCustomAreaInput = document.getElementById("qrCustomAreaInput");
+if (qrCustomAreaInput) {
+  qrCustomAreaInput.addEventListener("input", renderQrPosterPreview);
+}
+
+const btnDownloadQrPoster = document.getElementById("btnDownloadQrPoster");
+if (btnDownloadQrPoster) {
+  btnDownloadQrPoster.addEventListener("click", () => {
+    const canvas = document.getElementById("qrPosterCanvas");
+    const qrType = document.getElementById("qrTypeSelect").value;
+    const areaVal = (document.getElementById("qrCustomAreaInput").value || "").trim().replace(/[^a-zA-Z0-9_-]+/g, "_");
+    const fname = qrType === "area" && areaVal ? `QR_Laporan_${areaVal}.png` : "QR_Laporan_CS_InHouse.png";
+    const link = document.createElement("a");
+    link.download = fname;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  });
+}
+
+const btnCopyQrLink = document.getElementById("btnCopyQrLink");
+if (btnCopyQrLink) {
+  btnCopyQrLink.addEventListener("click", async () => {
+    const url = getQrTargetUrl();
+    try {
+      await navigator.clipboard.writeText(url);
+      btnCopyQrLink.textContent = "✓ Link Tersalin!";
+      setTimeout(() => { btnCopyQrLink.textContent = "📋 Salin Link QR"; }, 2200);
+    } catch (_) {
+      prompt("Salin tautan QR di bawah ini:", url);
+    }
+  });
+}

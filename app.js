@@ -920,7 +920,7 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
 
   const processed = [];
   for (const file of imageFiles) {
-    const compressedUrl = await compressImage(file, 1080, 0.78, stampMeta);
+    const compressedUrl = await compressImage(file, 1920, 0.9, stampMeta);
     processed.push({
       kind: "image",
       name: file.name,
@@ -1178,6 +1178,8 @@ function compressImage(file, maxWidth, quality, watermarkMeta) {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, w, h);
 
         if (watermarkMeta) {

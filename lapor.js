@@ -527,7 +527,7 @@ async function handleSelectedFiles(fileList) {
   };
 
   for (const file of files) {
-    const compressed = await compressImage(file, 1080, 0.78, stampMeta);
+    const compressed = await compressImage(file, 1920, 0.9, stampMeta);
     queuedPhotos.push({
       name: file.name || `foto_${queuedPhotos.length + 1}.jpg`,
       dataUrl: compressed
@@ -812,6 +812,8 @@ function compressImage(file, maxWidth, quality, watermarkMeta) {
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
         ctx.drawImage(img, 0, 0, w, h);
 
         if (watermarkMeta) {

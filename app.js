@@ -1127,41 +1127,40 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
 
   // =====================================================================
-  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO (BERLATAR PUTIH SOLID)
+  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO (BINGKAI KOTAK SIKU PUTIH)
   // =====================================================================
   const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
-  const sideFontSize = Math.round(baseDim * 0.0175);
+  const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
   const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
-  const sideX = canvasW - Math.round(baseDim * 0.016);
+  const sideX = canvasW - Math.round(baseDim * 0.020);
   const sideCenterY = Math.round(canvasH * 0.5);
 
   ctx.translate(sideX, sideCenterY);
   ctx.rotate(-Math.PI / 2);
   ctx.font = `700 ${sideFontSize}px monospace`;
-  ctx.textAlign = "center";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
 
+  const iconR = sideFontSize * 0.54;
+  const gapIconText = Math.round(sideFontSize * 0.55);
   const textW = ctx.measureText(verifyLabel).width;
-  const iconR = sideFontSize * 0.52;
-  const iconCx = -textW / 2 - iconR * 1.6;
-  const pillPadX = Math.round(sideFontSize * 1.6);
-  const pillPadY = Math.round(sideFontSize * 0.45);
-  const pillW = Math.round(textW + iconR * 3.4 + pillPadX * 1.4);
-  const pillH = Math.round(sideFontSize + pillPadY * 2);
-  const pillX = Math.round(-pillW / 2 - iconR * 0.6);
-  const pillY = Math.round(-pillH / 2);
+  const contentW = iconR * 2 + gapIconText + textW;
+  const padX = Math.round(sideFontSize * 0.72);
+  const padY = Math.round(sideFontSize * 0.42);
+  const boxW = Math.round(contentW + padX * 2);
+  const boxH = Math.round(sideFontSize + padY * 2);
+  const boxX = Math.round(-boxW / 2);
+  const boxY = Math.round(-boxH / 2);
 
-  drawRoundRectPath(ctx, pillX, pillY, pillW, pillH, Math.round(pillH / 2));
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-  ctx.fill();
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = Math.max(1, baseDim * 0.0014);
-  ctx.stroke();
+  // Bingkai kotak siku putih solid + border putih tegas
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = Math.max(2, baseDim * 0.0024);
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
 
-  ctx.fillStyle = "#0f172a";
-  ctx.fillText(verifyLabel, 0, 0);
-
+  const iconCx = boxX + padX + iconR;
   ctx.beginPath();
   ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
   ctx.fillStyle = "#0f766e";
@@ -1172,8 +1171,11 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.lineTo(iconCx - iconR * 0.08, iconR * 0.36);
   ctx.lineTo(iconCx + iconR * 0.48, -iconR * 0.34);
   ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = Math.max(1.4, baseDim * 0.002);
+  ctx.lineWidth = Math.max(1.5, baseDim * 0.0022);
   ctx.stroke();
+
+  ctx.fillStyle = "#0f172a";
+  ctx.fillText(verifyLabel, iconCx + iconR + gapIconText, 0);
   ctx.restore();
 
   // =====================================================================

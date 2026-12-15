@@ -203,10 +203,10 @@ function goToStep(stepNum) {
   }
 
   if (stepNum === 3) {
-    const areaVal = document.getElementById("qrAreaInput").value.trim() || "-";
+    const areaVal = getComposedAreaValue() || "-";
     document.getElementById("step3AreaSummary").textContent = `📍 Area: ${areaVal}`;
   } else if (stepNum === 4) {
-    const areaVal = document.getElementById("qrAreaInput").value.trim() || "-";
+    const areaVal = getComposedAreaValue() || "-";
     document.getElementById("step4FullSummary").textContent = `📍 ${areaVal} • 📸 ${queuedPhotos.length} Foto`;
     renderTemplateChips();
   }
@@ -467,29 +467,40 @@ document.getElementById("btnQrQuickClockIn").addEventListener("click", async () 
 });
 
 // =========================================================================
-// TAHAP 2: ISI AREA
+// TAHAP 2: ISI AREA (DROPDOWN + DETAIL OPSIONAL)
 // =========================================================================
+function getComposedAreaValue() {
+  const lockedVisible = !document.getElementById("qrLockedAreaBox").classList.contains("hidden");
+  const detail = document.getElementById("qrAreaInput").value.trim();
+  if (lockedVisible && qrPresetArea) {
+    return detail || qrPresetArea;
+  }
+  const cat = document.getElementById("qrAreaDropdown").value.trim();
+  if (cat && detail) {
+    const lowerCat = cat.toLowerCase();
+    const lowerDet = detail.toLowerCase();
+    return lowerDet.startsWith(lowerCat) ? detail : `${cat} ${detail}`;
+  }
+  return cat || detail;
+}
+
 document.getElementById("btnUnlockArea").addEventListener("click", () => {
   document.getElementById("qrLockedAreaBox").classList.add("hidden");
   document.getElementById("qrManualAreaBox").classList.remove("hidden");
-  document.getElementById("qrAreaInput").focus();
+  document.getElementById("qrAreaDropdown").focus();
 });
 
-document.querySelectorAll("#quickAreaChips .area-chip").forEach((chip) => {
-  chip.addEventListener("click", () => {
-    document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
-    chip.classList.add("active");
-    const input = document.getElementById("qrAreaInput");
-    input.value = chip.dataset.area + " ";
-    input.focus();
-  });
+document.getElementById("qrAreaDropdown").addEventListener("change", () => {
+  if (document.getElementById("qrAreaDropdown").value) {
+    document.getElementById("qrAreaInput").focus();
+  }
 });
 
 document.getElementById("btnToStep3").addEventListener("click", () => {
-  const area = document.getElementById("qrAreaInput").value.trim();
+  const area = getComposedAreaValue();
   if (!area) {
-    alert("Isi atau pilih lokasi/area pekerjaan terlebih dahulu.");
-    document.getElementById("qrAreaInput").focus();
+    alert("Pilih kategori area atau isi lokasi pekerjaan terlebih dahulu.");
+    document.getElementById("qrAreaDropdown").focus();
     return;
   }
   goToStep(3);
@@ -692,7 +703,7 @@ function showUploadSuccess(summary) {
 }
 
 document.getElementById("btnQrSubmit").addEventListener("click", async () => {
-  const area = document.getElementById("qrAreaInput").value.trim();
+  const area = getComposedAreaValue();
   const optionalNote = document.getElementById("qrOptionalNote").value.trim();
   const chosenTemplates = Array.from(selectedTemplates);
 
@@ -849,8 +860,8 @@ document.getElementById("btnQrSendAnother").addEventListener("click", () => {
   document.getElementById("qrOptionalNote").value = "";
   document.getElementById("qrSubmitStatus").textContent = "";
   if (!qrPresetArea) {
+    document.getElementById("qrAreaDropdown").value = "";
     document.getElementById("qrAreaInput").value = "";
-    document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
   }
   renderQueuedPhotos();
   renderTemplateChips();

@@ -652,16 +652,29 @@
       </div>
 
       <div id="qrManualAreaBox">
-        <div class="area-chips" id="quickAreaChips">
-          <button type="button" class="area-chip" data-area="Koridor">Koridor</button>
-          <button type="button" class="area-chip" data-area="Toilet">Toilet</button>
-          <button type="button" class="area-chip" data-area="Lift & Lobby Lt.1">Lift & Lobby</button>
-          <button type="button" class="area-chip" data-area="Ruang Dosen">Ruang Dosen</button>
-          <button type="button" class="area-chip" data-area="Tangga & Rooftop">Tangga</button>
-          <button type="button" class="area-chip" data-area="Area B1 / B2">Area B1/B2</button>
-          <button type="button" class="area-chip" data-area="Halaman & Parkir">Halaman</button>
+        <div style="margin-bottom:10px;">
+          <label class="section-label" for="qrAreaDropdown">Kategori Area / Lokasi</label>
+          <select id="qrAreaDropdown">
+            <option value="">-- Pilih kategori area --</option>
+            <option value="Koridor">Koridor</option>
+            <option value="Toilet">Toilet</option>
+            <option value="Lift">Lift</option>
+            <option value="Lobby">Lobby</option>
+            <option value="Ruang Dosen">Ruang Dosen</option>
+            <option value="Ruang Khusus">Ruang Khusus</option>
+            <option value="Laboratorium">Laboratorium</option>
+            <option value="Tangga">Tangga</option>
+            <option value="Area B1/B2">Area B1/B2</option>
+            <option value="Parkiran">Parkiran</option>
+            <option value="Mushola">Mushola</option>
+            <option value="Halaman">Halaman</option>
+            <option value="Area Umum">Area Umum</option>
+          </select>
         </div>
-        <input type="text" id="qrAreaInput" placeholder="Ketik lokasi spesifik (misal: Toilet Lt.3)..." />
+        <div>
+          <label class="section-label" for="qrAreaInput">Detail / Lokasi Spesifik <span style="font-weight:400; color:#64748b;">(Opsional bila sudah pilih kategori)</span></label>
+          <input type="text" id="qrAreaInput" placeholder="Contoh: Lt.3, Ruang 302, Depan Lift..." />
+        </div>
       </div>
 
       <div class="nav-btn-row">

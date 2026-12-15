@@ -1646,13 +1646,71 @@ const btnDownloadQrPoster = document.getElementById("btnDownloadQrPoster");
 if (btnDownloadQrPoster) {
   btnDownloadQrPoster.addEventListener("click", () => {
     const canvas = document.getElementById("qrPosterCanvas");
+    if (!canvas) return;
     const qrType = document.getElementById("qrTypeSelect").value;
     const areaVal = (document.getElementById("qrCustomAreaInput").value || "").trim().replace(/[^a-zA-Z0-9_-]+/g, "_");
     const fname = qrType === "area" && areaVal ? `QR_Laporan_${areaVal}.png` : "QR_Laporan_CS_InHouse.png";
-    const link = document.createElement("a");
-    link.download = fname;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+
+    const origText = btnDownloadQrPoster.textContent;
+    btnDownloadQrPoster.disabled = true;
+    btnDownloadQrPoster.textContent = "⏳ Menyiapkan PNG...";
+
+    const triggerBlobDownload = (blob) => {
+      const blobUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.style.display = "none";
+      link.href = blobUrl;
+      link.download = fname;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => {
+        if (link.parentNode) document.body.removeChild(link);
+        URL.revokeObjectURL(blobUrl);
+      }, 2000);
+    };
+
+    if (canvas.toBlob) {
+      canvas.toBlob(async (blob) => {
+        try {
+          if (!blob) throw new Error("Blob kosong");
+          triggerBlobDownload(blob);
+
+          // Jika dibuka di HP/WebView yang memblokir auto-download, tawarkan Web Share API sebagai cadangan
+          const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "");
+          if (isMobile && navigator.canShare && navigator.share) {
+            const file = new File([blob], fname, { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              try {
+                await navigator.share({
+                  files: [file],
+                  title: "QR Laporan CS In-House",
+                  text: "Poster QR Code Laporan Cepat CS In-House InKes WDH"
+                });
+              } catch (_) {}
+            }
+          }
+          btnDownloadQrPoster.textContent = "✓ PNG Siap / Tersimpan";
+        } catch (_) {
+          const dataUrl = canvas.toDataURL("image/png");
+          window.open(dataUrl, "_blank");
+          btnDownloadQrPoster.textContent = "✓ Dibuka di Tab Baru";
+        } finally {
+          setTimeout(() => {
+            btnDownloadQrPoster.disabled = false;
+            btnDownloadQrPoster.textContent = origText;
+          }, 2200);
+        }
+      }, "image/png");
+    } else {
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = fname;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      btnDownloadQrPoster.disabled = false;
+      btnDownloadQrPoster.textContent = origText;
+    }
   });
 }
 

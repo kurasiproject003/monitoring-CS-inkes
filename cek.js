@@ -23,6 +23,13 @@ const form = document.getElementById("verifyForm");
 const codeInput = document.getElementById("codeInput");
 const btnCheck = document.getElementById("btnCheckCode");
 const resultBox = document.getElementById("resultContainer");
+const btnPickCheckPhoto = document.getElementById("btnPickCheckPhoto");
+const photoCheckInput = document.getElementById("photoCheckInput");
+const photoScanBox = document.getElementById("photoScanBox");
+const uploadedCheckPreview = document.getElementById("uploadedCheckPreview");
+const photoScanStatus = document.getElementById("photoScanStatus");
+
+let tesseractPromise = null;
 
 function escapeHtml(str) {
   return String(str || "")
@@ -37,9 +44,121 @@ function getDriveFallbackUrl(url) {
   return match ? `https://lh3.googleusercontent.com/d/${match[1]}=w1200` : "";
 }
 
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tesseractPromise) return tesseractPromise;
+
+  tesseractPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    script.async = true;
+    script.onload = () => resolve(window.Tesseract);
+    script.onerror = () => reject(new Error("Gagal memuat modul pembaca teks foto (OCR)."));
+    document.head.appendChild(script);
+  });
+
+  return tesseractPromise;
+}
+
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+function extractVerifyCode(text) {
+  const cleaned = String(text || "").toUpperCase();
+  const direct = cleaned.match(/WDH[-_\s]*(\d{8})[-_\s]*([A-Z0-9]{6})/);
+  if (direct) {
+    return `WDH-${direct[1]}-${direct[2]}`;
+  }
+
+  const compact = cleaned.replace(/[^A-Z0-9]/g, "");
+  const loose = compact.match(/WDH(\d{8})([A-Z0-9]{6})/);
+  if (loose) {
+    return `WDH-${loose[1]}-${loose[2]}`;
+  }
+  return "";
+}
+
+function createCroppedCanvas(img, sxRatio, syRatio, swRatio, shRatio, scale = 1.6) {
+  const sx = Math.max(0, Math.round(img.width * sxRatio));
+  const sy = Math.max(0, Math.round(img.height * syRatio));
+  const sw = Math.min(img.width - sx, Math.round(img.width * swRatio));
+  const sh = Math.min(img.height - sy, Math.round(img.height * shRatio));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(sw * scale));
+  canvas.height = Math.max(1, Math.round(sh * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+async function scanCodeFromUploadedPhoto(file) {
+  photoScanBox.classList.remove("hidden");
+  uploadedCheckPreview.src = URL.createObjectURL(file);
+  btnPickCheckPhoto.disabled = true;
+  btnPickCheckPhoto.textContent = "⏳ Memindai Foto...";
+  photoScanStatus.textContent = "Membaca kode keaslian dari panel bawah & tepi kanan foto...";
+
+  try {
+    const img = await loadImageFromFile(file);
+    const Tesseract = await loadTesseract();
+
+    const regions = [
+      createCroppedCanvas(img, 0.0, 0.65, 0.65, 0.35, 1.8),
+      createCroppedCanvas(img, 0.75, 0.15, 0.25, 0.75, 1.8),
+      createCroppedCanvas(img, 0.0, 0.0, 1.0, 1.0, 1.0)
+    ];
+
+    let foundCode = "";
+    for (let i = 0; i < regions.length; i++) {
+      photoScanStatus.textContent = `Memindai area kode (${i + 1}/${regions.length})...`;
+      const res = await Tesseract.recognize(regions[i], "eng");
+      const candidate = extractVerifyCode(res?.data?.text || "");
+      if (candidate) {
+        foundCode = candidate;
+        break;
+      }
+    }
+
+    if (!foundCode) {
+      photoScanStatus.innerHTML =
+        `<span style="color:#b91c1c; font-weight:700;">Kode keaslian tidak terbaca otomatis dari foto.</span> Silakan ketik kode secara manual pada kolom di atas.`;
+      return;
+    }
+
+    codeInput.value = foundCode;
+    photoScanStatus.innerHTML =
+      `Kode terbaca: <b style="font-family:monospace; color:#0f766e;">${escapeHtml(foundCode)}</b>. Memverifikasi ke database...`;
+    await verifyPhotoCode(foundCode);
+  } catch (err) {
+    photoScanStatus.innerHTML =
+      `<span style="color:#b91c1c; font-weight:700;">Gagal memindai foto:</span> ${escapeHtml(err.message || err)}`;
+  } finally {
+    btnPickCheckPhoto.disabled = false;
+    btnPickCheckPhoto.textContent = "📤 Pilih / Upload Foto";
+  }
+}
+
 async function verifyPhotoCode(rawCode) {
   const code = String(rawCode || "").trim().toUpperCase();
-  if (!code) return;
+  if (!code) {
+    alert("Masukkan kode keaslian foto atau pilih foto yang ingin dicek.");
+    codeInput.focus();
+    return;
+  }
 
   btnCheck.disabled = true;
   btnCheck.textContent = "⏳ Mengecek...";
@@ -124,6 +243,17 @@ async function verifyPhotoCode(rawCode) {
     btnCheck.textContent = "Cek Keaslian";
   }
 }
+
+btnPickCheckPhoto.addEventListener("click", () => {
+  photoCheckInput.click();
+});
+
+photoCheckInput.addEventListener("change", async (e) => {
+  const file = (e.target.files || [])[0];
+  if (!file) return;
+  await scanCodeFromUploadedPhoto(file);
+  e.target.value = "";
+});
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();

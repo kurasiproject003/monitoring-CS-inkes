@@ -109,6 +109,19 @@
       background: var(--teal-dark);
     }
 
+    .btn-upload {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-upload:hover {
+      background: #dbeafe;
+    }
+
     .btn-secondary {
       background: #e2e8f0;
       color: var(--text);
@@ -116,6 +129,55 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
+    }
+
+    .divider-or {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .divider-or::before,
+    .divider-or::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .upload-box {
+      border: 1.5px dashed #93c5fd;
+      background: #f8fafc;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .upload-preview {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .upload-preview img {
+      width: 112px;
+      height: 84px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #0f172a;
+    }
+
+    .scan-status {
+      font-size: 12px;
+      color: #334155;
+      line-height: 1.45;
+      flex: 1 1 200px;
     }
 
     .hint {
@@ -203,7 +265,7 @@
 
     <div class="hero">
       <h1>🛡️ Verifikasi Keaslian Foto • CS-INKES WDH</h1>
-      <p>Masukkan Kode Keaslian Foto (contoh: <b>WDH-20261215-8K9M2P</b>) untuk memastikan foto tercatat resmi di database Web Monitoring.</p>
+      <p>Masukkan Kode Keaslian Foto atau <b>upload foto laporan</b> yang ingin dicek untuk memastikan foto tercatat resmi di database Web Monitoring.</p>
     </div>
 
     <div class="card">
@@ -215,12 +277,32 @@
             id="codeInput"
             placeholder="WDH-20261215-XXXXXX"
             autocomplete="off"
-            required
           />
           <button type="submit" id="btnCheckCode" class="btn-primary">Cek Keaslian</button>
         </div>
         <div class="hint">Kode keaslian tercetak pada panel kiri bawah dan tepi kanan foto laporan CS-INKES WDH.</div>
       </form>
+
+      <div class="divider-or">ATAU CEK LANGSUNG DARI FOTO</div>
+
+      <div class="upload-box">
+        <label for="photoCheckInput">Upload Foto yang Ingin Dicek</label>
+        <input
+          type="file"
+          id="photoCheckInput"
+          accept="image/*"
+          class="hidden"
+        />
+        <div class="row-input">
+          <button type="button" id="btnPickCheckPhoto" class="btn-upload">
+            📤 Pilih / Upload Foto
+          </button>
+        </div>
+        <div id="photoScanBox" class="upload-preview hidden">
+          <img id="uploadedCheckPreview" src="" alt="Foto yang dicek" />
+          <div id="photoScanStatus" class="scan-status">Menyiapkan pemindaian kode...</div>
+        </div>
+      </div>
     </div>
 
     <div id="resultContainer" class="card hidden"></div>

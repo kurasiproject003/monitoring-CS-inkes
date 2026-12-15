@@ -92,7 +92,6 @@ let unsubTodayAtt = null;
 const urlParams = new URLSearchParams(window.location.search);
 const qrPresetArea = (urlParams.get("area") || "").trim();
 
-// Register Service Worker immediately for background upload & notification bar progress
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
   navigator.serviceWorker.addEventListener("message", (event) => {
@@ -186,6 +185,18 @@ function formatTimemarkDateTime(d = new Date()) {
   const bln = BULAN_INDO[d.getMonth()];
   const thn = d.getFullYear();
   return `${hari}, ${tgl} ${bln} ${thn} ${formatTimeWIB(d)} WIB`;
+}
+
+function generatePhotoAuthCode(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 6; i++) {
+    suffix += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `WDH-${y}${m}${d}-${suffix}`;
 }
 
 function formatIndoDateFolder(dateStr) {
@@ -553,7 +564,7 @@ document.getElementById("btnToStep3").addEventListener("click", () => {
 });
 
 // =========================================================================
-// TAHAP 3: ISI FOTO (TIMEMARK TRANSPARAN: NOTIF-ICON + LOGO K3)
+// TAHAP 3: ISI FOTO (WATERMARK CS-INKES WDH + KODE KEASLIAN)
 // =========================================================================
 document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
 document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
@@ -575,17 +586,22 @@ async function handleSelectedFiles(fileList) {
 
   const now = new Date();
   const areaVal = (document.getElementById("qrAreaInput").value || "").trim() || currentProfile.zone || "Area Umum";
-  const timemarkMeta = {
-    waktu: formatTimemarkDateTime(now),
-    personil: `${currentProfile.name} (${areaVal})`,
-    alamat: CAMPUS_ADDRESS
-  };
+  const waktuLabel = formatTimemarkDateTime(now);
 
   for (const file of files) {
+    const authCode = generatePhotoAuthCode(now);
+    const timemarkMeta = {
+      waktu: waktuLabel,
+      personil: currentProfile.name,
+      area: areaVal,
+      alamat: CAMPUS_ADDRESS,
+      verifyCode: authCode
+    };
     const compressed = await compressImage(file, 1080, 0.78, timemarkMeta);
     queuedPhotos.push({
       name: file.name || `foto_${queuedPhotos.length + 1}.jpg`,
-      dataUrl: compressed
+      dataUrl: compressed,
+      verifyCode: authCode
     });
   }
 
@@ -613,13 +629,14 @@ function renderQueuedPhotos() {
     return;
   }
 
-  countLabel.textContent = `✅ ${queuedPhotos.length} foto siap (bisa tambah foto lagi atau lanjut ke Tahap 4)`;
+  countLabel.textContent = `✅ ${queuedPhotos.length} foto siap dengan Kode Keaslian (bisa tambah lagi atau lanjut ke Tahap 4)`;
   grid.classList.remove("hidden");
   grid.innerHTML = queuedPhotos
     .map(
       (p, idx) => `
       <div class="photo-thumb-card">
         <img src="${escapeHtml(p.dataUrl)}" alt="Foto ${idx + 1}" />
+        <span style="position:absolute; left:4px; bottom:4px; background:rgba(15,23,42,0.82); color:#facc15; font-size:9px; font-family:monospace; font-weight:700; padding:1px 5px; border-radius:4px;">${escapeHtml(p.verifyCode || "")}</span>
         <button type="button" class="btn-remove-thumb" data-idx="${idx}" title="Hapus foto">&times;</button>
       </div>
     `
@@ -706,129 +723,230 @@ function wrapCanvasText(ctx, text, maxWidth) {
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const { logoLeft, logoK3 } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
-  const scale = Math.max(0.68, baseDim / 840);
 
-  // 1. Badge Pojok Kanan Atas: "CS IN-HOUSE / InKes WDH • Verified"
+  // =====================================================================
+  // 1. WATERMARK POJOK KANAN ATAS: "CS-INKES WDH" & "100% Asli"
+  // =====================================================================
   ctx.save();
-  ctx.textAlign = "right";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-  ctx.shadowBlur = Math.round(6 * scale);
+  const topMargin = Math.round(baseDim * 0.046);
+  const rightMargin = Math.round(baseDim * 0.026);
+  const brandSize = Math.round(baseDim * 0.033);
+  const subSize = Math.round(baseDim * 0.0195);
+
+  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
+  ctx.shadowBlur = Math.round(baseDim * 0.008);
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = Math.round(2 * scale);
+  ctx.shadowOffsetY = Math.round(baseDim * 0.002);
+
+  ctx.font = `800 ${brandSize}px sans-serif`;
+  ctx.textAlign = "right";
+  const wdhW = ctx.measureText(" WDH").width;
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText(" WDH", canvasW - rightMargin, topMargin);
 
   ctx.fillStyle = "#facc15";
-  ctx.font = `bold ${Math.round(22 * scale)}px sans-serif`;
-  ctx.fillText("CS IN-HOUSE", canvasW - Math.round(22 * scale), Math.round(38 * scale));
+  ctx.fillText("CS-INKES", canvasW - rightMargin - wdhW, topMargin);
 
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `600 ${Math.round(18 * scale)}px sans-serif`;
-  ctx.fillText("InKes WDH • Verified", canvasW - Math.round(22 * scale), Math.round(62 * scale));
+  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.font = `600 ${subSize}px sans-serif`;
+  ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.030));
   ctx.restore();
 
-  // 2. Kartu Timemark Transparan Pojok Kiri Bawah
-  const cardW = Math.round(Math.min(canvasW - Math.round(36 * scale), Math.max(canvasW * 0.52, 430 * scale)));
-  const pad = Math.round(13 * scale);
-  const headerH = Math.round(104 * scale);
-  const fontSize = Math.round(16.5 * scale);
-  const lineH = Math.round(23 * scale);
+  // =====================================================================
+  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO
+  // =====================================================================
+  const authCode = meta.verifyCode || "WDH-2026-ASLI";
+  ctx.save();
+  const sideFontSize = Math.round(baseDim * 0.0175);
+  const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
+  const sideX = canvasW - Math.round(baseDim * 0.016);
+  const sideCenterY = Math.round(canvasH * 0.5);
+
+  ctx.translate(sideX, sideCenterY);
+  ctx.rotate(-Math.PI / 2);
+  ctx.font = `600 ${sideFontSize}px monospace`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const textW = ctx.measureText(verifyLabel).width;
+  const iconR = sideFontSize * 0.52;
+  const iconCx = -textW / 2 - iconR * 1.6;
+
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = Math.round(baseDim * 0.006);
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
+  ctx.lineWidth = Math.max(1.5, baseDim * 0.0022);
+  ctx.strokeText(verifyLabel, 0, 0);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.fillText(verifyLabel, 0, 0);
+
+  // Ikon perisai/centang keaslian
+  ctx.beginPath();
+  ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = Math.max(1.4, baseDim * 0.0022);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(iconCx - iconR * 0.45, 0);
+  ctx.lineTo(iconCx - iconR * 0.1, iconR * 0.38);
+  ctx.lineTo(iconCx + iconR * 0.5, -iconR * 0.35);
+  ctx.stroke();
+  ctx.restore();
+
+  // =====================================================================
+  // 3. PANEL KARTU LUWES & TRANSPARAN DI POJOK KIRI BAWAH
+  // =====================================================================
+  const cardW = Math.round(baseDim * 0.53);
+  const pad = Math.round(baseDim * 0.018);
+  const headerH = Math.round(baseDim * 0.132);
+  const fontSize = Math.round(baseDim * 0.0215);
+  const lineH = Math.round(baseDim * 0.029);
+  const cornerRadius = Math.round(baseDim * 0.022);
 
   ctx.font = `600 ${fontSize}px sans-serif`;
-  const labelColW = Math.round(84 * scale);
-  const colonColW = Math.round(13 * scale);
+  const labelColW = Math.round(baseDim * 0.105);
+  const colonColW = Math.round(baseDim * 0.016);
   const valMaxW = cardW - pad * 2 - labelColW - colonColW;
 
+  const personilWithArea = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
   const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
-  const personilLines = wrapCanvasText(ctx, meta.personil, valMaxW);
+  const personilLines = wrapCanvasText(ctx, personilWithArea, valMaxW);
   const alamatLines = wrapCanvasText(ctx, meta.alamat, valMaxW);
+  const kodeLines = [authCode];
 
-  const totalLines = waktuLines.length + personilLines.length + alamatLines.length;
-  const bodyH = pad * 2 + totalLines * lineH + Math.round(10 * scale);
+  const totalLines = waktuLines.length + personilLines.length + alamatLines.length + kodeLines.length;
+  const rowGap = Math.round(baseDim * 0.005);
+  const bodyH = pad * 2 + totalLines * lineH + rowGap * 3;
   const cardH = headerH + bodyH;
-  const cardX = Math.round(18 * scale);
-  const cardY = canvasH - cardH - Math.round(18 * scale);
-  const radius = Math.round(8 * scale);
+  const cardX = Math.round(baseDim * 0.022);
+  const cardY = canvasH - cardH - Math.round(baseDim * 0.022);
 
   ctx.save();
-  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
-  // Header Biru Semi-Transparan
-  ctx.fillStyle = "rgba(29, 78, 216, 0.76)";
+  // Header Gradasi Teal-Biru Transparan yang Luwes
+  const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
+  hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.80)");
+  hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.80)");
+  ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Dua Kotak Putih Solid: Kiri (notif-icon), Kanan (logo-k3)
-  const boxGap = Math.round(9 * scale);
-  const boxW = Math.floor((cardW - pad * 2 - boxGap) / 2);
-  const boxH = Math.round(58 * scale);
-  const boxY = cardY + Math.round(10 * scale);
-  const leftBoxX = cardX + pad;
-  const rightBoxX = leftBoxX + boxW + boxGap;
-  const boxRad = Math.round(4 * scale);
+  // Dua Badge Logo Putih Membulat (Kiri: notif-icon, Kanan: logo-k3) + Teks Tengah
+  const logoBoxSize = Math.round(headerH * 0.72);
+  const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
+  const leftLogoX = cardX + pad;
+  const rightLogoX = cardX + cardW - pad - logoBoxSize;
+  const logoBoxRad = Math.round(logoBoxSize * 0.24);
 
-  ctx.fillStyle = "#ffffff";
-  drawRoundRectPath(ctx, leftBoxX, boxY, boxW, boxH, boxRad);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  drawRoundRectPath(ctx, leftLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
   ctx.fill();
-  drawRoundRectPath(ctx, rightBoxX, boxY, boxW, boxH, boxRad);
+  drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
   ctx.fill();
 
   // Gambar Logo Kiri (notif-icon dari repo)
   if (logoLeft) {
-    const maxLogoW = boxW - Math.round(14 * scale);
-    const maxLogoH = boxH - Math.round(8 * scale);
-    const s = Math.min(maxLogoW / logoLeft.width, maxLogoH / logoLeft.height);
+    const innerPad = Math.round(logoBoxSize * 0.12);
+    const maxS = logoBoxSize - innerPad * 2;
+    const s = Math.min(maxS / logoLeft.width, maxS / logoLeft.height);
     const dw = logoLeft.width * s;
     const dh = logoLeft.height * s;
-    ctx.drawImage(logoLeft, leftBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+    ctx.drawImage(
+      logoLeft,
+      leftLogoX + (logoBoxSize - dw) / 2,
+      logoBoxY + (logoBoxSize - dh) / 2,
+      dw,
+      dh
+    );
   }
 
   // Gambar Logo Kanan (logo-k3 dari repo)
   if (logoK3) {
-    const maxLogoW = boxW - Math.round(14 * scale);
-    const maxLogoH = boxH - Math.round(8 * scale);
-    const s = Math.min(maxLogoW / logoK3.width, maxLogoH / logoK3.height);
+    const innerPad = Math.round(logoBoxSize * 0.12);
+    const maxS = logoBoxSize - innerPad * 2;
+    const s = Math.min(maxS / logoK3.width, maxS / logoK3.height);
     const dw = logoK3.width * s;
     const dh = logoK3.height * s;
-    ctx.drawImage(logoK3, rightBoxX + (boxW - dw) / 2, boxY + (boxH - dh) / 2, dw, dh);
+    ctx.drawImage(
+      logoK3,
+      rightLogoX + (logoBoxSize - dw) / 2,
+      logoBoxY + (logoBoxSize - dh) / 2,
+      dw,
+      dh
+    );
   } else {
-    drawFallbackK3Logo(ctx, rightBoxX + boxW / 2, boxY + boxH / 2, Math.min(boxW, boxH) * 0.44);
+    drawFallbackK3Logo(
+      ctx,
+      rightLogoX + logoBoxSize / 2,
+      logoBoxY + logoBoxSize / 2,
+      logoBoxSize * 0.42
+    );
   }
 
-  // Label "InKes WDH" di Header Biru
+  // Judul Tengah di Header
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-  ctx.shadowBlur = Math.round(3 * scale);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `bold ${Math.round(19 * scale)}px sans-serif`;
   ctx.textAlign = "center";
-  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH - Math.round(11 * scale));
+  ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+  ctx.shadowBlur = Math.round(baseDim * 0.004);
+
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${Math.round(baseDim * 0.027)}px sans-serif`;
+  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + Math.round(headerH * 0.46));
+
+  ctx.fillStyle = "#fef08a";
+  ctx.font = `700 ${Math.round(baseDim * 0.0175)}px sans-serif`;
+  ctx.fillText("CS-INKES WDH • 100% ASLI", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
   ctx.restore();
 
-  // Badan Kartu Putih Semi-Transparan
+  // Badan Panel Putih Transparan (Glassmorphism)
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.74)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.76)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
+  // Garis pemisah tipis antara header dan body
+  ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+  ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
+
   ctx.textAlign = "left";
-  let curY = bodyY + pad + fontSize - Math.round(2 * scale);
+  let curY = bodyY + pad + fontSize - Math.round(baseDim * 0.003);
   const rows = [
-    { label: "Waktu", lines: waktuLines },
-    { label: "Personil", lines: personilLines },
-    { label: "Alamat", lines: alamatLines }
+    { label: "Waktu", lines: waktuLines, isCode: false },
+    { label: "Personil", lines: personilLines, isCode: false },
+    { label: "Alamat", lines: alamatLines, isCode: false },
+    { label: "Kode Asli", lines: kodeLines, isCode: true }
   ];
 
   for (const row of rows) {
     ctx.fillStyle = "#0f172a";
-    ctx.font = `bold ${fontSize}px sans-serif`;
+    ctx.font = `700 ${fontSize}px sans-serif`;
     ctx.fillText(row.label, cardX + pad, curY);
     ctx.fillText(":", cardX + pad + labelColW, curY);
 
-    ctx.font = `600 ${fontSize}px sans-serif`;
+    if (row.isCode) {
+      ctx.fillStyle = "#0f766e";
+      ctx.font = `800 ${fontSize}px monospace`;
+    } else {
+      ctx.fillStyle = "#1e293b";
+      ctx.font = `600 ${fontSize}px sans-serif`;
+    }
+
     row.lines.forEach((ln, idx) => {
       ctx.fillText(ln, cardX + pad + labelColW + colonColW, curY + idx * lineH);
     });
-    curY += row.lines.length * lineH + Math.round(3 * scale);
+    curY += row.lines.length * lineH + rowGap;
   }
 
+  ctx.restore();
+
+  // Bingkai luar tipis agar panel tampak luwes & menyatu rapi dengan foto
+  ctx.save();
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+  ctx.lineWidth = Math.max(1.2, baseDim * 0.0018);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -969,6 +1087,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
   const activeSession = getCurrentActiveSession(now);
   const dateFolder = formatIndoDateFolder(todayKey);
   const combinedNote = optionalNote ? optionalNote : chosenTemplates.join(" • ");
+  const verifyCodes = queuedPhotos.map((p) => p.verifyCode || generatePhotoAuthCode(now));
 
   hideAllCards();
   document.getElementById("uploadProgressCard").classList.remove("hidden");
@@ -999,6 +1118,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
             area,
             tasks: chosenTemplates.length ? chosenTemplates : [optionalNote],
             note: combinedNote,
+            verifyCodes,
             photos: queuedPhotos
           }
         });
@@ -1013,6 +1133,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
 
     for (let i = 0; i < queuedPhotos.length; i++) {
       const item = queuedPhotos[i];
+      const code = verifyCodes[i];
       const pct = Math.round((i / totalSteps) * 100);
       updateProgressUI(pct, `Mengunggah foto ${i + 1} dari ${queuedPhotos.length}...`);
 
@@ -1050,7 +1171,8 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
       uploadedPhotos.push({
         photoUrl: finalUrl,
         driveUrl,
-        fileName: item.name
+        fileName: item.name,
+        verifyCode: code
       });
     }
 
@@ -1067,6 +1189,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
       note: combinedNote,
       photoUrl: uploadedPhotos[0]?.photoUrl || "",
       photos: uploadedPhotos,
+      verifyCodes,
       driveUrl: uploadedPhotos[0]?.driveUrl || "",
       source: "qr-scan",
       createdAt: serverTimestamp()

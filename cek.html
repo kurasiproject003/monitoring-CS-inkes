@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cek Keaslian Foto • CS-INKES WDH</title>
+  <title>Cek Keaslian Foto & Video • CS-INKES WDH</title>
   <style>
     :root {
       --teal: #0f766e;
@@ -237,7 +237,9 @@
       background: #0f172a;
     }
 
-    .photo-preview img {
+    .photo-preview img,
+    .photo-preview video,
+    .photo-preview iframe {
       display: block;
       width: 100%;
       max-height: 420px;
@@ -260,30 +262,30 @@
   <div class="wrap">
     <div class="top-actions">
       <a href="index.html" class="btn-secondary">← Kembali ke Web Monitoring</a>
-      <a href="lapor.html" class="btn-secondary">📸 Form Laporan QR</a>
+      <a href="https://kurasiproject003.github.io/video-recording-/" target="_blank" rel="noopener noreferrer" class="btn-secondary">🎥 Kamera Video Live</a>
     </div>
 
     <div class="hero">
-      <h1>🛡️ Verifikasi Keaslian Foto • CS-INKES WDH</h1>
-      <p>Masukkan Kode Keaslian Foto atau <b>upload foto laporan</b> yang ingin dicek untuk memastikan foto tercatat resmi di database Web Monitoring.</p>
+      <h1>🛡️ Verifikasi Keaslian Foto & Video • CS-INKES WDH</h1>
+      <p>Masukkan <b>Kode Keaslian</b> (dari foto maupun video rekaman live watermark) atau <b>upload foto laporan</b> untuk memastikan bukti tercatat resmi di database Web Monitoring.</p>
     </div>
 
     <div class="card">
       <form id="verifyForm">
-        <label for="codeInput">Kode Keaslian Foto</label>
+        <label for="codeInput">Kode Keaslian Foto / Video</label>
         <div class="row-input">
           <input
             type="text"
             id="codeInput"
-            placeholder="WDH-20261215-XXXXXX"
+            placeholder="WDH-20261216-XXXXXX"
             autocomplete="off"
           />
           <button type="submit" id="btnCheckCode" class="btn-primary">Cek Keaslian</button>
         </div>
-        <div class="hint">Kode keaslian tercetak pada panel kiri bawah dan tepi kanan foto laporan CS-INKES WDH.</div>
+        <div class="hint">Kode keaslian tercetak pada panel kiri bawah dan tepi kanan foto maupun video rekaman CS-INKES WDH.</div>
       </form>
 
-      <div class="divider-or">ATAU CEK LANGSUNG DARI FOTO</div>
+      <div class="divider-or">ATAU CEK LANGSUNG DARI FILE FOTO</div>
 
       <div class="upload-box">
         <div style="font-size:13px; font-weight:700; margin-bottom:6px;">Upload Foto yang Ingin Dicek</div>

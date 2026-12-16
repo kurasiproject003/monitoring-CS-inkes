@@ -456,6 +456,162 @@ function updateNotifButtonState() {
     : "Ketuk untuk Mengaktifkan Pengingat Suara & Notifikasi";
 }
 
+
+// =========================================================================
+// GANTI LABEL "BUKTI KERJA" -> "BUKTI LAPORAN" & BAGIKAN BANYAK FOTO KE WA
+// =========================================================================
+window._timelineReportsMap = window._timelineReportsMap || {};
+
+function replaceBuktiKerjaLabelsApp(root = document.body) {
+  if (!root) return;
+  const matchFn = (m) => {
+    if (m === m.toUpperCase()) return "BUKTI LAPORAN";
+    if (m[0] === "B" && m[6] === "K") return "Bukti Laporan";
+    if (m[0] === "B") return "Bukti laporan";
+    return "bukti laporan";
+  };
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  let node;
+  while ((node = walker.nextNode())) {
+    if (/bukti\s+kerja/i.test(node.nodeValue)) {
+      node.nodeValue = node.nodeValue.replace(/bukti\s+kerja/gi, matchFn);
+    }
+  }
+  root.querySelectorAll("[alt],[title],[aria-label],[placeholder]").forEach((el) => {
+    ["alt", "title", "aria-label", "placeholder"].forEach((attr) => {
+      const val = el.getAttribute(attr);
+      if (val && /bukti\s+kerja/i.test(val)) {
+        el.setAttribute(attr, val.replace(/bukti\s+kerja/gi, matchFn));
+      }
+    });
+  });
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => replaceBuktiKerjaLabelsApp());
+} else {
+  replaceBuktiKerjaLabelsApp();
+}
+
+async function fetchImageUrlAsJpegFile(url, fileName) {
+  const candidates = [url];
+  const fb = getDriveFallbackUrl(url);
+  if (fb && fb !== url) candidates.push(fb);
+
+  for (const candidate of candidates) {
+    try {
+      const res = await fetch(candidate);
+      if (!res.ok) continue;
+      const blob = await res.blob();
+      if (blob && blob.size > 0) {
+        return new File([blob], fileName, { type: blob.type || "image/jpeg" });
+      }
+    } catch (_) {}
+  }
+  throw new Error("CORS_OR_NETWORK");
+}
+
+async function shareMultipleImagesToWaApp(photoList, metaInfo = {}, triggerBtn = null) {
+  const validPhotos = (photoList || []).filter((p) => p && (p.dataUrl || p.photoUrl));
+  if (!validPhotos.length) {
+    alert("Belum ada foto yang dapat dibagikan.");
+    return;
+  }
+
+  const origHtml = triggerBtn ? triggerBtn.innerHTML : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.innerHTML = `⏳ Menyiapkan ${validPhotos.length} foto...`;
+  }
+
+  try {
+    const files = [];
+    for (let i = 0; i < validPhotos.length; i++) {
+      const p = validPhotos[i];
+      const src = p.dataUrl || p.photoUrl;
+      const code = p.verifyCode || `FOTO_${i + 1}`;
+      const fname = `CS_INKES_${code}.jpg`;
+      const f = await fetchImageUrlAsJpegFile(src, fname);
+      files.push(f);
+    }
+
+    const personName = metaInfo.personName || currentProfile?.name || "Personil CS";
+    const area = metaInfo.area || "-";
+    const timeStr = metaInfo.timeStr || formatTimeWIB(new Date());
+    const caption =
+      `*BUKTI LAPORAN CS-INKES WDH*\n` +
+      `• Personil: ${personName}\n` +
+      `• Area: ${area}\n` +
+      `• Waktu: ${timeStr} WIB\n` +
+      `• Jumlah Foto: ${files.length} foto`;
+
+    if (navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({
+        files,
+        title: "Bukti Laporan CS-INKES WDH",
+        text: caption
+      });
+    } else {
+      files.forEach((f) => {
+        const blobUrl = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = f.name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) document.body.removeChild(a);
+          URL.revokeObjectURL(blobUrl);
+        }, 1500);
+      });
+      alert(
+        `${files.length} foto telah diunduh.\nSilakan kirim seluruh foto tersebut sekaligus melalui WhatsApp.`
+      );
+    }
+  } catch (err) {
+    if (err && err.name === "AbortError") return;
+    if (err && err.message === "CORS_OR_NETWORK") {
+      const personName = metaInfo.personName || currentProfile?.name || "Personil CS";
+      const area = metaInfo.area || "-";
+      const timeStr = metaInfo.timeStr || "-";
+      const links = validPhotos
+        .map((p, idx) => `Foto ${idx + 1}: ${p.driveUrl || p.photoUrl}`)
+        .join("\n");
+      const waText = encodeURIComponent(
+        `*BUKTI LAPORAN CS-INKES WDH*\n• Personil: ${personName}\n• Area: ${area}\n• Waktu: ${timeStr} WIB\n${links}`
+      );
+      window.open(`https://wa.me/?text=${waText}`, "_blank");
+    } else {
+      alert("Gagal membagikan foto: " + (err.message || err));
+    }
+  } finally {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.innerHTML = origHtml;
+    }
+  }
+}
+
+window.shareReportPhotosToWa = (reportId, btnEl) => {
+  const item = window._timelineReportsMap[reportId];
+  if (!item) return;
+  const gallery =
+    Array.isArray(item.photos) && item.photos.length
+      ? item.photos
+      : item.photoUrl
+        ? [{ photoUrl: item.photoUrl, driveUrl: item.driveUrl || "", verifyCode: (item.verifyCodes || [])[0] || "" }]
+        : [];
+  shareMultipleImagesToWaApp(
+    gallery,
+    {
+      personName: item.personName,
+      area: item.area,
+      timeStr: item.timeStr
+    },
+    btnEl
+  );
+};
+
 // =========================================================================
 // 4. AUTENTIKASI GOOGLE & PROFIL PERSONIL
 // =========================================================================
@@ -1007,9 +1163,22 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
 
   pendingReportAttachments = processed;
   nameLabel.textContent = `${processed.length} foto siap dikirim (Kode Asli terpasang)`;
-  previewList.innerHTML = processed
-    .map(
-      (p) => `
+  const waShareBtnHtml = `
+    <div style="width:100%; margin-top:8px;">
+      <button
+        type="button"
+        id="btnSharePendingReportWa"
+        style="padding:8px 12px; border-radius:9px; border:1px solid #16a34a; background:#f0fdf4; color:#15803d; font-weight:700; font-size:12.5px; cursor:pointer;"
+      >
+        📤 Bagikan ${processed.length > 1 ? `Semua Foto (${processed.length})` : "Foto"} ke WhatsApp
+      </button>
+    </div>
+  `;
+
+  previewList.innerHTML =
+    processed
+      .map(
+        (p) => `
       <div style="display:flex; flex-direction:column; align-items:center; gap:3px;">
         <img
           src="${escapeHtml(p.dataUrl)}"
@@ -1019,9 +1188,24 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
         <span style="font-size:10px; font-weight:700; color:#0f766e; font-family:monospace;">${escapeHtml(p.verifyCode)}</span>
       </div>
     `
-    )
-    .join("");
+      )
+      .join("") + waShareBtnHtml;
   previewWrap.classList.remove("hidden");
+
+  const sharePendingBtn = document.getElementById("btnSharePendingReportWa");
+  if (sharePendingBtn) {
+    sharePendingBtn.addEventListener("click", (ev) => {
+      shareMultipleImagesToWaApp(
+        pendingReportAttachments,
+        {
+          personName: currentProfile?.name,
+          area: (document.getElementById("reportAreaInput")?.value || "").trim() || currentProfile?.zone,
+          timeStr: formatTimeWIB(new Date())
+        },
+        ev.currentTarget
+      );
+    });
+  }
 });
 
 document.getElementById("btnClearReportPhoto").addEventListener("click", () => {
@@ -1101,12 +1285,12 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   // 1. WATERMARK POJOK KANAN ATAS: "CS-INKES WDH" & "100% Asli"
   // =====================================================================
   ctx.save();
-  const topMargin = Math.round(baseDim * 0.046);
+  const topMargin = Math.round(baseDim * 0.044);
   const rightMargin = Math.round(baseDim * 0.026);
-  const brandSize = Math.round(baseDim * 0.033);
-  const subSize = Math.round(baseDim * 0.0195);
+  const brandSize = Math.round(baseDim * 0.032);
+  const subSize = Math.round(baseDim * 0.019);
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.82)";
   ctx.shadowBlur = Math.round(baseDim * 0.008);
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = Math.round(baseDim * 0.002);
@@ -1121,9 +1305,9 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillStyle = "#facc15";
   ctx.fillText("CS-INKES", canvasW - rightMargin - wdhW, topMargin);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
   ctx.font = `600 ${subSize}px sans-serif`;
-  ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.030));
+  ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.029));
   ctx.restore();
 
   // =====================================================================
@@ -1142,8 +1326,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // Bayangan tipis agar teks vertikal tetap terbaca tanpa kotak/background
-  ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
   ctx.shadowBlur = Math.max(4, Math.round(baseDim * 0.006));
   ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 1;
@@ -1153,19 +1336,25 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
 
   // =====================================================================
-  // 3. PANEL KARTU TRANSPARAN DI POJOK KIRI BAWAH (TEKS HITAM SOLID TEGAS)
+  // 3. PAPAN PANEL KETERANGAN TRANSPARAN RINGKAS DI POJOK KIRI BAWAH
+  //    - Lebar papan ringkas (0.53 × baseDim) agar proporsional & tidak menutupi foto
+  //    - Judul InKes WDH & LAPORAN CS-INKES sejajar di tengah di antara 2 logo
+  //    - Badan panel transparan (frosted white) dengan teks hitam pekat (#000000)
+  //    - Kode Asli: kotak putih siku tanpa garis hijau
   // =====================================================================
   const cardW = Math.round(baseDim * 0.53);
-  const pad = Math.round(baseDim * 0.018);
-  const headerH = Math.round(baseDim * 0.132);
-  const fontSize = Math.round(baseDim * 0.0215);
-  const lineH = Math.round(baseDim * 0.029);
+  const padX = Math.round(baseDim * 0.022);
+  const padY = Math.round(baseDim * 0.016);
+  const headerH = Math.round(baseDim * 0.105);
+  const fontSize = Math.round(baseDim * 0.0205);
+  const lineH = Math.round(baseDim * 0.0285);
+  const rowGap = Math.round(baseDim * 0.0085);
   const cornerRadius = Math.round(baseDim * 0.022);
 
   ctx.font = `700 ${fontSize}px sans-serif`;
-  const labelColW = Math.round(baseDim * 0.105);
-  const colonColW = Math.round(baseDim * 0.016);
-  const valMaxW = cardW - pad * 2 - labelColW - colonColW;
+  const labelColW = Math.round(baseDim * 0.124);
+  const colonGap = Math.round(baseDim * 0.016);
+  const valMaxW = cardW - padX * 2 - labelColW - colonGap;
 
   const personilWithArea = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
   const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
@@ -1174,46 +1363,58 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const kodeLines = [authCode];
 
   const totalLines = waktuLines.length + personilLines.length + alamatLines.length + kodeLines.length;
-  const rowGap = Math.round(baseDim * 0.005);
-  const bodyH = pad * 2 + totalLines * lineH + rowGap * 3;
+  const bodyH = padY * 2 + totalLines * lineH + rowGap * 3;
   const cardH = headerH + bodyH;
-  const cardX = Math.round(baseDim * 0.022);
-  const cardY = canvasH - cardH - Math.round(baseDim * 0.022);
+  const cardX = Math.round(baseDim * 0.024);
+  const cardY = canvasH - cardH - Math.round(baseDim * 0.024);
 
-  // Papan panel tetap transparan seperti sebelumnya
+  // Klip bentuk kartu sudut membulat
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
+  // Header gradient emerald-teal transparan elegan
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  hdrGrad.addColorStop(0, "rgba(15, 118, 110, 0.54)");
-  hdrGrad.addColorStop(1, "rgba(29, 78, 216, 0.54)");
+  hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
+  hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
+  // Garis aksen emas tipis pemisah header & isi
+  const accentH = Math.max(2, Math.round(baseDim * 0.0035));
+  ctx.fillStyle = "#facc15";
+  ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
+
+  // Badan papan panel tetap transparan (frosted translucent white)
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.44)";
+  ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
-  ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-  ctx.fillRect(cardX, bodyY, cardW, Math.max(1, Math.round(baseDim * 0.0015)));
+  // Tipografi judul header sejajar di tengah di antara logo kiri & logo kanan
+  const logoBoxSize = Math.round(headerH * 0.70);
+  const leftLogoX = cardX + padX;
+  const headerCenterX = cardX + Math.round(cardW / 2);
 
   ctx.save();
   ctx.textAlign = "center";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.70)";
-  ctx.shadowBlur = Math.round(baseDim * 0.006);
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = Math.round(baseDim * 0.004);
 
   ctx.fillStyle = "#ffffff";
-  ctx.font = `800 ${Math.round(baseDim * 0.027)}px sans-serif`;
-  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + Math.round(headerH * 0.46));
+  ctx.font = `800 ${Math.round(baseDim * 0.0255)}px sans-serif`;
+  ctx.fillText("InKes WDH", headerCenterX, cardY + Math.round(headerH * 0.37));
 
-  ctx.fillStyle = "#fef08a";
-  ctx.font = `700 ${Math.round(baseDim * 0.0175)}px sans-serif`;
-  ctx.fillText("laporan CS-INKes", cardX + cardW / 2, cardY + Math.round(headerH * 0.77));
+  ctx.fillStyle = "#fde047";
+  ctx.font = `700 ${Math.round(baseDim * 0.0155)}px sans-serif`;
+  ctx.fillText("LAPORAN CS-INKES", headerCenterX, cardY + Math.round(headerH * 0.70));
   ctx.restore();
 
+  // Baris data laporan dengan teks hitam solid (#000000) tegas
   ctx.textAlign = "left";
-  let curY = bodyY + pad + fontSize - Math.round(baseDim * 0.003);
+  ctx.textBaseline = "middle";
+  let curRowTopY = bodyY + padY;
+
   const rows = [
     { label: "Waktu", lines: waktuLines, isCode: false },
     { label: "Personil", lines: personilLines, isCode: false },
@@ -1221,64 +1422,65 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     { label: "Kode Asli", lines: kodeLines, isCode: true }
   ];
 
-  for (const row of rows) {
-    ctx.save();
-    ctx.shadowColor = "rgba(255, 255, 255, 0.70)";
-    ctx.shadowBlur = Math.round(baseDim * 0.003);
+  rows.forEach((row, rIdx) => {
+    const firstLineCenterY = curRowTopY + lineH / 2;
+
     ctx.fillStyle = "#000000";
     ctx.font = `700 ${fontSize}px sans-serif`;
-    ctx.fillText(row.label, cardX + pad, curY);
-    ctx.fillText(":", cardX + pad + labelColW, curY);
+    ctx.fillText(row.label, cardX + padX, firstLineCenterY);
+    ctx.fillText(":", cardX + padX + labelColW, firstLineCenterY);
 
-    const valStartX = cardX + pad + labelColW + colonColW;
+    const valStartX = cardX + padX + labelColW + colonGap;
     if (row.isCode) {
       ctx.font = `800 ${fontSize}px monospace`;
       row.lines.forEach((ln, idx) => {
-        const lineY = curY + idx * lineH;
-        const boxPadX = Math.round(fontSize * 0.45);
-        const boxPadY = Math.round(fontSize * 0.2);
-        const boxW = Math.round(ctx.measureText(ln).width + boxPadX * 2);
-        const boxH = Math.round(fontSize * 1.15 + boxPadY * 2);
-        const boxX = valStartX - boxPadX;
-        const boxY = lineY - fontSize + boxPadY;
+        const lineCenterY = curRowTopY + idx * lineH + lineH / 2;
+        const textW = ctx.measureText(ln).width;
+        const boxPadX = Math.round(fontSize * 0.48);
+        const boxH = Math.round(fontSize * 1.48);
+        const boxW = Math.round(textW + boxPadX * 2);
+        const boxX = valStartX;
+        const boxY = Math.round(lineCenterY - boxH / 2);
 
         // Background putih kotak siku saja tanpa garis hijau di tepi
-        ctx.save();
-        ctx.shadowColor = "transparent";
-        ctx.shadowBlur = 0;
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(boxX, boxY, boxW, boxH);
 
         ctx.fillStyle = "#000000";
-        ctx.fillText(ln, valStartX, lineY);
-        ctx.restore();
+        ctx.fillText(ln, boxX + boxPadX, lineCenterY);
       });
     } else {
       ctx.fillStyle = "#000000";
       ctx.font = `700 ${fontSize}px sans-serif`;
       row.lines.forEach((ln, idx) => {
-        ctx.fillText(ln, valStartX, curY + idx * lineH);
+        const lineCenterY = curRowTopY + idx * lineH + lineH / 2;
+        ctx.fillText(ln, valStartX, lineCenterY);
       });
     }
-    ctx.restore();
-    curY += row.lines.length * lineH + rowGap;
-  }
+
+    curRowTopY += row.lines.length * lineH + rowGap;
+
+    // Garis pemisah tipis antar baris agar struktur data rapi
+    if (rIdx < rows.length - 1) {
+      const divY = Math.round(curRowTopY - rowGap / 2);
+      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+      ctx.fillRect(cardX + padX, divY, cardW - padX * 2, 1);
+    }
+  });
 
   ctx.restore();
 
   // Bingkai luar papan panel transparan
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-  ctx.lineWidth = Math.max(1.2, baseDim * 0.0018);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+  ctx.lineWidth = Math.max(1.2, baseDim * 0.002);
   ctx.stroke();
   ctx.restore();
 
-  // Logo digambar terpisah dengan opasitas penuh (100%) agar tetap tajam & jelas
-  const logoBoxSize = Math.round(headerH * 0.72);
+  // Logo InKes WDH (kiri) & K3 (kanan) digambar terpisah dengan opasitas penuh
   const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
-  const leftLogoX = cardX + pad;
-  const rightLogoX = cardX + cardW - pad - logoBoxSize;
+  const rightLogoX = cardX + cardW - padX - logoBoxSize;
   const logoBoxRad = Math.round(logoBoxSize * 0.24);
 
   ctx.save();
@@ -1553,7 +1755,7 @@ function renderTimelineList(container, items) {
               <img
                 src="${escapeHtml(g.photoUrl)}"
                 ${onerrorAttr}
-                alt="Bukti Kerja"
+                alt="Bukti Laporan"
                 class="report-thumb"
                 title="Ketuk untuk zoom in / perbesar"
                 onclick="window.openPhotoZoom(this.src, '${escapeHtml(item.personName)} — ${escapeHtml(item.area)} (${escapeHtml(item.timeStr)} WIB)')"
@@ -1563,6 +1765,23 @@ function renderTimelineList(container, items) {
           `;
         })
         .join("");
+
+      if (item.id) {
+        window._timelineReportsMap[item.id] = item;
+      }
+
+      const shareGalleryBtnHtml =
+        gallery.length > 0 && item.id
+          ? `<div style="margin-top:8px;">
+              <button
+                type="button"
+                onclick="window.shareReportPhotosToWa('${escapeHtml(item.id)}', this)"
+                style="padding:7px 12px; border-radius:8px; border:1px solid #16a34a; background:#f0fdf4; color:#15803d; font-weight:700; font-size:12px; cursor:pointer;"
+              >
+                📤 Bagikan ${gallery.length > 1 ? `Semua Foto (${gallery.length})` : "Foto"} ke WhatsApp
+              </button>
+            </div>`
+          : "";
 
       const zipBadgeHtml = item.zipFileName
         ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.driveUrl || "#")}" target="_blank" rel="noopener" class="badge-teal">📦 Arsip ZIP: ${escapeHtml(item.zipFileName)}</a></div>`
@@ -1579,6 +1798,7 @@ function renderTimelineList(container, items) {
             <div class="report-area">Lokasi: ${escapeHtml(item.area)}</div>
             <div class="report-tasks"><b>Tugas:</b> ${escapeHtml((item.tasks || []).join(", ") || "-")}</div>
             <div class="report-note"><b>Keterangan:</b> ${escapeHtml(item.note || "-")}</div>
+            ${shareGalleryBtnHtml}
             ${zipBadgeHtml}
           </div>
         </div>

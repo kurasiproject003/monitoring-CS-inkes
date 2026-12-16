@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Laporan Cepat QR — CS In-House InKes WDH</title>
   <link rel="icon" type="image/webp" href="logo-CS-INHOUSE.webp" />
   <link rel="apple-touch-icon" href="logo-CS-INHOUSE.webp" />
@@ -137,9 +137,9 @@
       background: #ffffff;
       border: 1.5px solid #cbd5e1;
       border-radius: 12px;
-      padding: 7px 4px;
+      padding: 7px 3px;
       text-align: center;
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 700;
       color: #64748b;
       cursor: default;
@@ -313,6 +313,46 @@
       border-color: #cbd5e1;
       background: #f8fafc;
       color: #1e293b;
+    }
+    .btn-video-qr {
+      width: 100%;
+      margin-top: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #115e59;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    }
+    .btn-video-qr-outline {
+      width: 100%;
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1.5px solid #99f6e4;
+      background: #f0fdfa;
+      color: #0f766e;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .video-helper-note {
+      margin-top: 7px;
+      font-size: 0.74rem;
+      color: #475569;
+      line-height: 1.4;
+      text-align: center;
     }
     .photo-grid {
       display: grid;
@@ -562,7 +602,7 @@
       </div>
       <div class="step-pill" id="pillStep3" data-step="3">
         <div class="step-num" id="numStep3">3</div>
-        <div>Foto</div>
+        <div>Foto/Video</div>
       </div>
       <div class="step-pill" id="pillStep4" data-step="4">
         <div class="step-num" id="numStep4">4</div>
@@ -652,48 +692,38 @@
       </div>
 
       <div id="qrManualAreaBox">
-        <div style="margin-bottom:10px;">
-          <label class="section-label" for="qrAreaDropdown">Kategori Area / Lokasi</label>
-          <select id="qrAreaDropdown">
-            <option value="">-- Pilih kategori area --</option>
-            <option value="Koridor">Koridor</option>
-            <option value="Toilet">Toilet</option>
-            <option value="Lift">Lift</option>
-            <option value="Lobby">Lobby</option>
-            <option value="Ruang Dosen">Ruang Dosen</option>
-            <option value="Ruang Khusus">Ruang Khusus</option>
-            <option value="Laboratorium">Laboratorium</option>
-            <option value="Tangga">Tangga</option>
-            <option value="Area B1/B2">Area B1/B2</option>
-            <option value="Parkiran">Parkiran</option>
-            <option value="Mushola">Mushola</option>
-            <option value="Halaman">Halaman</option>
-            <option value="Area Umum">Area Umum</option>
-          </select>
+        <div class="area-chips" id="quickAreaChips">
+          <button type="button" class="area-chip" data-area="Koridor">Koridor</button>
+          <button type="button" class="area-chip" data-area="Toilet">Toilet</button>
+          <button type="button" class="area-chip" data-area="Lift & Lobby Lt.1">Lift & Lobby</button>
+          <button type="button" class="area-chip" data-area="Ruang Dosen">Ruang Dosen</button>
+          <button type="button" class="area-chip" data-area="Tangga & Rooftop">Tangga</button>
+          <button type="button" class="area-chip" data-area="Area B1 / B2">Area B1/B2</button>
+          <button type="button" class="area-chip" data-area="Halaman & Parkir">Halaman</button>
         </div>
-        <div>
-          <label class="section-label" for="qrAreaInput">Detail / Lokasi Spesifik <span style="font-weight:400; color:#64748b;">(Opsional bila sudah pilih kategori)</span></label>
-          <input type="text" id="qrAreaInput" placeholder="Contoh: Lt.3, Ruang 302, Depan Lift..." />
-        </div>
+        <input type="text" id="qrAreaInput" placeholder="Ketik lokasi spesifik (misal: Toilet Lt.3)..." />
       </div>
 
       <div class="nav-btn-row">
-        <button type="button" id="btnToStep3" class="btn-next-step">Lanjut ke Tahap 3: Foto &rarr;</button>
+        <button type="button" id="btnToStep3" class="btn-next-step">Lanjut ke Tahap 3: Foto / Video &rarr;</button>
       </div>
+      <button type="button" id="btnQrVideoFromStep2" class="btn-video-qr-outline">
+        <span>🔴 Langsung Rekam Video Live Area Ini</span>
+      </button>
     </div>
 
     <!-- ========================================================= -->
-    <!-- TAHAP 3: ISI FOTO (SATUAN / MULTI-UPLOAD)                 -->
+    <!-- TAHAP 3: ISI FOTO ATAU REKAM VIDEO LIVE                   -->
     <!-- ========================================================= -->
     <div id="step3Card" class="qr-card hidden">
-      <span class="step-badge-head">TAHAP 3 DARI 4 • BUKTI FOTO</span>
+      <span class="step-badge-head">TAHAP 3 DARI 4 • BUKTI FOTO / VIDEO</span>
       <div class="summary-pill-box">
         <span id="step3AreaSummary">📍 Area: -</span>
         <button type="button" id="btnEditAreaFromStep3" class="btn-link-sm">Ubah</button>
       </div>
 
-      <h2 class="step-title">Isi Foto Bukti Kerja</h2>
-      <p class="step-desc" id="qrPhotoCountLabel">Ambil foto kamera atau pilih 1 maupun banyak foto sekaligus.</p>
+      <h2 class="step-title">Isi Foto / Video Bukti Laporan</h2>
+      <p class="step-desc" id="qrPhotoCountLabel">Ambil foto kamera, pilih galeri, atau rekam video live dengan watermark otomatis.</p>
 
       <input type="file" id="qrCameraInput" accept="image/*" capture="environment" hidden />
       <input type="file" id="qrGalleryInput" accept="image/*" multiple hidden />
@@ -701,6 +731,17 @@
       <div class="photo-btn-row">
         <button type="button" id="btnQrCamera" class="btn-capture">📷 Ambil Kamera</button>
         <button type="button" id="btnQrGallery" class="btn-capture gallery">🖼️ Galeri (1 / Banyak)</button>
+      </div>
+
+      <button type="button" id="btnQrVideoCam" class="btn-video-qr">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="4"></circle>
+        </svg>
+        <span>🔴 Rekam Video Live (Watermark Otomatis)</span>
+      </button>
+      <div class="video-helper-note">
+        Rekam bukti video real-time dengan stempel waktu & kode keaslian otomatis masuk ke Web Monitoring.
       </div>
 
       <div id="qrPhotoPreviewGrid" class="photo-grid hidden"></div>

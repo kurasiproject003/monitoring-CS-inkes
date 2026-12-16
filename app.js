@@ -43,6 +43,9 @@ const DEFAULT_SPV_EMAILS = [
 const CAMPUS_ADDRESS =
   "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
+const VIDEO_CAMERA_APP_URL =
+  "https://kurasiproject003.github.io/video-recording-/";
+
 // =========================================================================
 // 2. DATA JADWAL RUTIN (Panduan Kerja Workday CS In-House)
 // =========================================================================
@@ -174,6 +177,24 @@ if ("serviceWorker" in navigator) {
       swRegistration = reg;
     })
     .catch(() => {});
+}
+
+function openVideoCameraApp() {
+  const areaVal = (document.getElementById("reportAreaInput")?.value || "").trim();
+  const targetUrl = areaVal
+    ? `${VIDEO_CAMERA_APP_URL}?area=${encodeURIComponent(areaVal)}`
+    : VIDEO_CAMERA_APP_URL;
+  window.open(targetUrl, "_blank", "noopener,noreferrer");
+}
+
+const btnQuickOpenVideoCam = document.getElementById("btnQuickOpenVideoCam");
+if (btnQuickOpenVideoCam) {
+  btnQuickOpenVideoCam.addEventListener("click", openVideoCameraApp);
+}
+
+const btnOpenVideoCamFromForm = document.getElementById("btnOpenVideoCamFromForm");
+if (btnOpenVideoCamFromForm) {
+  btnOpenVideoCamFromForm.addEventListener("click", openVideoCameraApp);
 }
 
 function loadImageElement(src) {
@@ -457,9 +478,8 @@ function updateNotifButtonState() {
     : "Ketuk untuk Mengaktifkan Pengingat Suara & Notifikasi";
 }
 
-
 // =========================================================================
-// GANTI LABEL "BUKTI KERJA" -> "BUKTI LAPORAN" & BAGIKAN BANYAK FOTO KE WA
+// GANTI LABEL "BUKTI KERJA" -> "BUKTI LAPORAN" & BAGIKAN MEDIA KE WA
 // =========================================================================
 window._timelineReportsMap = window._timelineReportsMap || {};
 
@@ -494,6 +514,93 @@ if (document.readyState === "loading") {
   replaceBuktiKerjaLabelsApp();
 }
 
+function extractGoogleDriveFileId(url) {
+  const s = String(url || "");
+  let m = s.match(/\/file\/d\/([-\w]+)/);
+  if (m) return m[1];
+  m = s.match(/[?&]id=([-\w]+)/);
+  if (m) return m[1];
+  m = s.match(/lh3\.googleusercontent\.com\/d\/([-\w]+)/);
+  if (m) return m[1];
+  return "";
+}
+
+function isVideoMediaEntry(entry, parentItem = null) {
+  if (!entry && !parentItem) return false;
+  const e = entry || {};
+  const p = parentItem || {};
+  if (e.kind === "video" || e.mediaType === "video" || e.type === "video") return true;
+  if (p.mediaType === "video" || p.type === "video" || Boolean(p.videoUrl)) return true;
+  if (/^video\//i.test(e.mimeType || p.mimeType || "")) return true;
+  const probe = `${e.fileName || ""} ${e.videoUrl || ""} ${e.photoUrl || ""} ${p.videoUrl || ""}`;
+  if (/\.(mp4|webm|mov|mkv|3gp)(\?|$)/i.test(probe)) return true;
+  return false;
+}
+
+function getVideoPosterSvgDataUrl() {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='220' viewBox='0 0 320 220'>
+    <defs>
+      <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
+        <stop offset='0%' stop-color='#0f172a'/>
+        <stop offset='100%' stop-color='#134e4a'/>
+      </linearGradient>
+    </defs>
+    <rect width='320' height='220' fill='url(#g)'/>
+    <circle cx='160' cy='96' r='30' fill='rgba(255,255,255,0.16)' stroke='#5eead4' stroke-width='2.5'/>
+    <polygon points='152,82 152,110 176,96' fill='#ffffff'/>
+    <text x='160' y='152' text-anchor='middle' font-family='sans-serif' font-size='14' font-weight='bold' fill='#ffffff'>VIDEO BUKTI LAPORAN</text>
+    <text x='160' y='172' text-anchor='middle' font-family='sans-serif' font-size='11' fill='#99f6e4'>Ketuk untuk memutar video</text>
+  </svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+function buildReportMediaList(item) {
+  if (!item || typeof item !== "object") return [];
+  const rawList = [];
+
+  if (Array.isArray(item.videos) && item.videos.length) {
+    item.videos.forEach((v) => {
+      rawList.push({
+        ...(typeof v === "string" ? { videoUrl: v } : v),
+        kind: "video"
+      });
+    });
+  }
+
+  if (Array.isArray(item.photos) && item.photos.length) {
+    item.photos.forEach((p) => {
+      rawList.push(typeof p === "string" ? { photoUrl: p } : { ...p });
+    });
+  }
+
+  if (Array.isArray(item.media) && item.media.length) {
+    item.media.forEach((m) => {
+      rawList.push(typeof m === "string" ? { photoUrl: m } : { ...m });
+    });
+  }
+
+  if (!rawList.length) {
+    if (isVideoMediaEntry(null, item) && (item.videoUrl || item.driveUrl || item.photoUrl)) {
+      rawList.push({
+        kind: "video",
+        videoUrl: item.videoUrl || item.driveUrl || item.photoUrl,
+        driveUrl: item.driveUrl || item.videoUrl || "",
+        photoUrl: item.photoUrl || "",
+        verifyCode: (item.verifyCodes || [])[0] || item.verifyCode || ""
+      });
+    } else if (item.photoUrl) {
+      rawList.push({
+        kind: "image",
+        photoUrl: item.photoUrl,
+        driveUrl: item.driveUrl || "",
+        verifyCode: (item.verifyCodes || [])[0] || item.verifyCode || ""
+      });
+    }
+  }
+
+  return rawList;
+}
+
 async function fetchImageUrlAsJpegFile(url, fileName) {
   const candidates = [url];
   const fb = getDriveFallbackUrl(url);
@@ -513,22 +620,44 @@ async function fetchImageUrlAsJpegFile(url, fileName) {
 }
 
 async function shareMultipleImagesToWaApp(photoList, metaInfo = {}, triggerBtn = null) {
-  const validPhotos = (photoList || []).filter((p) => p && (p.dataUrl || p.photoUrl));
-  if (!validPhotos.length) {
-    alert("Belum ada foto yang dapat dibagikan.");
+  const validMedia = (photoList || []).filter((p) => p && (p.dataUrl || p.photoUrl || p.videoUrl || p.driveUrl));
+  if (!validMedia.length) {
+    alert("Belum ada media yang dapat dibagikan.");
+    return;
+  }
+
+  const hasVideo = validMedia.some((m) => isVideoMediaEntry(m));
+  if (hasVideo) {
+    const personName = metaInfo.personName || currentProfile?.name || "Personil CS";
+    const area = metaInfo.area || "-";
+    const timeStr = metaInfo.timeStr || formatTimeWIB(new Date());
+    const lines = validMedia.map((m, idx) => {
+      const label = isVideoMediaEntry(m) ? `Video ${idx + 1}` : `Foto ${idx + 1}`;
+      const codePart = m.verifyCode ? ` [${m.verifyCode}]` : "";
+      const link = m.driveUrl || m.videoUrl || m.photoUrl || "-";
+      return `• ${label}${codePart}: ${link}`;
+    });
+    const waText = encodeURIComponent(
+      `*BUKTI LAPORAN VIDEO CS-INKES WDH*\n` +
+      `• Personil: ${personName}\n` +
+      `• Area: ${area}\n` +
+      `• Waktu: ${timeStr} WIB\n` +
+      `${lines.join("\n")}`
+    );
+    window.open(`https://wa.me/?text=${waText}`, "_blank");
     return;
   }
 
   const origHtml = triggerBtn ? triggerBtn.innerHTML : "";
   if (triggerBtn) {
     triggerBtn.disabled = true;
-    triggerBtn.innerHTML = `⏳ Menyiapkan ${validPhotos.length} foto...`;
+    triggerBtn.innerHTML = `⏳ Menyiapkan ${validMedia.length} foto...`;
   }
 
   try {
     const files = [];
-    for (let i = 0; i < validPhotos.length; i++) {
-      const p = validPhotos[i];
+    for (let i = 0; i < validMedia.length; i++) {
+      const p = validMedia[i];
       const src = p.dataUrl || p.photoUrl;
       const code = p.verifyCode || `FOTO_${i + 1}`;
       const fname = `CS_INKES_${code}.jpg`;
@@ -575,7 +704,7 @@ async function shareMultipleImagesToWaApp(photoList, metaInfo = {}, triggerBtn =
       const personName = metaInfo.personName || currentProfile?.name || "Personil CS";
       const area = metaInfo.area || "-";
       const timeStr = metaInfo.timeStr || "-";
-      const links = validPhotos
+      const links = validMedia
         .map((p, idx) => `Foto ${idx + 1}: ${p.driveUrl || p.photoUrl}`)
         .join("\n");
       const waText = encodeURIComponent(
@@ -583,7 +712,7 @@ async function shareMultipleImagesToWaApp(photoList, metaInfo = {}, triggerBtn =
       );
       window.open(`https://wa.me/?text=${waText}`, "_blank");
     } else {
-      alert("Gagal membagikan foto: " + (err.message || err));
+      alert("Gagal membagikan media: " + (err.message || err));
     }
   } finally {
     if (triggerBtn) {
@@ -596,12 +725,7 @@ async function shareMultipleImagesToWaApp(photoList, metaInfo = {}, triggerBtn =
 window.shareReportPhotosToWa = (reportId, btnEl) => {
   const item = window._timelineReportsMap[reportId];
   if (!item) return;
-  const gallery =
-    Array.isArray(item.photos) && item.photos.length
-      ? item.photos
-      : item.photoUrl
-        ? [{ photoUrl: item.photoUrl, driveUrl: item.driveUrl || "", verifyCode: (item.verifyCodes || [])[0] || "" }]
-        : [];
+  const gallery = buildReportMediaList(item);
   shareMultipleImagesToWaApp(
     gallery,
     {
@@ -881,7 +1005,10 @@ document.getElementById("btnOpenDrawer").addEventListener("click", openLeftDrawe
 document.getElementById("btnCloseDrawer").addEventListener("click", closeLeftDrawer);
 drawerBackdropEl.addEventListener("click", closeLeftDrawer);
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeLeftDrawer();
+  if (e.key === "Escape") {
+    closeLeftDrawer();
+    window.closeVideoPlayer();
+  }
 });
 
 document.getElementById("brandHomeBtn").addEventListener("click", () => {
@@ -1326,9 +1453,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const { logoLeft, logoK3 } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
 
-  // =====================================================================
-  // 1. WATERMARK POJOK KANAN ATAS: "CS-INKES WDH" & "100% Asli"
-  // =====================================================================
   ctx.save();
   const topMargin = Math.round(baseDim * 0.044);
   const rightMargin = Math.round(baseDim * 0.026);
@@ -1355,9 +1479,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.029));
   ctx.restore();
 
-  // =====================================================================
-  // 2. TULISAN KODE KEASLIAN VERTIKAL DI TEPI KANAN (TANPA BACKGROUND TEKS)
-  // =====================================================================
   const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
   const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
@@ -1380,13 +1501,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText(verifyLabel, 0, 0);
   ctx.restore();
 
-  // =====================================================================
-  // 3. PAPAN PANEL KETERANGAN TRANSPARAN RINGKAS DI POJOK KIRI BAWAH
-  //    - Lebar papan ringkas (0.53 × baseDim) agar proporsional & tidak menutupi foto
-  //    - Judul InKes WDH & LAPORAN CS-INKES sejajar di tengah di antara 2 logo
-  //    - Badan panel transparan (frosted white) dengan teks hitam pekat (#000000)
-  //    - Kode Asli: kotak putih siku tanpa garis hijau
-  // =====================================================================
   const cardW = Math.round(baseDim * 0.53);
   const padX = Math.round(baseDim * 0.022);
   const padY = Math.round(baseDim * 0.016);
@@ -1413,29 +1527,24 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const cardX = Math.round(baseDim * 0.024);
   const cardY = canvasH - cardH - Math.round(baseDim * 0.024);
 
-  // Klip bentuk kartu sudut membulat
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
-  // Header gradient emerald-teal transparan elegan
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
   hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
   hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Garis aksen emas tipis pemisah header & isi
   const accentH = Math.max(2, Math.round(baseDim * 0.0035));
   ctx.fillStyle = "#facc15";
   ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
 
-  // Badan papan panel tetap transparan (frosted translucent white)
   const bodyY = cardY + headerH;
   ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
-  // Tipografi judul header sejajar di tengah di antara logo kiri & logo kanan
   const logoBoxSize = Math.round(headerH * 0.70);
   const leftLogoX = cardX + padX;
   const headerCenterX = cardX + Math.round(cardW / 2);
@@ -1455,7 +1564,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("LAPORAN CS-INKES", headerCenterX, cardY + Math.round(headerH * 0.70));
   ctx.restore();
 
-  // Baris data laporan dengan teks hitam solid (#000000) tegas
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   let curRowTopY = bodyY + padY;
@@ -1487,7 +1595,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
         const boxX = valStartX;
         const boxY = Math.round(lineCenterY - boxH / 2);
 
-        // Background putih kotak siku saja tanpa garis hijau di tepi
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(boxX, boxY, boxW, boxH);
 
@@ -1505,7 +1612,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
     curRowTopY += row.lines.length * lineH + rowGap;
 
-    // Garis pemisah tipis antar baris agar struktur data rapi
     if (rIdx < rows.length - 1) {
       const divY = Math.round(curRowTopY - rowGap / 2);
       ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
@@ -1515,7 +1621,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   ctx.restore();
 
-  // Bingkai luar papan panel transparan
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
@@ -1523,7 +1628,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.stroke();
   ctx.restore();
 
-  // Logo InKes WDH (kiri) & K3 (kanan) digambar terpisah dengan opasitas penuh
   const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
   const rightLogoX = cardX + cardW - padX - logoBoxSize;
   const logoBoxRad = Math.round(logoBoxSize * 0.24);
@@ -1798,22 +1902,53 @@ function renderTimelineList(container, items) {
 
   container.innerHTML = items
     .map((item) => {
-      const gallery =
-        Array.isArray(item.photos) && item.photos.length
-          ? item.photos
-          : item.photoUrl
-            ? [{ photoUrl: item.photoUrl, verifyCode: (item.verifyCodes || [])[0] || "" }]
-            : [];
+      const gallery = buildReportMediaList(item);
+      const hasVideoItem = gallery.some((g) => isVideoMediaEntry(g, item));
 
       const thumbsHtml = gallery
         .map((g) => {
+          const isVideo = isVideoMediaEntry(g, item);
+          const codeBadge = g.verifyCode
+            ? `<a href="cek.html?code=${encodeURIComponent(g.verifyCode)}" style="text-decoration:none; font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</a>`
+            : "";
+
+          if (isVideo) {
+            const playUrl = g.videoUrl || g.driveUrl || g.photoUrl || item.videoUrl || item.driveUrl || "";
+            const driveUrl = g.driveUrl || item.driveUrl || playUrl;
+            const driveId = extractGoogleDriveFileId(driveUrl) || extractGoogleDriveFileId(playUrl);
+            const fallbackPoster = getVideoPosterSvgDataUrl();
+            const posterSrc = g.thumbnailUrl
+              ? g.thumbnailUrl
+              : driveId
+                ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w640`
+                : fallbackPoster;
+            const videoModalTitle = `${item.personName || "Personil"} — ${item.area || "-"} (${item.timeStr || "-"} WIB)`;
+
+            return `
+              <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
+                <div
+                  class="video-thumb-card"
+                  title="Ketuk untuk memutar video bukti laporan"
+                  onclick="window.openVideoPlayer('${escapeHtml(playUrl)}', '${escapeHtml(driveUrl)}', '${escapeHtml(videoModalTitle)}')"
+                >
+                  <img
+                    src="${escapeHtml(posterSrc)}"
+                    onerror="this.onerror=null;this.src='${escapeHtml(fallbackPoster)}';"
+                    alt="Video Bukti Laporan"
+                  />
+                  <span class="video-thumb-badge">🎥 VIDEO</span>
+                  <div class="video-thumb-play"><span>▶</span></div>
+                </div>
+                ${codeBadge}
+              </div>
+            `;
+          }
+
           const fallbackUrl = getDriveFallbackUrl(g.photoUrl);
           const onerrorAttr = fallbackUrl
             ? `onerror="if(!this.dataset.f){this.dataset.f='1';this.src='${escapeHtml(fallbackUrl)}';}"`
             : "";
-          const codeBadge = g.verifyCode
-            ? `<a href="cek.html?code=${encodeURIComponent(g.verifyCode)}" style="text-decoration:none; font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</a>`
-            : "";
+
           return `
             <div style="display:flex; flex-direction:column; align-items:flex-start; gap:4px;">
               <img
@@ -1834,6 +1969,10 @@ function renderTimelineList(container, items) {
         window._timelineReportsMap[item.id] = item;
       }
 
+      const shareLabel = hasVideoItem
+        ? "📤 Bagikan Link Video ke WhatsApp"
+        : `📤 Bagikan ${gallery.length > 1 ? `Semua Foto (${gallery.length})` : "Foto"} ke WhatsApp`;
+
       const shareGalleryBtnHtml =
         gallery.length > 0 && item.id
           ? `<div style="margin-top:8px;">
@@ -1842,7 +1981,7 @@ function renderTimelineList(container, items) {
                 onclick="window.shareReportPhotosToWa('${escapeHtml(item.id)}', this)"
                 style="padding:7px 12px; border-radius:8px; border:1px solid #16a34a; background:#f0fdf4; color:#15803d; font-weight:700; font-size:12px; cursor:pointer;"
               >
-                📤 Bagikan ${gallery.length > 1 ? `Semua Foto (${gallery.length})` : "Foto"} ke WhatsApp
+                ${shareLabel}
               </button>
             </div>`
           : "";
@@ -1851,12 +1990,17 @@ function renderTimelineList(container, items) {
         ? `<div style="margin-top:6px;"><a href="${escapeHtml(item.driveUrl || "#")}" target="_blank" rel="noopener" class="badge-teal">📦 Arsip ZIP: ${escapeHtml(item.zipFileName)}</a></div>`
         : "";
 
+      const videoHeaderPill = hasVideoItem
+        ? `<span style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">🎥 LAPORAN VIDEO</span>`
+        : "";
+
       return `
         <div class="report-item">
           ${thumbsHtml ? `<div style="display:flex; gap:8px; flex-wrap:wrap;">${thumbsHtml}</div>` : ""}
           <div class="report-body">
             <div class="report-meta">
               <span class="report-time">🕒 ${escapeHtml(item.timeStr)} WIB</span>
+              ${videoHeaderPill}
               <span class="badge-teal">${escapeHtml(item.sessionLabel)}</span>
             </div>
             <div class="report-area">Lokasi: ${escapeHtml(item.area)}</div>
@@ -1872,7 +2016,7 @@ function renderTimelineList(container, items) {
 }
 
 // =========================================================================
-// 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO)
+// 8. DASHBOARD MONITORING SPV (KLIK PERSONIL -> DETAIL ABSEN & FOTO/VIDEO)
 // =========================================================================
 function loadSpvMonitoringData(dateKey) {
   if (!isSpvUser) return;
@@ -2006,7 +2150,7 @@ function openSpvPersonDetail(uid) {
   waBtn.onclick = () => {
     const phone = String(user.whatsapp || "").replace(/\D/g, "").replace(/^0/, "62");
     const msg = encodeURIComponent(
-      `Halo ${user.name}, mengingatkan untuk absen masuk dan update laporan foto pekerjaan rutin CS In-House sesuai jadwal hari ini ya. Terima kasih.`
+      `Halo ${user.name}, mengingatkan untuk absen masuk dan update laporan foto/video pekerjaan rutin CS In-House sesuai jadwal hari ini ya. Terima kasih.`
     );
     window.open(phone ? `https://wa.me/${phone}?text=${msg}` : `https://wa.me/?text=${msg}`, "_blank");
   };
@@ -2167,7 +2311,7 @@ document.getElementById("btnSaveSystemConfig").addEventListener("click", async (
 });
 
 // =========================================================================
-// 11. MODAL ZOOM IN / ZOOM OUT FOTO
+// 11. MODAL ZOOM IN / ZOOM OUT FOTO & PEMUTAR VIDEO IN-APP
 // =========================================================================
 function setPhotoZoom(scale) {
   currentZoomScale = Math.min(4, Math.max(0.5, Number(scale.toFixed(2))));
@@ -2200,6 +2344,80 @@ document.getElementById("photoZoomModal").onclick = (e) => {
     document.getElementById("photoZoomModal").classList.add("hidden");
   }
 };
+
+window.openVideoPlayer = (playUrl, driveUrl, title) => {
+  const modal = document.getElementById("videoPlayerModal");
+  const viewport = document.getElementById("videoPlayerViewport");
+  const titleEl = document.getElementById("videoPlayerTitle");
+  const driveBtn = document.getElementById("btnOpenVideoDrive");
+  if (!modal || !viewport) return;
+
+  titleEl.textContent = `🎥 ${title || "Pemutar Video Laporan"}`;
+  const externalLink = driveUrl || playUrl || "#";
+  if (driveBtn) {
+    driveBtn.href = externalLink;
+    driveBtn.style.display = externalLink && externalLink !== "#" ? "inline-block" : "none";
+  }
+
+  const driveId = extractGoogleDriveFileId(driveUrl) || extractGoogleDriveFileId(playUrl);
+  const isDirectVideo = /\.(mp4|webm|mov|mkv|3gp)(\?|$)/i.test(playUrl) || /^blob:|^data:video\//i.test(playUrl);
+
+  if (isDirectVideo) {
+    viewport.innerHTML = `
+      <video
+        src="${escapeHtml(playUrl)}"
+        controls
+        autoplay
+        playsinline
+        style="width:100%; max-width:920px; max-height:74vh; border-radius:12px; background:#000;"
+      ></video>
+    `;
+  } else if (driveId) {
+    const embedUrl = `https://drive.google.com/file/d/${driveId}/preview`;
+    viewport.innerHTML = `
+      <iframe
+        src="${escapeHtml(embedUrl)}"
+        allow="autoplay; fullscreen"
+        allowfullscreen
+        style="width:100%; max-width:920px; height:68vh; border:0; border-radius:12px; background:#000;"
+      ></iframe>
+      <p style="color:#cbd5e1; font-size:0.8rem; margin-top:8px; text-align:center;">
+        Jika video masih diproses Google Drive, ketuk tombol <b>↗ Buka di Drive</b> di pojok kanan atas.
+      </p>
+    `;
+  } else {
+    viewport.innerHTML = `
+      <div style="color:#fff; text-align:center; padding:24px;">
+        <p style="margin-bottom:12px;">Tautan video tersedia di Google Drive:</p>
+        <a href="${escapeHtml(externalLink)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="text-decoration:none;">
+          ▶️ Buka Video Sekarang
+        </a>
+      </div>
+    `;
+  }
+
+  modal.classList.remove("hidden");
+};
+
+window.closeVideoPlayer = () => {
+  const modal = document.getElementById("videoPlayerModal");
+  const viewport = document.getElementById("videoPlayerViewport");
+  if (viewport) viewport.innerHTML = "";
+  if (modal) modal.classList.add("hidden");
+};
+
+const btnVideoModalClose = document.getElementById("btnVideoModalClose");
+if (btnVideoModalClose) {
+  btnVideoModalClose.addEventListener("click", window.closeVideoPlayer);
+}
+const videoPlayerModalEl = document.getElementById("videoPlayerModal");
+if (videoPlayerModalEl) {
+  videoPlayerModalEl.addEventListener("click", (e) => {
+    if (e.target.id === "videoPlayerModal") {
+      window.closeVideoPlayer();
+    }
+  });
+}
 
 // =========================================================================
 // 12. GENERATOR & UNDUH POSTER QR CODE LAPORAN CEPAT (KHUSUS SPV)
@@ -2392,9 +2610,8 @@ if (btnCopyQrLink) {
   });
 }
 
-
 // =========================================================================
-// TOMBOL MENU NAVIGASI (DRAWER): CEK KEASLIAN FOTO & LAPORAN BULANAN CS-INKES
+// TOMBOL MENU NAVIGASI (DRAWER): REKAM VIDEO, CEK KEASLIAN & LAPORAN BULANAN
 // =========================================================================
 const MONTHLY_REPORT_URL = "https://kurasiproject003.github.io/laporan-bulanan-cs-inkes/";
 
@@ -2414,6 +2631,35 @@ function ensureDrawerNavButtons() {
   const profileBtn = document.getElementById("btnDrawerProfile");
   const anchorEl = profileBtn && profileBtn.parentNode ? profileBtn : null;
 
+  if (!document.getElementById("btnDrawerVideoCam")) {
+    const videoCamBtn = createDrawerActionButton(
+      "btnDrawerVideoCam",
+      "🎥 Rekam Video Laporan",
+      [
+        "display:flex",
+        "align-items:center",
+        "gap:8px",
+        "width:calc(100% - 24px)",
+        "margin:8px 12px 4px",
+        "padding:11px 14px",
+        "border-radius:10px",
+        "border:1px solid #fde047",
+        "background:#fefce8",
+        "color:#854d0e",
+        "font-weight:700",
+        "font-size:14px",
+        "cursor:pointer",
+        "text-align:left"
+      ]
+    );
+    videoCamBtn.addEventListener("click", () => {
+      closeLeftDrawer();
+      openVideoCameraApp();
+    });
+    if (anchorEl) anchorEl.parentNode.insertBefore(videoCamBtn, anchorEl);
+    else drawer.appendChild(videoCamBtn);
+  }
+
   if (!document.getElementById("btnDrawerMonthlyReport")) {
     const monthlyBtn = createDrawerActionButton(
       "btnDrawerMonthlyReport",
@@ -2423,7 +2669,7 @@ function ensureDrawerNavButtons() {
         "align-items:center",
         "gap:8px",
         "width:calc(100% - 24px)",
-        "margin:8px 12px 4px",
+        "margin:4px 12px 4px",
         "padding:11px 14px",
         "border-radius:10px",
         "border:1px solid #bfdbfe",
@@ -2445,7 +2691,7 @@ function ensureDrawerNavButtons() {
   if (!document.getElementById("btnDrawerCheckPhoto")) {
     const checkBtn = createDrawerActionButton(
       "btnDrawerCheckPhoto",
-      "🛡️ Cek Keaslian Foto",
+      "🛡️ Cek Keaslian Foto & Video",
       [
         "display:flex",
         "align-items:center",

@@ -27,6 +27,124 @@
       box-shadow: 0 4px 16px rgba(217, 119, 6, 0.06) !important;
     }
 
+    /* Kartu Akses Cepat Kamera Video Live Watermark */
+    .video-cam-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      border-radius: 16px;
+      border: 1px solid #99f6e4;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+      color: #ffffff;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
+    }
+    .video-cam-banner-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1 1 240px;
+    }
+    .video-cam-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(94, 234, 212, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.35rem;
+      flex-shrink: 0;
+    }
+    .video-cam-banner h3 {
+      margin: 0 0 3px;
+      font-size: 1rem;
+      color: #ffffff;
+    }
+    .video-cam-banner p {
+      margin: 0;
+      font-size: 0.82rem;
+      color: #ccfbf1;
+      line-height: 1.4;
+    }
+    .btn-video-launch {
+      background: #facc15;
+      color: #0f172a;
+      border: none;
+      border-radius: 11px;
+      padding: 11px 16px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn-video-launch:hover {
+      background: #fde047;
+      transform: translateY(-1px);
+    }
+
+    /* Thumbnail & Badge Video di Lini Masa */
+    .video-thumb-card {
+      position: relative;
+      width: 112px;
+      height: 84px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1.5px solid #0f766e;
+      background: #0f172a;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .video-thumb-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0.88;
+    }
+    .video-thumb-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: rgba(220, 38, 38, 0.92);
+      color: #ffffff;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 5px;
+      letter-spacing: 0.03em;
+    }
+    .video-thumb-play {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .video-thumb-play span {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.78);
+      border: 2px solid #ffffff;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      padding-left: 2px;
+    }
+
     .notif-active-btn {
       background: #dcfce7 !important;
       border-color: #16a34a !important;
@@ -104,7 +222,7 @@
       <span class="badge-teal">CS IN-HOUSE • INKES WDH</span>
       <h1>Panduan & Monitoring Kerja Rutin</h1>
       <p class="auth-desc">
-        Sistem pengingat jadwal kerja harian, absensi masuk, dan pelaporan bukti foto per personil secara real-time.
+        Sistem pengingat jadwal kerja harian, absensi masuk, dan pelaporan bukti foto/video per personil secara real-time.
       </p>
 
       <button type="button" id="btnGoogleLogin" class="btn-google">
@@ -243,11 +361,25 @@
           </div>
         </div>
 
+        <!-- BANNER AKSES CEPAT KAMERA REKAM VIDEO & FOTO LIVE WATERMARK -->
+        <div class="video-cam-banner">
+          <div class="video-cam-banner-info">
+            <div class="video-cam-icon">🎥</div>
+            <div>
+              <h3>Kamera Rekam Video & Foto (Live Watermark)</h3>
+              <p>Rekam bukti video langsung dengan watermark waktu real-time & kode keaslian otomatis masuk ke Web Monitoring.</p>
+            </div>
+          </div>
+          <button type="button" id="btnQuickOpenVideoCam" class="btn-video-launch">
+            <span>🎬 Rekam Video Sekarang</span>
+          </button>
+        </div>
+
         <div class="card">
           <div class="card-header-row">
             <div>
               <h3>📸 Kirim Laporan Bukti Kerja</h3>
-              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti atau file ZIP.</p>
+              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti atau rekam video langsung.</p>
             </div>
           </div>
 
@@ -273,10 +405,11 @@
           </div>
 
           <div class="form-group" style="margin-top:12px;">
-            <label>Foto Bukti Pekerjaan / File ZIP (Kamera / Galeri / File)</label>
-            <div class="upload-box">
+            <label>Foto Bukti Pekerjaan / Video Live / File ZIP</label>
+            <div class="upload-box" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
               <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih Foto atau File ZIP</button>
+              <button type="button" id="btnOpenVideoCamFromForm" class="btn-secondary" style="background:#f0fdfa; color:#0f766e; border:1px solid #5eead4; font-weight:700;">🎥 Rekam Video Live</button>
               <span id="reportPhotoName" class="muted-text">Belum ada file dipilih</span>
             </div>
             <div id="reportPhotoPreviewWrap" class="preview-box hidden" style="flex-wrap:wrap;">
@@ -295,7 +428,7 @@
           <div class="card-header-row">
             <div>
               <h3>🗂️ Laporan Saya Hari Ini</h3>
-              <p class="muted-text">Daftar foto dan keterangan yang sudah Anda kirim hari ini.</p>
+              <p class="muted-text">Daftar foto, video, dan keterangan yang sudah Anda kirim hari ini.</p>
             </div>
             <span id="myReportCountBadge" class="badge-teal">0 Laporan</span>
           </div>
@@ -312,7 +445,7 @@
           <div class="spv-toolbar">
             <div>
               <h2>Dashboard Monitoring Personil</h2>
-              <p class="muted-text">Klik kartu nama personil untuk melihat jam absen masuk dan detail foto kerjanya.</p>
+              <p class="muted-text">Klik kartu nama personil untuk melihat jam absen masuk dan detail foto/video kerjanya.</p>
             </div>
             <div style="display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap;">
               <div class="date-filter-box">
@@ -337,7 +470,7 @@
               <strong id="kpiAbsentStaff">0</strong>
             </div>
             <div class="kpi-card kpi-teal">
-              <span class="kpi-label">Total Laporan Foto</span>
+              <span class="kpi-label">Total Laporan</span>
               <strong id="kpiTotalReports">0</strong>
             </div>
           </div>
@@ -372,7 +505,7 @@
 
           <hr class="divider" />
 
-          <h4 style="margin-bottom:12px;">📸 Lini Masa Laporan Pekerjaan</h4>
+          <h4 style="margin-bottom:12px;">📸 Lini Masa Laporan Pekerjaan (Foto & Video)</h4>
           <div id="detailTimelineList" class="timeline-list">
             <div class="empty-state">Belum ada laporan pada tanggal ini.</div>
           </div>
@@ -478,6 +611,17 @@
     </div>
   </div>
 
+  <!-- MODAL PEMUTAR VIDEO BUKTI LAPORAN -->
+  <div id="videoPlayerModal" class="zoom-modal hidden">
+    <div class="zoom-toolbar">
+      <div id="videoPlayerTitle" class="zoom-title">🎥 Pemutar Video Laporan</div>
+      <div class="zoom-controls">
+        <a id="btnOpenVideoDrive" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; background:#0f766e; color:#fff; padding:6px 11px; border-radius:8px; font-size:0.8rem; font-weight:700;">↗ Buka di Drive</a>
+        <button type="button" id="btnVideoModalClose" class="btn-zoom-close">Tutup &times;</button>
+      </div>
+    </div>
+    <div id="videoPlayerViewport" class="zoom-viewport" style="padding:12px; flex-direction:column;"></div>
+  </div>
 
   <!-- MODAL GENERATOR & CETAK QR CODE LAPORAN CEPAT (KHUSUS SPV) -->
   <div id="qrGeneratorModal" class="modal-backdrop hidden" style="padding:10px; align-items:center; justify-content:center;">

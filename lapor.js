@@ -754,59 +754,33 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
 
   // =====================================================================
-  // 2. CAP KODE KEASLIAN VERTIKAL DI TEPI KANAN FOTO (BINGKAI KOTAK SIKU PUTIH)
+  // 2. TULISAN KODE KEASLIAN VERTIKAL DI TEPI KANAN (TANPA BACKGROUND TEKS)
   // =====================================================================
   const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
   const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
   const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
-  const sideX = canvasW - Math.round(baseDim * 0.020);
+  const sideX = canvasW - Math.round(baseDim * 0.016);
   const sideCenterY = Math.round(canvasH * 0.5);
 
   ctx.translate(sideX, sideCenterY);
   ctx.rotate(-Math.PI / 2);
   ctx.font = `700 ${sideFontSize}px monospace`;
-  ctx.textAlign = "left";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  const iconR = sideFontSize * 0.54;
-  const gapIconText = Math.round(sideFontSize * 0.55);
-  const textW = ctx.measureText(verifyLabel).width;
-  const contentW = iconR * 2 + gapIconText + textW;
-  const padX = Math.round(sideFontSize * 0.72);
-  const padY = Math.round(sideFontSize * 0.42);
-  const boxW = Math.round(contentW + padX * 2);
-  const boxH = Math.round(sideFontSize + padY * 2);
-  const boxX = Math.round(-boxW / 2);
-  const boxY = Math.round(-boxH / 2);
+  // Bayangan tipis agar teks vertikal tetap terbaca tanpa kotak/background
+  ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+  ctx.shadowBlur = Math.max(4, Math.round(baseDim * 0.006));
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 1;
 
-  // Bingkai kotak siku putih solid + border putih tegas
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(boxX, boxY, boxW, boxH);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = Math.max(2, baseDim * 0.0024);
-  ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-  const iconCx = boxX + padX + iconR;
-  ctx.beginPath();
-  ctx.arc(iconCx, 0, iconR, 0, Math.PI * 2);
-  ctx.fillStyle = "#0f766e";
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(iconCx - iconR * 0.42, 0);
-  ctx.lineTo(iconCx - iconR * 0.08, iconR * 0.36);
-  ctx.lineTo(iconCx + iconR * 0.48, -iconR * 0.34);
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = Math.max(1.5, baseDim * 0.0022);
-  ctx.stroke();
-
-  ctx.fillStyle = "#0f172a";
-  ctx.fillText(verifyLabel, iconCx + iconR + gapIconText, 0);
+  ctx.fillText(verifyLabel, 0, 0);
   ctx.restore();
 
   // =====================================================================
-  // 3. PANEL KARTU TRANSPARAN DI POJOK KIRI BAWAH (LOGO TETAP JELAS)
+  // 3. PANEL KARTU TRANSPARAN DI POJOK KIRI BAWAH (TEKS HITAM SOLID TEGAS)
   // =====================================================================
   const cardW = Math.round(baseDim * 0.53);
   const pad = Math.round(baseDim * 0.018);
@@ -815,7 +789,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const lineH = Math.round(baseDim * 0.029);
   const cornerRadius = Math.round(baseDim * 0.022);
 
-  ctx.font = `600 ${fontSize}px sans-serif`;
+  ctx.font = `700 ${fontSize}px sans-serif`;
   const labelColW = Math.round(baseDim * 0.105);
   const colonColW = Math.round(baseDim * 0.016);
   const valMaxW = cardW - pad * 2 - labelColW - colonColW;
@@ -833,7 +807,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const cardX = Math.round(baseDim * 0.022);
   const cardY = canvasH - cardH - Math.round(baseDim * 0.022);
 
-  // Latar belakang papan panel dibuat semi-transparan agar foto di baliknya tetap terlihat
+  // Papan panel tetap transparan seperti sebelumnya
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
@@ -876,9 +850,9 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   for (const row of rows) {
     ctx.save();
-    ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
-    ctx.shadowBlur = Math.round(baseDim * 0.004);
-    ctx.fillStyle = "#0f172a";
+    ctx.shadowColor = "rgba(255, 255, 255, 0.70)";
+    ctx.shadowBlur = Math.round(baseDim * 0.003);
+    ctx.fillStyle = "#000000";
     ctx.font = `700 ${fontSize}px sans-serif`;
     ctx.fillText(row.label, cardX + pad, curY);
     ctx.fillText(":", cardX + pad + labelColW, curY);
@@ -895,23 +869,20 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
         const boxX = valStartX - boxPadX;
         const boxY = lineY - fontSize + boxPadY;
 
+        // Background putih kotak siku saja tanpa garis hijau di tepi
         ctx.save();
         ctx.shadowColor = "transparent";
         ctx.shadowBlur = 0;
-        drawRoundRectPath(ctx, boxX, boxY, boxW, boxH, Math.round(fontSize * 0.35));
         ctx.fillStyle = "#ffffff";
-        ctx.fill();
-        ctx.strokeStyle = "#10b981";
-        ctx.lineWidth = Math.max(1.2, baseDim * 0.0016);
-        ctx.stroke();
+        ctx.fillRect(boxX, boxY, boxW, boxH);
 
-        ctx.fillStyle = "#064e3b";
+        ctx.fillStyle = "#000000";
         ctx.fillText(ln, valStartX, lineY);
         ctx.restore();
       });
     } else {
-      ctx.fillStyle = "#0f172a";
-      ctx.font = `600 ${fontSize}px sans-serif`;
+      ctx.fillStyle = "#000000";
+      ctx.font = `700 ${fontSize}px sans-serif`;
       row.lines.forEach((ln, idx) => {
         ctx.fillText(ln, valStartX, curY + idx * lineH);
       });

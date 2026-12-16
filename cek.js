@@ -1,6 +1,8 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getFirestore,
+  doc,
+  getDoc,
   collection,
   query,
   where,
@@ -170,12 +172,49 @@ async function verifyPhotoCode(rawCode) {
     const snap = await getDocs(q);
 
     if (snap.empty) {
+      const verifySnap = await getDoc(doc(db, "photo_verifications", code));
+      if (verifySnap.exists()) {
+        const vData = verifySnap.data();
+        const isArchived = vData.status === "archived";
+        const statusDesc = isArchived
+          ? "Sudah dikirim & terarsip pada laporan resmi"
+          : "Tercatat otomatis saat pengambilan foto (belum diunggah ke arsip Google Drive)";
+        const vDriveLink = vData.driveUrl
+          ? `<div style="margin-top:10px;"><a href="${escapeHtml(vData.driveUrl)}" target="_blank" rel="noopener" style="color:#0f766e; font-weight:700; font-size:13px;">🔗 Buka File Asli di Google Drive</a></div>`
+          : "";
+
+        resultBox.innerHTML = `
+          <div class="result-box result-ok">
+            <span class="badge-verified">✓ ASLI • TERVERIFIKASI SISTEM CS-INKES WDH</span>
+            <div style="font-size:14px; font-weight:700;">
+              Foto dengan kode <span style="font-family:monospace;">${escapeHtml(code)}</span> resmi diambil melalui sistem.
+            </div>
+
+            <div class="meta-grid">
+              <div class="meta-key">Personil</div>
+              <div>${escapeHtml(vData.personName || "-")}</div>
+
+              <div class="meta-key">Tanggal & Jam</div>
+              <div>${escapeHtml(vData.dateKey || "-")} • ${escapeHtml(vData.timeStr || "-")} WIB</div>
+
+              <div class="meta-key">Lokasi / Area</div>
+              <div>${escapeHtml(vData.area || "-")}</div>
+
+              <div class="meta-key">Status Arsip</div>
+              <div>${escapeHtml(statusDesc)}</div>
+            </div>
+            ${vDriveLink}
+          </div>
+        `;
+        return;
+      }
+
       resultBox.innerHTML = `
         <div class="result-box result-err">
           <div style="font-weight:800; font-size:15px; margin-bottom:4px;">❌ Kode Tidak Ditemukan / Belum Terdaftar</div>
           <div style="font-size:13px;">
             Kode <b>${escapeHtml(code)}</b> tidak ditemukan pada database laporan Web Monitoring CS-INKES WDH.
-            Pastikan penulisan kode sudah benar atau foto memang dikirim melalui sistem resmi.
+            Pastikan penulisan kode sudah benar atau foto memang diambil melalui sistem resmi.
           </div>
         </div>
       `;

@@ -15,6 +15,7 @@ import {
   getDoc,
   setDoc,
   addDoc,
+  deleteDoc,
   collection,
   query,
   where,
@@ -1099,6 +1100,40 @@ document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
   document.getElementById("reportPhotoInput").click();
 });
 
+async function registerPhotoVerificationApp(meta) {
+  if (!meta || !meta.verifyCode || !currentUser) return;
+  try {
+    await setDoc(
+      doc(db, "photo_verifications", meta.verifyCode),
+      {
+        code: meta.verifyCode,
+        uid: currentUser.uid,
+        personName: meta.personil || currentProfile?.name || "Personil CS",
+        dateKey: meta.dateKey || getTodayKey(new Date()),
+        timeStr: meta.timeStr || formatTimeWIB(new Date()),
+        waktuLabel: meta.waktu || "",
+        area: meta.area || "-",
+        status: "captured",
+        driveUrl: "",
+        photoUrl: "",
+        sessionLabel: "",
+        note: "",
+        capturedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("Gagal mencatat kode keaslian otomatis:", err);
+  }
+}
+
+async function removePhotoVerificationApp(code) {
+  if (!code || !currentUser) return;
+  try {
+    await deleteDoc(doc(db, "photo_verifications", code));
+  } catch (_) {}
+}
+
 document.getElementById("reportPhotoInput").addEventListener("change", async (e) => {
   const files = Array.from(e.target.files || []);
   if (!files.length) return;
@@ -1152,6 +1187,11 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
       verifyCode: authCode
     };
     const compressedUrl = await compressImage(file, 1080, 0.78, timemarkMeta);
+    await registerPhotoVerificationApp({
+      ...timemarkMeta,
+      dateKey: getTodayKey(now),
+      timeStr: formatTimeWIB(now)
+    });
     processed.push({
       kind: "image",
       name: file.name,
@@ -1209,6 +1249,11 @@ document.getElementById("reportPhotoInput").addEventListener("change", async (e)
 });
 
 document.getElementById("btnClearReportPhoto").addEventListener("click", () => {
+  if (Array.isArray(pendingReportAttachments) && pendingReportAttachments.length) {
+    pendingReportAttachments.forEach((att) => {
+      if (att && att.verifyCode) removePhotoVerificationApp(att.verifyCode);
+    });
+  }
   pendingReportAttachments = [];
   document.getElementById("reportPhotoInput").value = "";
   document.getElementById("reportPhotoName").textContent = "Belum ada file dipilih";
@@ -1684,6 +1729,25 @@ document.getElementById("btnSubmitReport").addEventListener("click", async () =>
       createdAt: serverTimestamp()
     });
 
+    for (const up of uploadedPhotos) {
+      if (up.verifyCode) {
+        setDoc(
+          doc(db, "photo_verifications", up.verifyCode),
+          {
+            status: "archived",
+            area: area,
+            sessionLabel: sessionObj.label,
+            note: note || "-",
+            driveUrl: up.driveUrl || "",
+            photoUrl: up.photoUrl || "",
+            archivedAt: serverTimestamp()
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+    }
+
+    pendingReportAttachments = [];
     document.getElementById("reportAreaInput").value = "";
     document.getElementById("reportNoteInput").value = "";
     document.getElementById("btnClearReportPhoto").click();

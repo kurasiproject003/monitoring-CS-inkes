@@ -15,6 +15,7 @@ import {
   getDoc,
   setDoc,
   addDoc,
+  deleteDoc,
   collection,
   onSnapshot,
   serverTimestamp
@@ -687,6 +688,40 @@ document.getElementById("btnQrGallery").addEventListener("click", () => {
   document.getElementById("qrGalleryInput").click();
 });
 
+async function registerPhotoVerification(meta) {
+  if (!meta || !meta.verifyCode || !currentUser) return;
+  try {
+    await setDoc(
+      doc(db, "photo_verifications", meta.verifyCode),
+      {
+        code: meta.verifyCode,
+        uid: currentUser.uid,
+        personName: meta.personil || currentProfile?.name || "Personil CS",
+        dateKey: meta.dateKey || getTodayKey(new Date()),
+        timeStr: meta.timeStr || formatTimeWIB(new Date()),
+        waktuLabel: meta.waktu || "",
+        area: meta.area || "-",
+        status: "captured",
+        driveUrl: "",
+        photoUrl: "",
+        sessionLabel: "",
+        note: "",
+        capturedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("Gagal mencatat kode keaslian otomatis:", err);
+  }
+}
+
+async function removePhotoVerification(code) {
+  if (!code || !currentUser) return;
+  try {
+    await deleteDoc(doc(db, "photo_verifications", code));
+  } catch (_) {}
+}
+
 async function handleSelectedFiles(fileList) {
   const files = Array.from(fileList || []).filter((f) => f.type.startsWith("image/"));
   if (!files.length) return;
@@ -708,6 +743,11 @@ async function handleSelectedFiles(fileList) {
       verifyCode: authCode
     };
     const compressed = await compressImage(file, 1080, 0.78, timemarkMeta);
+    await registerPhotoVerification({
+      ...timemarkMeta,
+      dateKey: getTodayKey(now),
+      timeStr: formatTimeWIB(now)
+    });
     queuedPhotos.push({
       name: file.name || `foto_${queuedPhotos.length + 1}.jpg`,
       dataUrl: compressed,
@@ -795,7 +835,10 @@ function renderQueuedPhotos() {
 
   grid.querySelectorAll(".btn-remove-thumb").forEach((btn) => {
     btn.addEventListener("click", () => {
-      queuedPhotos.splice(Number(btn.dataset.idx), 1);
+      const removed = queuedPhotos.splice(Number(btn.dataset.idx), 1)[0];
+      if (removed && removed.verifyCode) {
+        removePhotoVerification(removed.verifyCode);
+      }
       renderQueuedPhotos();
     });
   });
@@ -1235,6 +1278,20 @@ function showUploadSuccess(summary) {
       dateFolder: summary.dateFolder,
       note: summary.note
     };
+    queuedPhotos.forEach((p) => {
+      if (p.verifyCode) {
+        setDoc(
+          doc(db, "photo_verifications", p.verifyCode),
+          {
+            status: "archived",
+            area: summary.area || "-",
+            note: summary.note || "-",
+            archivedAt: serverTimestamp()
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+    });
   }
   const hasPhotos = lastSubmittedReport && lastSubmittedReport.photos.length > 0;
   const shareBtnHtml = hasPhotos
@@ -1406,6 +1463,24 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
       source: "qr-scan",
       createdAt: serverTimestamp()
     });
+
+    for (const up of uploadedPhotos) {
+      if (up.verifyCode) {
+        setDoc(
+          doc(db, "photo_verifications", up.verifyCode),
+          {
+            status: "archived",
+            area,
+            sessionLabel: activeSession.label,
+            note: combinedNote,
+            driveUrl: up.driveUrl || "",
+            photoUrl: up.photoUrl || "",
+            archivedAt: serverTimestamp()
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
+    }
 
     releaseWakeLock();
     showUploadSuccess({

@@ -53,11 +53,10 @@
       height: 44px;
       border-radius: 12px;
       background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(94, 234, 212, 0.4);
+      border: 1px solid rgba(94, 234, 212, 0.45);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.35rem;
       flex-shrink: 0;
     }
     .video-cam-banner h3 {
@@ -115,8 +114,9 @@
       position: absolute;
       top: 5px;
       left: 5px;
-      background: rgba(220, 38, 38, 0.92);
+      background: rgba(15, 23, 42, 0.88);
       color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
       font-size: 9.5px;
       font-weight: 800;
       padding: 2px 6px;
@@ -364,14 +364,20 @@
         <!-- BANNER AKSES CEPAT KAMERA REKAM VIDEO & FOTO LIVE WATERMARK -->
         <div class="video-cam-banner">
           <div class="video-cam-banner-info">
-            <div class="video-cam-icon">🎥</div>
+            <div class="video-cam-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="4"></circle>
+                <circle cx="17.5" cy="6.5" r="1.5" fill="#ef4444" stroke="none"></circle>
+              </svg>
+            </div>
             <div>
               <h3>Kamera Rekam Video & Foto (Live Watermark)</h3>
               <p>Rekam bukti video langsung dengan watermark waktu real-time & kode keaslian otomatis masuk ke Web Monitoring.</p>
             </div>
           </div>
           <button type="button" id="btnQuickOpenVideoCam" class="btn-video-launch">
-            <span>🎬 Rekam Video Sekarang</span>
+            <span>🔴 Rekam Video Sekarang</span>
           </button>
         </div>
 
@@ -409,7 +415,7 @@
             <div class="upload-box" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
               <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih Foto atau File ZIP</button>
-              <button type="button" id="btnOpenVideoCamFromForm" class="btn-secondary" style="background:#f0fdfa; color:#0f766e; border:1px solid #5eead4; font-weight:700;">🎥 Rekam Video Live</button>
+              <button type="button" id="btnOpenVideoCamFromForm" class="btn-secondary" style="background:#f0fdfa; color:#0f766e; border:1px solid #5eead4; font-weight:700;">🔴 Rekam Video Live</button>
               <span id="reportPhotoName" class="muted-text">Belum ada file dipilih</span>
             </div>
             <div id="reportPhotoPreviewWrap" class="preview-box hidden" style="flex-wrap:wrap;">
@@ -614,7 +620,7 @@
   <!-- MODAL PEMUTAR VIDEO BUKTI LAPORAN -->
   <div id="videoPlayerModal" class="zoom-modal hidden">
     <div class="zoom-toolbar">
-      <div id="videoPlayerTitle" class="zoom-title">🎥 Pemutar Video Laporan</div>
+      <div id="videoPlayerTitle" class="zoom-title">🔴 Pemutar Video Laporan</div>
       <div class="zoom-controls">
         <a id="btnOpenVideoDrive" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none; background:#0f766e; color:#fff; padding:6px 11px; border-radius:8px; font-size:0.8rem; font-weight:700;">↗ Buka di Drive</a>
         <button type="button" id="btnVideoModalClose" class="btn-zoom-close">Tutup &times;</button>

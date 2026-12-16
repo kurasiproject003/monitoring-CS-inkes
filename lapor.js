@@ -38,6 +38,9 @@ const DEFAULT_SPV_EMAILS = [
 const CAMPUS_ADDRESS =
   "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
+const VIDEO_CAMERA_APP_URL =
+  "https://kurasiproject003.github.io/video-recording-/";
+
 const WORKDAY_SESSIONS = [
   { id: "pagi-opening", label: "Jadwal Pagi 1 — Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
   { id: "pagi-lanjutan", label: "Jadwal Pagi 2 — Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
@@ -113,6 +116,28 @@ if ("serviceWorker" in navigator) {
       statusEl.textContent = "❌ Gagal mengunggah: " + (msg.error || "Terjadi kesalahan jaringan.");
     }
   });
+}
+
+function openQrVideoCameraApp() {
+  const areaVal = (document.getElementById("qrAreaInput")?.value || "").trim();
+  if (!areaVal) {
+    alert("Isi atau pilih lokasi/area pekerjaan terlebih dahulu sebelum merekam video.");
+    goToStep(2);
+    document.getElementById("qrAreaInput")?.focus();
+    return;
+  }
+  const targetUrl = `${VIDEO_CAMERA_APP_URL}?area=${encodeURIComponent(areaVal)}`;
+  window.open(targetUrl, "_blank", "noopener,noreferrer");
+}
+
+const btnQrVideoCam = document.getElementById("btnQrVideoCam");
+if (btnQrVideoCam) {
+  btnQrVideoCam.addEventListener("click", openQrVideoCameraApp);
+}
+
+const btnQrVideoFromStep2 = document.getElementById("btnQrVideoFromStep2");
+if (btnQrVideoFromStep2) {
+  btnQrVideoFromStep2.addEventListener("click", openQrVideoCameraApp);
 }
 
 function loadImageElement(src) {
@@ -234,7 +259,6 @@ function getFallbackAvatar(name) {
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
-
 // =========================================================================
 // GANTI LABEL "BUKTI KERJA" -> "BUKTI LAPORAN" & BAGIKAN BANYAK FOTO KE WA
 // =========================================================================
@@ -314,7 +338,6 @@ async function sharePhotosBatchToWhatsApp(photoItems, metaInfo = {}, triggerBtn 
         text: caption
       });
     } else {
-      // Fallback untuk browser desktop yang belum mendukung share multi-file
       files.forEach((f) => {
         const url = URL.createObjectURL(f);
         const a = document.createElement("a");
@@ -344,7 +367,7 @@ async function sharePhotosBatchToWhatsApp(photoItems, metaInfo = {}, triggerBtn 
 }
 
 // =========================================================================
-// NAVIGASI 4 TAHAP (1: AKUN -> 2: AREA -> 3: FOTO -> 4: KETERANGAN)
+// NAVIGASI 4 TAHAP (1: AKUN -> 2: AREA -> 3: FOTO/VIDEO -> 4: KETERANGAN)
 // =========================================================================
 function hideAllCards() {
   ["step1Card", "step2Card", "step3Card", "step4Card", "uploadProgressCard", "qrSuccessCard"].forEach((id) => {
@@ -675,7 +698,7 @@ document.getElementById("btnToStep3").addEventListener("click", () => {
 });
 
 // =========================================================================
-// TAHAP 3: ISI FOTO (WATERMARK CS-INKES WDH + KODE KEASLIAN)
+// TAHAP 3: ISI FOTO (WATERMARK CS-INKES WDH + KODE KEASLIAN) / REKAM VIDEO
 // =========================================================================
 document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
 document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
@@ -787,7 +810,7 @@ function renderQueuedPhotos() {
       shareWrap.classList.add("hidden");
       shareWrap.innerHTML = "";
     }
-    countLabel.textContent = "Ambil foto kamera atau pilih 1 maupun banyak foto sekaligus.";
+    countLabel.textContent = "Ambil foto kamera, pilih galeri, atau rekam video live dengan watermark otomatis.";
     return;
   }
 
@@ -846,7 +869,7 @@ function renderQueuedPhotos() {
 
 document.getElementById("btnToStep4").addEventListener("click", () => {
   if (!queuedPhotos.length) {
-    alert("Ambil atau pilih minimal 1 foto bukti pekerjaan terlebih dahulu.");
+    alert("Ambil atau pilih minimal 1 foto bukti laporan terlebih dahulu (atau gunakan tombol Rekam Video Live).");
     return;
   }
   goToStep(4);
@@ -917,9 +940,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const { logoLeft, logoK3 } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
 
-  // =====================================================================
-  // 1. WATERMARK POJOK KANAN ATAS: "CS-INKES WDH" & "100% Asli"
-  // =====================================================================
   ctx.save();
   const topMargin = Math.round(baseDim * 0.044);
   const rightMargin = Math.round(baseDim * 0.026);
@@ -946,9 +966,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.029));
   ctx.restore();
 
-  // =====================================================================
-  // 2. TULISAN KODE KEASLIAN VERTIKAL DI TEPI KANAN (TANPA BACKGROUND TEKS)
-  // =====================================================================
   const authCode = meta.verifyCode || "WDH-2026-ASLI";
   ctx.save();
   const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
@@ -971,13 +988,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText(verifyLabel, 0, 0);
   ctx.restore();
 
-  // =====================================================================
-  // 3. PAPAN PANEL KETERANGAN TRANSPARAN RINGKAS DI POJOK KIRI BAWAH
-  //    - Lebar papan ringkas (0.53 × baseDim) agar proporsional & tidak menutupi foto
-  //    - Judul InKes WDH & LAPORAN CS-INKES sejajar di tengah di antara 2 logo
-  //    - Badan panel transparan (frosted white) dengan teks hitam pekat (#000000)
-  //    - Kode Asli: kotak putih siku tanpa garis hijau
-  // =====================================================================
   const cardW = Math.round(baseDim * 0.53);
   const padX = Math.round(baseDim * 0.022);
   const padY = Math.round(baseDim * 0.016);
@@ -1004,29 +1014,24 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const cardX = Math.round(baseDim * 0.024);
   const cardY = canvasH - cardH - Math.round(baseDim * 0.024);
 
-  // Klip bentuk kartu sudut membulat
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
-  // Header gradient emerald-teal transparan elegan
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
   hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
   hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
-  // Garis aksen emas tipis pemisah header & isi
   const accentH = Math.max(2, Math.round(baseDim * 0.0035));
   ctx.fillStyle = "#facc15";
   ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
 
-  // Badan papan panel tetap transparan (frosted translucent white)
   const bodyY = cardY + headerH;
   ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
-  // Tipografi judul header sejajar di tengah di antara logo kiri & logo kanan
   const logoBoxSize = Math.round(headerH * 0.70);
   const leftLogoX = cardX + padX;
   const headerCenterX = cardX + Math.round(cardW / 2);
@@ -1046,7 +1051,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillText("LAPORAN CS-INKES", headerCenterX, cardY + Math.round(headerH * 0.70));
   ctx.restore();
 
-  // Baris data laporan dengan teks hitam solid (#000000) tegas
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   let curRowTopY = bodyY + padY;
@@ -1078,7 +1082,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
         const boxX = valStartX;
         const boxY = Math.round(lineCenterY - boxH / 2);
 
-        // Background putih kotak siku saja tanpa garis hijau di tepi
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(boxX, boxY, boxW, boxH);
 
@@ -1096,7 +1099,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
     curRowTopY += row.lines.length * lineH + rowGap;
 
-    // Garis pemisah tipis antar baris agar struktur data rapi
     if (rIdx < rows.length - 1) {
       const divY = Math.round(curRowTopY - rowGap / 2);
       ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
@@ -1106,7 +1108,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   ctx.restore();
 
-  // Bingkai luar papan panel transparan
   ctx.save();
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
@@ -1114,7 +1115,6 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.stroke();
   ctx.restore();
 
-  // Logo InKes WDH (kiri) & K3 (kanan) digambar terpisah dengan opasitas penuh
   const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
   const rightLogoX = cardX + cardW - padX - logoBoxSize;
   const logoBoxRad = Math.round(logoBoxSize * 0.24);

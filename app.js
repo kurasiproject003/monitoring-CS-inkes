@@ -1936,7 +1936,7 @@ function renderTimelineList(container, items) {
                     onerror="this.onerror=null;this.src='${escapeHtml(fallbackPoster)}';"
                     alt="Video Bukti Laporan"
                   />
-                  <span class="video-thumb-badge">🎥 VIDEO</span>
+                  <span class="video-thumb-badge">🔴 VIDEO</span>
                   <div class="video-thumb-play"><span>▶</span></div>
                 </div>
                 ${codeBadge}
@@ -1991,7 +1991,7 @@ function renderTimelineList(container, items) {
         : "";
 
       const videoHeaderPill = hasVideoItem
-        ? `<span style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">🎥 LAPORAN VIDEO</span>`
+        ? `<span style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; font-size:11px; font-weight:800; padding:2px 8px; border-radius:999px;">🔴 LAPORAN VIDEO</span>`
         : "";
 
       return `
@@ -2352,7 +2352,7 @@ window.openVideoPlayer = (playUrl, driveUrl, title) => {
   const driveBtn = document.getElementById("btnOpenVideoDrive");
   if (!modal || !viewport) return;
 
-  titleEl.textContent = `🎥 ${title || "Pemutar Video Laporan"}`;
+  titleEl.textContent = `🔴 ${title || "Pemutar Video Laporan"}`;
   const externalLink = driveUrl || playUrl || "#";
   if (driveBtn) {
     driveBtn.href = externalLink;
@@ -2634,7 +2634,7 @@ function ensureDrawerNavButtons() {
   if (!document.getElementById("btnDrawerVideoCam")) {
     const videoCamBtn = createDrawerActionButton(
       "btnDrawerVideoCam",
-      "🎥 Rekam Video Laporan",
+      "🔴 Rekam Video Laporan",
       [
         "display:flex",
         "align-items:center",

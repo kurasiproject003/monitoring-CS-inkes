@@ -35,10 +35,20 @@ const FIREBASE_CONFIG = {
   appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
 };
 
-const DEFAULT_SPV_EMAILS = [
-  "khusnuladim3@gmail.com",
-  "khusnuladim@gmail.com"
-];
+const PRIMARY_SPV_EMAIL = "khusnuladim3@gmail.com";
+const DEFAULT_SPV_EMAILS = [PRIMARY_SPV_EMAIL];
+const LEADER_EMAILS = ["khusnuladim4@gmail.com"];
+const EXCLUDED_SPV_EMAILS = ["khusnuladim@gmail.com"];
+
+function sanitizeSpvEmails(list) {
+  const cleaned = (Array.isArray(list) ? list : [])
+    .map((e) => String(e || "").toLowerCase().trim())
+    .filter((e) => e && !EXCLUDED_SPV_EMAILS.includes(e) && !LEADER_EMAILS.includes(e));
+  if (!cleaned.includes(PRIMARY_SPV_EMAIL)) {
+    cleaned.unshift(PRIMARY_SPV_EMAIL);
+  }
+  return [...new Set(cleaned)];
+}
 
 const CAMPUS_ADDRESS =
   "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
@@ -141,6 +151,7 @@ provider.setCustomParameters({ prompt: "select_account" });
 let currentUser = null;
 let currentProfile = null;
 let isSpvUser = false;
+let isLeaderUser = false;
 let systemConfig = {
   gasUrl: "https://script.google.com/macros/s/AKfycbyA7uIBmIYFDGHcXSrTdedwkD107b6e3g9ZvEeiGcdRAk_3L2qmMcSe0Zm25__C1HBb/exec",
   driveFolderUrl: "",
@@ -804,6 +815,7 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = null;
     currentProfile = null;
     isSpvUser = false;
+    isLeaderUser = false;
     applyRoleAccess();
     document.getElementById("authScreen").classList.remove("hidden");
     document.getElementById("appShell").classList.add("hidden");
@@ -836,7 +848,7 @@ async function loadSystemConfig() {
       if (data.gasUrl) systemConfig.gasUrl = data.gasUrl;
       if (data.driveFolderUrl !== undefined) systemConfig.driveFolderUrl = data.driveFolderUrl;
       if (Array.isArray(data.spvEmails) && data.spvEmails.length) {
-        systemConfig.spvEmails = data.spvEmails.map((e) => e.toLowerCase().trim()).filter(Boolean);
+        systemConfig.spvEmails = sanitizeSpvEmails(data.spvEmails);
       }
     }
   } catch (err) {
@@ -848,30 +860,39 @@ async function loadOrCreateUserProfile(user) {
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
   const emailLower = (user.email || "").toLowerCase().trim();
-  const emailIsDefaultSpv = DEFAULT_SPV_EMAILS.includes(emailLower);
-  const emailIsConfigSpv = systemConfig.spvEmails.includes(emailLower);
-  const allowedAsSpv = emailIsDefaultSpv || emailIsConfigSpv;
+  const allowedAsSpv =
+    emailLower === PRIMARY_SPV_EMAIL ||
+    (systemConfig.spvEmails.includes(emailLower) &&
+      !EXCLUDED_SPV_EMAILS.includes(emailLower) &&
+      !LEADER_EMAILS.includes(emailLower));
+  const allowedAsLeader = !allowedAsSpv && LEADER_EMAILS.includes(emailLower);
+  const expectedRole = allowedAsSpv ? "spv" : (allowedAsLeader ? "leader" : "staff");
+  const defaultShift = allowedAsSpv
+    ? "Supervisor (SPV)"
+    : (allowedAsLeader ? "Leader" : "Pagi (06:00 - 14:00)");
+  const defaultZone = allowedAsSpv
+    ? "Seluruh Gedung"
+    : (allowedAsLeader ? "Koordinasi Lapangan" : "Area Umum");
 
   if (!snap.exists()) {
-    const initialRole = allowedAsSpv ? "spv" : "staff";
     currentProfile = {
       uid: user.uid,
       name: user.displayName || emailLower.split("@")[0] || "Personil",
       email: user.email || "",
       photoUrl: user.photoURL || "",
-      shift: initialRole === "spv" ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
-      zone: initialRole === "spv" ? "Seluruh Gedung" : "Area Umum",
+      shift: defaultShift,
+      zone: defaultZone,
       whatsapp: "",
-      role: initialRole,
+      role: expectedRole,
       createdAt: serverTimestamp()
     };
     await setDoc(userRef, currentProfile);
     isSpvUser = allowedAsSpv;
+    isLeaderUser = allowedAsLeader;
     syncShiftSelectOptions();
     openProfileModal();
   } else {
     currentProfile = snap.data();
-    const expectedRole = allowedAsSpv ? "spv" : "staff";
     const patch = {};
 
     if (currentProfile.role !== expectedRole) {
@@ -880,8 +901,13 @@ async function loadOrCreateUserProfile(user) {
     }
 
     if (!allowedAsSpv && currentProfile.shift === "Supervisor (SPV)") {
-      patch.shift = "Pagi (06:00 - 14:00)";
-      currentProfile.shift = "Pagi (06:00 - 14:00)";
+      patch.shift = defaultShift;
+      currentProfile.shift = defaultShift;
+    }
+
+    if (allowedAsLeader && !currentProfile.shift) {
+      patch.shift = "Leader";
+      currentProfile.shift = "Leader";
     }
 
     if (Object.keys(patch).length > 0) {
@@ -890,6 +916,7 @@ async function loadOrCreateUserProfile(user) {
   }
 
   isSpvUser = allowedAsSpv;
+  isLeaderUser = allowedAsLeader;
   syncShiftSelectOptions();
   updateHeaderProfileUI();
 }
@@ -897,7 +924,9 @@ async function loadOrCreateUserProfile(user) {
 function syncShiftSelectOptions() {
   const shiftSelect = document.getElementById("profShiftSelect");
   if (!shiftSelect) return;
+
   let spvOpt = shiftSelect.querySelector('option[value="Supervisor (SPV)"]');
+  let leaderOpt = shiftSelect.querySelector('option[value="Leader"]');
 
   if (isSpvUser) {
     if (!spvOpt) {
@@ -907,13 +936,30 @@ function syncShiftSelectOptions() {
       spvOpt.id = "optShiftSpv";
       shiftSelect.appendChild(spvOpt);
     }
-  } else {
-    if (spvOpt) {
-      spvOpt.remove();
+  } else if (spvOpt) {
+    spvOpt.remove();
+  }
+
+  if (isLeaderUser) {
+    if (!leaderOpt) {
+      leaderOpt = document.createElement("option");
+      leaderOpt.value = "Leader";
+      leaderOpt.textContent = "Leader";
+      leaderOpt.id = "optShiftLeader";
+      shiftSelect.appendChild(leaderOpt);
     }
-    if (shiftSelect.value === "Supervisor (SPV)" || !shiftSelect.value) {
-      shiftSelect.value = "Pagi (06:00 - 14:00)";
-    }
+  } else if (leaderOpt) {
+    leaderOpt.remove();
+  }
+
+  if (!isSpvUser && shiftSelect.value === "Supervisor (SPV)") {
+    shiftSelect.value = isLeaderUser ? "Leader" : "Pagi (06:00 - 14:00)";
+  }
+  if (!isLeaderUser && shiftSelect.value === "Leader") {
+    shiftSelect.value = isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)";
+  }
+  if (!shiftSelect.value) {
+    shiftSelect.value = isLeaderUser ? "Leader" : "Pagi (06:00 - 14:00)";
   }
 }
 
@@ -925,7 +971,9 @@ function updateHeaderProfileUI() {
   };
   avatarEl.src = getSafeAvatar(currentProfile.photoUrl || currentUser.photoURL, currentProfile.name);
   document.getElementById("headerUserName").textContent = currentProfile.name;
-  document.getElementById("headerRoleBadge").textContent = isSpvUser ? "SPV / KOORDINATOR" : "PERSONIL CS";
+  document.getElementById("headerRoleBadge").textContent = isSpvUser
+    ? "SPV / KOORDINATOR"
+    : (isLeaderUser ? "LEADER CS" : "PERSONIL CS");
   document.getElementById("greetingTitle").textContent = `Halo, ${currentProfile.name}!`;
 }
 
@@ -967,7 +1015,7 @@ function applyRoleAccess() {
     syncSpvDrawerButtonsVisibility();
     document.getElementById("cfgGasUrl").value = systemConfig.gasUrl || "";
     document.getElementById("cfgDriveFolder").value = systemConfig.driveFolderUrl || "";
-    document.getElementById("cfgSpvEmails").value = systemConfig.spvEmails.join(", ");
+    document.getElementById("cfgSpvEmails").value = sanitizeSpvEmails(systemConfig.spvEmails).join(", ");
   } else {
     tabSpv.classList.add("hidden");
     tabSpv.style.display = "none";
@@ -1040,6 +1088,7 @@ function switchActiveView(viewId) {
     p.style.display = isTarget ? "" : "none";
   });
   closeLeftDrawer();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 document.getElementById("btnOpenDrawer").addEventListener("click", openLeftDrawer);
@@ -1237,6 +1286,20 @@ document.querySelectorAll(".nav-tab").forEach((btn) => {
     switchActiveView(btn.dataset.view);
   });
 });
+
+const btnJumpToJadwal = document.getElementById("btnJumpToJadwal");
+if (btnJumpToJadwal) {
+  btnJumpToJadwal.addEventListener("click", () => {
+    switchActiveView("viewJadwal");
+  });
+}
+
+const btnBackFromJadwal = document.getElementById("btnBackFromJadwal");
+if (btnBackFromJadwal) {
+  btnBackFromJadwal.addEventListener("click", () => {
+    switchActiveView("viewKerja");
+  });
+}
 
 function initWorkspace() {
   const todayKey = getTodayKey();
@@ -2262,17 +2325,99 @@ function loadSpvMonitoringData(dateKey) {
   });
 }
 
+function buildStaffCardHtml(u, labelOverride = null) {
+  const att = spvAttendanceMap[u.uid];
+  const userReports = spvReportsList.filter((r) => r.uid === u.uid);
+  const isSelected = selectedDetailUid === u.uid;
+  const avatarSrc = getSafeAvatar(u.photoUrl, u.name);
+  const fallbackSrc = getFallbackAvatar(u.name);
+  const shiftLabel = labelOverride || (u.shift === "Supervisor (SPV)" ? "Personil CS" : (u.shift || "-"));
+  const safeUidAttr = escapeHtml(String(u.uid || "")).replace(/'/g, "&#39;");
+
+  return `
+    <div class="staff-card ${isSelected ? "selected" : ""}" onclick="window.selectStaffForDetail('${safeUidAttr}')">
+      <div class="staff-card-top">
+        <img src="${escapeHtml(avatarSrc)}" onerror="this.src='${escapeHtml(fallbackSrc)}'" alt="${escapeHtml(u.name)}" />
+        <div>
+          <div class="staff-name">${escapeHtml(u.name)}</div>
+          <div class="staff-sub">${escapeHtml(shiftLabel)} • ${escapeHtml(u.zone || "-")}</div>
+        </div>
+      </div>
+      <div class="staff-badges">
+        ${
+          att
+            ? `<span class="pill-hadir">✓ Masuk ${escapeHtml(att.clockInTime)} WIB</span>`
+            : `<span class="pill-belum">✕ Belum Absen</span>`
+        }
+        <span class="pill-count">📸 ${userReports.length} Laporan</span>
+      </div>
+    </div>
+  `;
+}
+
 function renderSpvStaffGrid() {
   const keyword = (document.getElementById("spvSearchInput").value || "").toLowerCase().trim();
-  const allStaff = Object.values(allUsersMap);
+  const allUsers = Object.values(allUsersMap);
+  const getEmail = (u) => (u.email || "").toLowerCase().trim();
 
-  const presentCount = allStaff.filter((u) => !!spvAttendanceMap[u.uid]).length;
-  document.getElementById("kpiTotalStaff").textContent = allStaff.length;
+  // Hanya 1 profil SPV (khusnuladim3@gmail.com) & 1 Leader (khusnuladim4@gmail.com)
+  const spvAcc = allUsers.find((u) => getEmail(u) === PRIMARY_SPV_EMAIL) || null;
+  const leaderAcc = allUsers.find((u) => LEADER_EMAILS.includes(getEmail(u))) || null;
+
+  // Pisahkan personil CS; sembunyikan akun SPV lama (khusnuladim@gmail.com) jika tidak ada absen/laporan
+  const staffOnly = allUsers.filter((u) => {
+    const email = getEmail(u);
+    if (email === PRIMARY_SPV_EMAIL || LEADER_EMAILS.includes(email)) return false;
+    if (EXCLUDED_SPV_EMAILS.includes(email)) {
+      const hasAtt = !!spvAttendanceMap[u.uid];
+      const hasRep = spvReportsList.some((r) => r.uid === u.uid);
+      return hasAtt || hasRep;
+    }
+    return true;
+  });
+
+  // Hitung KPI dari akun aktif (SPV + Leader terdaftar + Personil CS)
+  const countedUsers = [
+    ...(spvAcc ? [spvAcc] : []),
+    ...(leaderAcc ? [leaderAcc] : []),
+    ...staffOnly
+  ];
+  const presentCount = countedUsers.filter((u) => !!spvAttendanceMap[u.uid]).length;
+  document.getElementById("kpiTotalStaff").textContent = countedUsers.length;
   document.getElementById("kpiPresentStaff").textContent = presentCount;
-  document.getElementById("kpiAbsentStaff").textContent = Math.max(0, allStaff.length - presentCount);
+  document.getElementById("kpiAbsentStaff").textContent = Math.max(0, countedUsers.length - presentCount);
   document.getElementById("kpiTotalReports").textContent = spvReportsList.length;
 
-  const filtered = allStaff.filter((u) => {
+  // Render blok Profil SPV & Leader
+  const leadershipGrid = document.getElementById("spvLeadershipGrid");
+  if (leadershipGrid) {
+    const cards = [];
+    if (spvAcc) {
+      cards.push(buildStaffCardHtml(spvAcc, "Supervisor (SPV)"));
+    }
+    if (leaderAcc) {
+      cards.push(buildStaffCardHtml(leaderAcc, "Leader CS"));
+    } else {
+      cards.push(`
+        <div class="staff-card leadership-placeholder">
+          <div class="staff-card-top">
+            <img src="${escapeHtml(getFallbackAvatar("Leader CS"))}" alt="Leader CS" />
+            <div>
+              <div class="staff-name">Leader CS</div>
+              <div class="staff-sub">khusnuladim4@gmail.com • Belum login pertama</div>
+            </div>
+          </div>
+          <div class="staff-badges">
+            <span class="pill-belum">Menunggu akun login</span>
+          </div>
+        </div>
+      `);
+    }
+    leadershipGrid.innerHTML = cards.join("");
+  }
+
+  // Render daftar Personil CS sesuai kata kunci pencarian
+  const filtered = staffOnly.filter((u) => {
     if (!keyword) return true;
     return (
       (u.name || "").toLowerCase().includes(keyword) ||
@@ -2287,35 +2432,7 @@ function renderSpvStaffGrid() {
     return;
   }
 
-  grid.innerHTML = filtered
-    .map((u) => {
-      const att = spvAttendanceMap[u.uid];
-      const userReports = spvReportsList.filter((r) => r.uid === u.uid);
-      const isSelected = selectedDetailUid === u.uid;
-      const avatarSrc = getSafeAvatar(u.photoUrl, u.name);
-      const fallbackSrc = getFallbackAvatar(u.name);
-
-      return `
-        <div class="staff-card ${isSelected ? "selected" : ""}" onclick="window.selectStaffForDetail('${u.uid}')">
-          <div class="staff-card-top">
-            <img src="${escapeHtml(avatarSrc)}" onerror="this.src='${escapeHtml(fallbackSrc)}'" alt="${escapeHtml(u.name)}" />
-            <div>
-              <div class="staff-name">${escapeHtml(u.name)}</div>
-              <div class="staff-sub">${escapeHtml(u.shift || "-")} • ${escapeHtml(u.zone || "-")}</div>
-            </div>
-          </div>
-          <div class="staff-badges">
-            ${
-              att
-                ? `<span class="pill-hadir">✓ Masuk ${escapeHtml(att.clockInTime)} WIB</span>`
-                : `<span class="pill-belum">✕ Belum Absen</span>`
-            }
-            <span class="pill-count">📸 ${userReports.length} Laporan</span>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
+  grid.innerHTML = filtered.map((u) => buildStaffCardHtml(u)).join("");
 }
 
 window.selectStaffForDetail = (uid) => {
@@ -2349,7 +2466,14 @@ function openSpvPersonDetail(uid) {
   detailAvatar.src = getSafeAvatar(user.photoUrl, user.name);
 
   document.getElementById("detailName").textContent = user.name;
-  document.getElementById("detailShiftBadge").textContent = user.shift || "Personil";
+  const detailEmail = (user.email || "").toLowerCase().trim();
+  const detailShiftLabel =
+    detailEmail === PRIMARY_SPV_EMAIL
+      ? "Supervisor (SPV)"
+      : (LEADER_EMAILS.includes(detailEmail)
+          ? "Leader CS"
+          : (user.shift === "Supervisor (SPV)" ? "Personil CS" : (user.shift || "Personil")));
+  document.getElementById("detailShiftBadge").textContent = detailShiftLabel;
   document.getElementById("detailMeta").textContent = `Zona: ${user.zone || "-"} • ${user.email || "-"}`;
   document.getElementById("detailAttendancePill").textContent = att
     ? `✅ Absen Masuk: Pukul ${att.clockInTime} WIB`
@@ -2393,9 +2517,12 @@ function openProfileModal() {
   modalAvatar.src = getSafeAvatar(currentProfile.photoUrl || currentUser.photoURL, currentProfile.name);
   document.getElementById("profNameInput").value = currentProfile.name || "";
 
-  let initialShift = currentProfile.shift || "Pagi (06:00 - 14:00)";
+  let initialShift = currentProfile.shift || (isLeaderUser ? "Leader" : "Pagi (06:00 - 14:00)");
   if (!isSpvUser && initialShift === "Supervisor (SPV)") {
-    initialShift = "Pagi (06:00 - 14:00)";
+    initialShift = isLeaderUser ? "Leader" : "Pagi (06:00 - 14:00)";
+  }
+  if (!isLeaderUser && initialShift === "Leader") {
+    initialShift = isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)";
   }
   document.getElementById("profShiftSelect").value = initialShift;
   document.getElementById("profZoneInput").value = currentProfile.zone || "";
@@ -2451,16 +2578,19 @@ document.getElementById("btnSaveProfile").addEventListener("click", async () => 
 
     let chosenShift = document.getElementById("profShiftSelect").value;
     if (!isSpvUser && (chosenShift === "Supervisor (SPV)" || !chosenShift)) {
-      chosenShift = "Pagi (06:00 - 14:00)";
+      chosenShift = isLeaderUser ? "Leader" : "Pagi (06:00 - 14:00)";
+    }
+    if (!isLeaderUser && chosenShift === "Leader") {
+      chosenShift = isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)";
     }
 
     const updates = {
       name: name,
       shift: chosenShift,
-      zone: document.getElementById("profZoneInput").value.trim() || "Area Umum",
+      zone: document.getElementById("profZoneInput").value.trim() || (isLeaderUser ? "Koordinasi Lapangan" : "Area Umum"),
       whatsapp: document.getElementById("profWaInput").value.trim(),
       photoUrl: finalPhotoUrl,
-      role: isSpvUser ? "spv" : "staff"
+      role: isSpvUser ? "spv" : (isLeaderUser ? "leader" : "staff")
     };
 
     await setDoc(doc(db, "users", currentUser.uid), updates, { merge: true });
@@ -2488,11 +2618,14 @@ document.getElementById("btnSaveSystemConfig").addEventListener("click", async (
   const btn = document.getElementById("btnSaveSystemConfig");
   const gasUrl = document.getElementById("cfgGasUrl").value.trim();
   const driveFolderUrl = document.getElementById("cfgDriveFolder").value.trim();
-  const spvEmails = document
-    .getElementById("cfgSpvEmails")
-    .value.split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
+  const spvEmails = sanitizeSpvEmails(
+    document
+      .getElementById("cfgSpvEmails")
+      .value.split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  document.getElementById("cfgSpvEmails").value = spvEmails.join(", ");
 
   btn.disabled = true;
   feedback.style.color = "#0f766e";

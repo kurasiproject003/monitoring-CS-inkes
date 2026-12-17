@@ -6,7 +6,7 @@
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <link rel="icon" type="image/webp" href="logo-CS-INHOUSE.webp" />
   <link rel="apple-touch-icon" href="logo-CS-INHOUSE.webp" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=20261217b" />
   <style>
     .hidden { display: none !important; }
 
@@ -319,6 +319,10 @@
           <span class="nav-icon">🏠</span>
           <span>Dasbor</span>
         </button>
+        <button type="button" class="nav-tab" data-view="viewJadwal" id="tabJadwal">
+          <span class="nav-icon">📋</span>
+          <span>Sesi Jadwal Kerja</span>
+        </button>
         <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSpv" id="tabSpv">
           <span class="nav-icon">👥</span>
           <span>Monitoring Tim (SPV)</span>
@@ -365,7 +369,28 @@
             <div class="reminder-label">JADWAL RUTIN AKTIF SAAT INI</div>
             <h3 id="activeSessionTitle">Memeriksa jadwal...</h3>
             <p id="activeSessionDesc">Menyesuaikan dengan jam operasional CS In-House.</p>
+            <button type="button" id="btnJumpToJadwal" class="btn-secondary btn-sm" style="margin-top:8px;">📋 Buka Sesi Jadwal Kerja →</button>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header-row">
+            <div>
+              <h3>🗂️ Laporan Saya Hari Ini</h3>
+              <p class="muted-text">Daftar foto, video, dan keterangan yang sudah Anda kirim hari ini.</p>
+            </div>
+            <span id="myReportCountBadge" class="badge-teal">0 Laporan</span>
+          </div>
+          <div id="myReportsList" class="timeline-list">
+            <div class="empty-state">Belum ada laporan dikirim hari ini.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1B: LEMBAR SESI JADWAL KERJA & KIRIM LAPORAN -->
+      <section id="viewJadwal" class="view-pane hidden" style="display:none;">
+        <div style="margin-bottom:10px;">
+          <button type="button" id="btnBackFromJadwal" class="btn-outline-sm">← Kembali ke Dasbor</button>
         </div>
 
         <!-- KARTU TERPADU: KIRIM BUKTI LAPORAN (PRIORITAS FOTO + OPSI VIDEO LIVE) -->
@@ -431,19 +456,6 @@
           </div>
           <div id="submitProgressText" class="status-feedback"></div>
         </div>
-
-        <div class="card">
-          <div class="card-header-row">
-            <div>
-              <h3>🗂️ Laporan Saya Hari Ini</h3>
-              <p class="muted-text">Daftar foto, video, dan keterangan yang sudah Anda kirim hari ini.</p>
-            </div>
-            <span id="myReportCountBadge" class="badge-teal">0 Laporan</span>
-          </div>
-          <div id="myReportsList" class="timeline-list">
-            <div class="empty-state">Belum ada laporan dikirim hari ini.</div>
-          </div>
-        </div>
       </section>
 
       <!-- VIEW 2: DASHBOARD MONITORING SPV -->
@@ -488,6 +500,18 @@
           </div>
         </div>
 
+        <div class="leadership-section">
+          <div class="section-subtitle-row">
+            <h4>Profil SPV &amp; Leader</h4>
+          </div>
+          <div id="spvLeadershipGrid" class="staff-grid leadership-grid">
+            <div class="empty-state">Memuat profil SPV &amp; Leader...</div>
+          </div>
+        </div>
+
+        <div class="section-subtitle-row">
+          <h4>Daftar Personil CS</h4>
+        </div>
         <div id="spvStaffGrid" class="staff-grid">
           <div class="empty-state">Memuat data personil...</div>
         </div>
@@ -540,7 +564,7 @@
 
           <div class="form-group" style="margin-top:12px;">
             <label for="cfgSpvEmails">Daftar Email dengan Akses SPV (pisahkan dengan koma)</label>
-            <input type="text" id="cfgSpvEmails" placeholder="khusnuladim3@gmail.com, spv2@gmail.com" />
+            <input type="text" id="cfgSpvEmails" placeholder="khusnuladim3@gmail.com" />
           </div>
 
           <div class="form-actions">
@@ -664,6 +688,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=20261217b"></script>
 </body>
 </html>

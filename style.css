@@ -1074,3 +1074,47 @@ textarea:focus {
     height: 180px;
   }
 }
+
+/* ==================== PERAPIAN HEADER HP & PROFIL SPV/LEADER ==================== */
+.topbar-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.brand-box {
+  flex: 1;
+  min-width: 0;
+}
+
+.brand-box > div {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.reminder-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.section-subtitle-row {
+  margin: 12px 0 8px;
+}
+
+.section-subtitle-row h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary-dark);
+}
+
+.leadership-placeholder {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.85;
+}
+
+.leadership-placeholder:hover {
+  transform: none;
+  border-color: var(--border);
+}

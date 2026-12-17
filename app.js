@@ -53,8 +53,7 @@ function sanitizeSpvEmails(list) {
 const CAMPUS_ADDRESS =
   "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
-const VIDEO_CAMERA_APP_URL =
-  "https://kurasiproject003.github.io/video-recording-/";
+const VIDEO_CAMERA_APP_URL = "./kamera.html";
 
 // =========================================================================
 // 2. DATA JADWAL RUTIN (Panduan Kerja Workday CS In-House)
@@ -192,10 +191,11 @@ if ("serviceWorker" in navigator) {
 
 function openVideoCameraApp() {
   const areaVal = (document.getElementById("reportAreaInput")?.value || "").trim();
-  const targetUrl = areaVal
-    ? `${VIDEO_CAMERA_APP_URL}?area=${encodeURIComponent(areaVal)}`
-    : VIDEO_CAMERA_APP_URL;
-  window.open(targetUrl, "_blank", "noopener,noreferrer");
+  const qs = new URLSearchParams();
+  if (areaVal) qs.set("area", areaVal);
+  qs.set("from", "index");
+  qs.set("mode", "video");
+  window.location.href = `${VIDEO_CAMERA_APP_URL}?${qs.toString()}`;
 }
 
 function openQuickPhotoReportApp() {

@@ -38,8 +38,7 @@ const DEFAULT_SPV_EMAILS = [
 const CAMPUS_ADDRESS =
   "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
-const VIDEO_CAMERA_APP_URL =
-  "https://kurasiproject003.github.io/video-recording-/";
+const VIDEO_CAMERA_APP_URL = "./kamera.html";
 
 const UPLOADED_HASH_KEY_PREFIX = "cs_inkes_uploaded_drive_v1_";
 const MAX_HASH_HISTORY_DAYS = 3;
@@ -215,8 +214,11 @@ function openQrVideoCameraApp() {
     document.getElementById("qrAreaInput")?.focus();
     return;
   }
-  const targetUrl = `${VIDEO_CAMERA_APP_URL}?area=${encodeURIComponent(areaVal)}`;
-  window.open(targetUrl, "_blank", "noopener,noreferrer");
+  const qs = new URLSearchParams();
+  qs.set("area", areaVal);
+  qs.set("from", "lapor");
+  qs.set("mode", "video");
+  window.location.href = `${VIDEO_CAMERA_APP_URL}?${qs.toString()}`;
 }
 
 const btnQrVideoCam = document.getElementById("btnQrVideoCam");

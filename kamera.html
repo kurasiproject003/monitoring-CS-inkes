@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b6b5d" />
+  <title>Kamera Laporan Foto &amp; Video — CS In-House InKes WDH</title>
+  <link rel="icon" type="image/webp" href="./logo-INKES.webp" />
+  <link rel="stylesheet" href="./kamera.css?v=20261217-1" />
+</head>
+<body>
+  <div class="cam-app" id="camApp">
+    <!-- Video sumber kamera (disembunyikan, digambar ke canvas live) -->
+    <video id="cameraVideo" playsinline autoplay muted></video>
+
+    <!-- Canvas live watermark (satu sumber identik untuk preview, foto, & rekaman video) -->
+    <canvas id="liveCanvas"></canvas>
+
+    <!-- HUD Atas -->
+    <header class="cam-topbar">
+      <div class="cam-topbar-left">
+        <button type="button" class="icon-btn" id="btnBack" title="Kembali ke Web Monitoring" aria-label="Kembali">
+          &#8592;
+        </button>
+        <div class="status-pill" id="recIndicator" hidden>
+          <span class="rec-dot"></span>
+          <span id="recTimer">00:00</span>
+        </div>
+        <div class="conn-pill" id="connPill">Memuat...</div>
+      </div>
+
+      <div class="cam-topbar-right">
+        <button type="button" class="icon-btn" id="btnMic" title="Mikrofon Video" aria-label="Toggle Mikrofon">
+          🎤
+        </button>
+        <button type="button" class="icon-btn" id="btnTorch" title="Flash / Senter" aria-label="Toggle Flash" hidden>
+          🔦
+        </button>
+        <button type="button" class="icon-btn" id="btnSwitchCam" title="Ganti Kamera Depan/Belakang" aria-label="Ganti Kamera">
+          🔄
+        </button>
+      </div>
+    </header>
+
+    <!-- Banner Peringatan Ringan (izin kamera / login / config) -->
+    <div class="cam-banner" id="camBanner" hidden></div>
+
+    <!-- Tombol Edit Area & Info Cepat -->
+    <div class="cam-area-bar" id="areaBar">
+      <button type="button" class="area-chip" id="btnEditArea">
+        <span class="area-label">Area:</span>
+        <span id="areaChipText">SEMUA AREA</span>
+        <span class="area-edit">✎</span>
+      </button>
+      <div class="code-chip" id="codeChip" title="Kode Keaslian aktif">WDH-...</div>
+    </div>
+
+    <!-- Panel Kontrol Bawah -->
+    <footer class="cam-controls">
+      <div class="mode-switch" role="tablist" aria-label="Mode Kamera">
+        <button type="button" class="mode-btn active" id="modePhoto" data-mode="photo" role="tab" aria-selected="true">
+          FOTO
+        </button>
+        <button type="button" class="mode-btn" id="modeVideo" data-mode="video" role="tab" aria-selected="false">
+          VIDEO
+        </button>
+      </div>
+
+      <div class="shutter-row">
+        <button type="button" class="side-action-btn" id="btnOrientation" title="Ganti Rasio Potret / Lanskap">
+          <span id="orientationLabel">9:16</span>
+        </button>
+
+        <button type="button" class="shutter-btn" id="btnShutter" aria-label="Ambil Foto">
+          <span class="shutter-inner" id="shutterInner"></span>
+        </button>
+
+        <button type="button" class="side-action-btn" id="btnNoteToggle" title="Catatan Tambahan">
+          <span>Catatan</span>
+        </button>
+      </div>
+
+      <p class="cam-hint" id="camHint">Ketuk tombol putih untuk mengambil foto ber-watermark</p>
+    </footer>
+
+    <!-- Overlay Loading Kamera -->
+    <div class="cam-loading" id="camLoading">
+      <div class="spinner"></div>
+      <p id="camLoadingText">Menyiapkan kamera &amp; logo watermark...</p>
+    </div>
+
+    <!-- Modal Ubah Area & Catatan -->
+    <div class="modal-backdrop" id="metaModal" hidden>
+      <div class="modal-card">
+        <h3>Pengaturan Laporan</h3>
+        <label class="field-label" for="inputArea">Area / Lokasi Pekerjaan</label>
+        <input type="text" id="inputArea" class="field-input" placeholder="Contoh: Gedung A - Toilet Lt 2" maxlength="100" />
+
+        <label class="field-label" for="inputPerson">Nama Personil</label>
+        <input type="text" id="inputPerson" class="field-input" placeholder="Otomatis dari akun login" maxlength="80" />
+
+        <label class="field-label" for="inputNote">Catatan Tambahan (Opsional)</label>
+        <textarea id="inputNote" class="field-input" rows="2" placeholder="Contoh: Pembersihan panel &amp; lantai selesai"></textarea>
+
+        <label class="check-row">
+          <input type="checkbox" id="chkVideoSeconds" checked />
+          <span>Tampilkan detik berjalan pada watermark video (HH:mm:ss WIB)</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btnMetaCancel">Batal</button>
+          <button type="button" class="btn-primary" id="btnMetaSave">Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Preview & Kirim Hasil Foto / Video -->
+    <div class="modal-backdrop" id="previewModal" hidden>
+      <div class="modal-card preview-card">
+        <div class="preview-header">
+          <h3 id="previewTitle">Pratinjau Bukti</h3>
+          <span class="badge-code" id="previewCode">WDH-...</span>
+        </div>
+
+        <div class="preview-media-wrap">
+          <img id="previewImg" alt="Pratinjau foto ber-watermark" hidden />
+          <video id="previewVideo" controls playsinline hidden></video>
+        </div>
+
+        <div class="preview-meta" id="previewMeta"></div>
+
+        <label class="field-label" for="previewNote">Catatan Laporan (opsional)</label>
+        <input type="text" id="previewNote" class="field-input" placeholder="Tambahkan keterangan singkat..." maxlength="200" />
+
+        <div class="upload-status" id="uploadStatus" hidden></div>
+
+        <div class="modal-actions preview-actions">
+          <button type="button" class="btn-secondary" id="btnRetake">Ulangi</button>
+          <button type="button" class="btn-outline" id="btnDownloadLocal">Simpan HP</button>
+          <button type="button" class="btn-primary" id="btnUploadDrive">Kirim Laporan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK (sama dengan project monitoring-db057) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+  <!-- Opsional: letakkan firebase-config.js (salin dari app.js web induk) agar config terpusat -->
+  <script src="./firebase-config.js?v=20261217-1"></script>
+
+  <!-- Renderer Watermark Tunggal & Logika Kamera -->
+  <script src="./watermark.js?v=20261217-1"></script>
+  <script src="./kamera.js?v=20261217-1"></script>
+</body>
+</html>

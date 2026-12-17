@@ -34,10 +34,28 @@ function doPost(e) {
       return jsonResponse({ status: 'error', message: 'Data file kosong.' });
     }
 
-    const mimeType = data.mimeType || 'image/jpeg';
-    const isZip = mimeType === 'application/zip' || String(data.fileName || '').toLowerCase().endsWith('.zip');
-    const defaultExt = isZip ? '.zip' : '.jpg';
-    const fileName = sanitizeName(data.fileName || ('bukti_' + new Date().getTime() + defaultExt));
+    const rawName = String(data.fileName || '').trim();
+    const rawMime = String(data.mimeType || '').toLowerCase().trim();
+
+    const isZip =
+      rawMime.indexOf('zip') !== -1 ||
+      /\.zip$/i.test(rawName);
+    const isVideo =
+      !isZip && (
+        rawMime.indexOf('video/') === 0 ||
+        /\.(webm|mp4|mov|mkv|3gp)$/i.test(rawName)
+      );
+
+    const defaultExt = isZip
+      ? '.zip'
+      : (isVideo ? (rawMime.indexOf('mp4') !== -1 ? '.mp4' : '.webm') : '.jpg');
+    const mimeType = rawMime || (
+      isZip
+        ? 'application/zip'
+        : (isVideo ? (/\.mp4$/i.test(rawName) ? 'video/mp4' : 'video/webm') : 'image/jpeg')
+    );
+    const prefix = isZip ? 'arsip_' : (isVideo ? 'video_' : 'bukti_');
+    const fileName = sanitizeName(rawName || (prefix + new Date().getTime() + defaultExt));
 
     const bytes = Utilities.base64Decode(base64Str);
     const blob = Utilities.newBlob(bytes, mimeType, fileName);
@@ -46,13 +64,18 @@ function doPost(e) {
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     const fileId = file.getId();
-    const sizeParam = data.isProfilePhoto ? 'w400' : 'w1200';
-    const imageUrl = isZip ? '' : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
+    const sizeParam = data.isProfilePhoto ? 'w400' : (isVideo ? 'w640' : 'w1200');
+    const thumbnailUrl = isZip ? '' : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
+    const imageUrl = isZip ? '' : thumbnailUrl;
 
     return jsonResponse({
       status: 'success',
       fileId: fileId,
+      isVideo: isVideo,
+      mimeType: mimeType,
+      fileName: fileName,
       imageUrl: imageUrl,
+      thumbnailUrl: thumbnailUrl,
       driveUrl: file.getUrl(),
       folderPath: targetFolder.getName()
     });

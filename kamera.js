@@ -2,6 +2,9 @@
  * kamera.js — Modul Kamera Foto & Video Terpadu untuk monitoring-CS-inkes
  *
  * Fitur & kontrak integrasi yang dijaga:
+ *  - Mode FOTO memakai kamera bawaan HP (<input type="file" capture="environment">)
+ *    tanpa crop/zoom WebRTC, lalu distempel watermark sesuai rasio asli foto.
+ *  - Mode VIDEO tetap memakai kamera live canvas (MediaRecorder + WebRTC).
  *  - Satu template watermark identik (window.WdhWatermark.draw) untuk FOTO & VIDEO
  *    (Logo CS-InKes di kanan atas sebelah kiri tulisan CS-INKES WDH,
  *     Logo InKes WDH di kiri header kartu, Logo K3 di kanan header kartu).
@@ -25,6 +28,12 @@
     return;
   }
 
+  // Konfigurasi foto kamera bawaan HP (rasio asli penuh, tanpa crop/zoom)
+  var MAX_PHOTO_DIM = 1440;
+  var PHOTO_JPEG_QUALITY = 0.86;
+  var DRAFT_STORAGE_KEY = "wdh_kamera_draft_v1";
+  var DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
+
   // Konfigurasi batas rekaman video agar aman diunggah base64 lewat Google Apps Script
   var MAX_VIDEO_SECONDS = 60;
   var SOFT_MAX_VIDEO_MB = 20;
@@ -47,14 +56,18 @@
     includeVideoSeconds: true,
     area: initialArea || "SEMUA AREA",
     personName: "Personil",
+    personNameCustom: false,
     note: "",
     currentCode: WM.generateVerifyCode(new Date()),
     capturedAtDate: null,
     isRecording: false,
+    isProcessingNativePhoto: false,
     recordStartMs: 0,
     recordDurationSec: 0,
     logos: { inkes: null, k3: null, csInkes: null },
+    logosPromise: null,
     stream: null,
+    cameraSessionId: 0,
     mediaRecorder: null,
     recordedChunks: [],
     activeMimeType: "video/webm",
@@ -66,6 +79,8 @@
     capturedObjectUrl: null,
     capturedFileName: "",
     capturedMimeType: "image/jpeg",
+    capturedWidth: 0,
+    capturedHeight: 0,
     capturedCode: "",
     capturedParts: null,
     // Firebase
@@ -81,6 +96,9 @@
   var el = {
     video: document.getElementById("cameraVideo"),
     canvas: document.getElementById("liveCanvas"),
+    nativePhotoInput: document.getElementById("nativePhotoInput"),
+    nativePhotoStage: document.getElementById("nativePhotoStage"),
+    btnNativePhotoLaunch: document.getElementById("btnNativePhotoLaunch"),
     loading: document.getElementById("camLoading"),
     loadingText: document.getElementById("camLoadingText"),
     banner: document.getElementById("camBanner"),
@@ -186,26 +204,108 @@
     });
   }
 
+  function saveDraft() {
+    try {
+      var payload = {
+        sourceUrlArea: initialArea,
+        area: state.area,
+        personName: state.personName,
+        personNameCustom: Boolean(state.personNameCustom),
+        note: state.note,
+        includeVideoSeconds: Boolean(state.includeVideoSeconds),
+        savedAt: Date.now(),
+      };
+      window.sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+  }
+
+  function restoreDraft() {
+    try {
+      var raw = window.sessionStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      var draft = JSON.parse(raw);
+      if (!draft || typeof draft.savedAt !== "number") return;
+      if (Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS) {
+        window.sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+        return;
+      }
+      var sameUrlContext = !initialArea || draft.sourceUrlArea === initialArea;
+      if (sameUrlContext && draft.area) {
+        state.area = String(draft.area).trim() || state.area;
+      }
+      if (sameUrlContext && typeof draft.note === "string") {
+        state.note = draft.note;
+      }
+      if (typeof draft.includeVideoSeconds === "boolean") {
+        state.includeVideoSeconds = draft.includeVideoSeconds;
+      }
+      if (draft.personNameCustom && draft.personName) {
+        state.personName = String(draft.personName).trim() || state.personName;
+        state.personNameCustom = true;
+      }
+    } catch (e) {}
+  }
+
   function refreshChips() {
     el.areaChipText.textContent = state.area || "SEMUA AREA";
     el.codeChip.textContent = state.currentCode;
-    el.orientationLabel.textContent = state.aspect === "portrait" ? "9:16" : "16:9";
+    el.orientationLabel.textContent =
+      state.mode === "photo" ? "ASLI" : state.aspect === "portrait" ? "9:16" : "16:9";
   }
 
-  function setMode(newMode) {
-    if (state.isRecording) return;
+  function setMode(newMode, opts) {
+    opts = opts || {};
+    if (state.isRecording || state.isProcessingNativePhoto) return;
     state.mode = newMode === "video" ? "video" : "photo";
     var isVideo = state.mode === "video";
+
     el.modePhoto.classList.toggle("active", !isVideo);
     el.modePhoto.setAttribute("aria-selected", String(!isVideo));
     el.modeVideo.classList.toggle("active", isVideo);
     el.modeVideo.setAttribute("aria-selected", String(isVideo));
     el.btnShutter.classList.toggle("video-mode", isVideo);
-    el.btnShutter.setAttribute("aria-label", isVideo ? "Mulai Rekam Video" : "Ambil Foto");
+    el.btnShutter.setAttribute("aria-label", isVideo ? "Mulai Rekam Video" : "Buka Kamera HP untuk Foto");
+
+    el.nativePhotoStage.hidden = isVideo;
+    el.canvas.hidden = !isVideo;
     el.btnMic.style.display = isVideo ? "inline-flex" : "none";
-    el.camHint.textContent = isVideo
-      ? "Ketuk tombol merah untuk mulai merekam video ber-watermark (maks. " + MAX_VIDEO_SECONDS + " dtk)"
-      : "Ketuk tombol putih untuk mengambil foto ber-watermark";
+    el.btnSwitchCam.style.display = isVideo ? "inline-flex" : "none";
+
+    if (isVideo) {
+      el.btnOrientation.disabled = false;
+      el.btnOrientation.classList.remove("is-native-ratio");
+      el.btnOrientation.title = "Ganti Rasio Potret / Lanskap";
+      el.camHint.textContent =
+        "Ketuk tombol merah untuk mulai merekam video ber-watermark (maks. " + MAX_VIDEO_SECONDS + " dtk)";
+      syncCanvasSize();
+      refreshChips();
+      if (!opts.skipCameraStart && !state.stream) {
+        startCamera();
+      }
+    } else {
+      stopRenderLoop();
+      stopCameraStream();
+      el.loading.hidden = true;
+      el.btnTorch.hidden = true;
+      el.btnOrientation.disabled = true;
+      el.btnOrientation.classList.add("is-native-ratio");
+      el.btnOrientation.title = "Rasio mengikuti foto asli kamera bawaan HP";
+      el.camHint.textContent =
+        "Ketuk tombol putih untuk membuka kamera bawaan HP (rasio asli, tanpa crop/zoom)";
+      refreshChips();
+      showBanner("", false);
+      if (state.fbReady && !state.user) {
+        showBanner(
+          "Anda belum login di Web Monitoring Utama. Hasil tetap bisa diunduh ke HP, atau login dulu agar otomatis terkirim ke Drive & Dashboard.",
+          false
+        );
+      } else if (state.fbReady && state.user && (!state.settings || !state.settings.gasUrl)) {
+        showBanner(
+          "Pengaturan gasUrl pada settings/general belum terbaca. Pastikan SPV sudah mengatur link Apps Script Drive.",
+          false
+        );
+      }
+    }
   }
 
   function syncCanvasSize() {
@@ -280,10 +380,10 @@
 
         if (userSnap.exists) {
           state.userProfile = userSnap.data() || {};
-          if (state.userProfile.name) {
+          if (!state.personNameCustom && state.userProfile.name) {
             state.personName = state.userProfile.name;
           }
-        } else {
+        } else if (!state.personNameCustom) {
           state.personName = user.displayName || user.email || "Personil";
         }
 
@@ -311,6 +411,7 @@
   // Kamera & MediaStream
   // ---------------------------------------------------------------------------
   function stopCameraStream() {
+    state.cameraSessionId += 1;
     if (state.stream) {
       state.stream.getTracks().forEach(function (t) {
         try {
@@ -319,6 +420,7 @@
       });
       state.stream = null;
     }
+    el.video.srcObject = null;
     state.torchOn = false;
     el.btnTorch.classList.remove("active");
     el.btnTorch.hidden = true;
@@ -343,7 +445,9 @@
   }
 
   function startCamera() {
+    if (state.mode !== "video") return Promise.resolve();
     stopCameraStream();
+    var sessionId = state.cameraSessionId;
     el.loading.hidden = false;
     el.loadingText.textContent = "Membuka kamera " + (state.facingMode === "user" ? "depan" : "belakang") + "...";
 
@@ -385,16 +489,28 @@
         throw err;
       })
       .then(function (stream) {
+        if (sessionId !== state.cameraSessionId || state.mode !== "video") {
+          stream.getTracks().forEach(function (t) {
+            try {
+              t.stop();
+            } catch (e) {}
+          });
+          return false;
+        }
         state.stream = stream;
         el.video.srcObject = stream;
-        return el.video.play();
+        return el.video.play().then(function () {
+          return true;
+        });
       })
-      .then(function () {
+      .then(function (active) {
+        if (!active || sessionId !== state.cameraSessionId || state.mode !== "video") return;
         updateTorchAvailability();
         el.loading.hidden = true;
         startRenderLoop();
       })
       .catch(function (err) {
+        if (sessionId !== state.cameraSessionId || state.mode !== "video") return;
         el.loading.hidden = true;
         console.error("Gagal membuka kamera:", err);
         showBanner(
@@ -431,16 +547,27 @@
       ctx.fillRect(0, 0, cw, ch);
     }
 
-    var showSeconds = state.mode === "video" && state.includeVideoSeconds;
+    var showSeconds = Boolean(state.includeVideoSeconds);
     var meta = buildCurrentMeta(new Date(), showSeconds);
     WM.draw(ctx, cw, ch, meta, state.logos);
   }
 
+  function stopRenderLoop() {
+    if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
+    if (state.fallbackTimer) {
+      clearInterval(state.fallbackTimer);
+      state.fallbackTimer = null;
+    }
+  }
+
   function startRenderLoop() {
-    if (state.rafId) cancelAnimationFrame(state.rafId);
-    if (state.fallbackTimer) clearInterval(state.fallbackTimer);
+    stopRenderLoop();
 
     function tick() {
+      if (state.mode !== "video") return;
       renderFrame();
       state.rafId = requestAnimationFrame(tick);
     }
@@ -481,60 +608,180 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Ambil FOTO
+  // Ambil FOTO lewat Kamera Bawaan HP (rasio asli penuh, tanpa crop/zoom)
   // ---------------------------------------------------------------------------
-  function takePhoto() {
-    var now = new Date();
-    var parts = WM.getJakartaParts(now);
-    var code = state.currentCode;
+  function openNativeCamera() {
+    if (state.isProcessingNativePhoto || state.isRecording) return;
+    stopRenderLoop();
+    stopCameraStream();
+    saveDraft();
+    el.nativePhotoInput.value = "";
+    el.nativePhotoInput.click();
+  }
 
-    // Pastikan frame foto memakai timestamp persis saat dijepret (format foto HH:mm WIB)
-    var cw = el.canvas.width;
-    var ch = el.canvas.height;
-    var snapCanvas = document.createElement("canvas");
-    snapCanvas.width = cw;
-    snapCanvas.height = ch;
-    var sctx = snapCanvas.getContext("2d", { alpha: false });
+  function loadPhotoViaImage(file) {
+    return new Promise(function (resolve, reject) {
+      var objUrl = URL.createObjectURL(file);
+      var img = new Image();
+      img.decoding = "async";
+      img.onload = function () {
+        resolve({
+          source: img,
+          width: img.naturalWidth || img.width,
+          height: img.naturalHeight || img.height,
+          cleanup: function () {
+            URL.revokeObjectURL(objUrl);
+          },
+        });
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error("File foto tidak dapat dibaca oleh browser."));
+      };
+      img.src = objUrl;
+    });
+  }
 
-    WM.drawMediaCover(sctx, el.video, cw, ch, state.facingMode === "user");
-    WM.draw(
-      sctx,
-      cw,
-      ch,
-      {
-        waktuText: parts.waktuPhoto,
-        personilText: state.personName + " • " + (state.area || "SEMUA AREA"),
-        alamatText: WM.DEFAULT_ADDRESS,
-        kodeAsli: code,
-        topRightLogoBackdrop: true,
-      },
-      state.logos
-    );
+  function loadPhotoSource(file) {
+    if (typeof window.createImageBitmap === "function") {
+      try {
+        return window
+          .createImageBitmap(file, { imageOrientation: "from-image" })
+          .then(function (bitmap) {
+            return {
+              source: bitmap,
+              width: bitmap.width,
+              height: bitmap.height,
+              cleanup: function () {
+                try {
+                  if (typeof bitmap.close === "function") bitmap.close();
+                } catch (e) {}
+              },
+            };
+          })
+          .catch(function () {
+            return loadPhotoViaImage(file);
+          });
+      } catch (e) {
+        return loadPhotoViaImage(file);
+      }
+    }
+    return loadPhotoViaImage(file);
+  }
 
-    snapCanvas.toBlob(
-      function (blob) {
-        if (!blob) {
-          showBanner("Gagal mengambil gambar dari kamera.", true);
-          return;
+  function handleNativePhotoFile(file) {
+    if (!file || state.isProcessingNativePhoto) return;
+
+    var looksLikeImage =
+      (file.type && file.type.indexOf("image/") === 0) ||
+      /\.(jpe?g|png|webp|heic|heif|bmp)$/i.test(file.name || "");
+    if (!looksLikeImage) {
+      showBanner("File yang dikembalikan bukan gambar valid. Silakan ambil foto ulang.", true);
+      return;
+    }
+
+    state.isProcessingNativePhoto = true;
+    el.loading.hidden = false;
+    el.loadingText.textContent = "Memproses foto & memasang watermark InKes WDH...";
+    showBanner("", false);
+
+    var loaded = null;
+    var logosReady = state.logosPromise || Promise.resolve(state.logos);
+
+    Promise.all([loadPhotoSource(file), logosReady])
+      .then(function (results) {
+        loaded = results[0];
+        var logos = results[1] || state.logos;
+        var srcW = loaded.width;
+        var srcH = loaded.height;
+        if (!srcW || !srcH) {
+          throw new Error("Dimensi foto tidak valid.");
         }
+
+        // Pertahankan rasio asli penuh kamera HP (tanpa crop/zoom & tanpa mirror paksa)
+        var scale = Math.min(1, MAX_PHOTO_DIM / Math.max(srcW, srcH));
+        var destW = Math.max(1, Math.round(srcW * scale));
+        var destH = Math.max(1, Math.round(srcH * scale));
+
+        var now = new Date();
+        var parts = WM.getJakartaParts(now);
+        var code = state.currentCode;
+
+        var snapCanvas = document.createElement("canvas");
+        snapCanvas.width = destW;
+        snapCanvas.height = destH;
+        var sctx = snapCanvas.getContext("2d", { alpha: false });
+        sctx.fillStyle = "#000000";
+        sctx.fillRect(0, 0, destW, destH);
+        sctx.drawImage(loaded.source, 0, 0, destW, destH);
+
+        loaded.cleanup();
+        loaded = null;
+
+        WM.draw(
+          sctx,
+          destW,
+          destH,
+          {
+            waktuText: parts.waktuPhoto,
+            personilText: state.personName + " • " + (state.area || "SEMUA AREA"),
+            alamatText: WM.DEFAULT_ADDRESS,
+            kodeAsli: code,
+            topRightLogoBackdrop: true,
+          },
+          logos
+        );
+
+        return new Promise(function (resolve, reject) {
+          snapCanvas.toBlob(
+            function (blob) {
+              if (!blob) {
+                reject(new Error("Gagal mengonversi foto ber-watermark ke JPEG."));
+                return;
+              }
+              resolve({
+                blob: blob,
+                parts: parts,
+                code: code,
+                width: destW,
+                height: destH,
+              });
+            },
+            "image/jpeg",
+            PHOTO_JPEG_QUALITY
+          );
+        });
+      })
+      .then(function (result) {
         var safePerson = sanitizeFilePart(state.personName, "Personil");
         var safeArea = sanitizeFilePart(state.area, "Area");
-        var fileName = parts.fileTime + "_" + safePerson + "_" + safeArea + ".jpg";
+        var fileName = result.parts.fileTime + "_" + safePerson + "_" + safeArea + ".jpg";
 
-        state.capturedBlob = blob;
+        state.capturedBlob = result.blob;
         state.capturedKind = "photo";
         state.capturedFileName = fileName;
         state.capturedMimeType = "image/jpeg";
-        state.capturedCode = code;
-        state.capturedParts = parts;
+        state.capturedWidth = result.width;
+        state.capturedHeight = result.height;
+        state.capturedCode = result.code;
+        state.capturedParts = result.parts;
         state.recordDurationSec = 0;
 
-        recordCapturedVerification(code, parts, "photo");
+        el.loading.hidden = true;
+        state.isProcessingNativePhoto = false;
+        recordCapturedVerification(result.code, result.parts, "photo");
         openPreviewModal();
-      },
-      "image/jpeg",
-      0.9
-    );
+      })
+      .catch(function (err) {
+        if (loaded) {
+          loaded.cleanup();
+          loaded = null;
+        }
+        el.loading.hidden = true;
+        state.isProcessingNativePhoto = false;
+        console.error("Gagal memproses foto bawaan:", err);
+        showBanner("Gagal memproses foto dari kamera HP: " + (err.message || err), true);
+      });
   }
 
   // ---------------------------------------------------------------------------
@@ -616,6 +863,8 @@
       state.capturedKind = "video";
       state.capturedFileName = fileName;
       state.capturedMimeType = blobType;
+      state.capturedWidth = el.canvas.width;
+      state.capturedHeight = el.canvas.height;
 
       // Bersihkan cloned audio tracks
       canvasStream.getTracks().forEach(function (t) {
@@ -708,10 +957,14 @@
     var sizeMb = state.capturedBlob.size / (1024 * 1024);
     var sizeText = sizeMb < 1 ? (state.capturedBlob.size / 1024).toFixed(0) + " KB" : sizeMb.toFixed(2) + " MB";
     var durLine = isVideo ? "Durasi: " + formatDuration(state.recordDurationSec) + " • " : "";
+    var resLine =
+      state.capturedWidth && state.capturedHeight
+        ? "Resolusi: " + state.capturedWidth + "×" + state.capturedHeight + " • "
+        : "";
 
     el.previewMeta.innerHTML =
       "<strong>" + escapeHtml(state.personName) + "</strong> • " + escapeHtml(state.area) + "<br>" +
-      durLine + "Ukuran: " + sizeText + " • File: " + escapeHtml(state.capturedFileName);
+      durLine + resLine + "Ukuran: " + sizeText + " • File: " + escapeHtml(state.capturedFileName);
 
     el.previewNote.value = state.note || "";
     el.uploadStatus.hidden = true;
@@ -935,6 +1188,7 @@
       if (!window.confirm("Rekaman sedang berjalan. Hentikan dan kembali?")) return;
       stopVideoRecording();
     }
+    stopRenderLoop();
     stopCameraStream();
     if (fromPage === "lapor") {
       var target = "./lapor.html" + (state.area && state.area !== "SEMUA AREA" ? "?area=" + encodeURIComponent(state.area) : "");
@@ -953,9 +1207,19 @@
     setMode("video");
   });
 
+  el.btnNativePhotoLaunch.addEventListener("click", openNativeCamera);
+
+  el.nativePhotoInput.addEventListener("change", function () {
+    var files = el.nativePhotoInput.files;
+    var file = files && files[0] ? files[0] : null;
+    el.nativePhotoInput.value = "";
+    if (!file) return;
+    handleNativePhotoFile(file);
+  });
+
   el.btnShutter.addEventListener("click", function () {
     if (state.mode === "photo") {
-      takePhoto();
+      openNativeCamera();
     } else if (state.isRecording) {
       stopVideoRecording();
     } else {
@@ -964,13 +1228,13 @@
   });
 
   el.btnSwitchCam.addEventListener("click", function () {
-    if (state.isRecording) return;
+    if (state.isRecording || state.mode !== "video") return;
     state.facingMode = state.facingMode === "environment" ? "user" : "environment";
     startCamera();
   });
 
   el.btnOrientation.addEventListener("click", function () {
-    if (state.isRecording) return;
+    if (state.isRecording || state.mode !== "video") return;
     state.aspect = state.aspect === "portrait" ? "landscape" : "portrait";
     syncCanvasSize();
     refreshChips();
@@ -978,7 +1242,7 @@
   });
 
   el.btnMic.addEventListener("click", function () {
-    if (state.isRecording) return;
+    if (state.isRecording || state.mode !== "video") return;
     state.micEnabled = !state.micEnabled;
     el.btnMic.classList.toggle("muted", !state.micEnabled);
     el.btnMic.textContent = state.micEnabled ? "🎤" : "🔇";
@@ -1016,10 +1280,17 @@
     el.metaModal.hidden = true;
   });
   el.btnMetaSave.addEventListener("click", function () {
+    var nextPerson = (el.inputPerson.value || "").trim();
     state.area = (el.inputArea.value || "").trim() || "SEMUA AREA";
-    state.personName = (el.inputPerson.value || "").trim() || state.personName || "Personil";
+    if (nextPerson && nextPerson !== state.personName) {
+      state.personName = nextPerson;
+      state.personNameCustom = true;
+    } else if (nextPerson) {
+      state.personName = nextPerson;
+    }
     state.note = (el.inputNote.value || "").trim();
     state.includeVideoSeconds = Boolean(el.chkVideoSeconds.checked);
+    saveDraft();
     el.metaModal.hidden = true;
     refreshChips();
   });
@@ -1032,7 +1303,7 @@
   el.btnUploadDrive.addEventListener("click", uploadAndSaveReport);
 
   window.addEventListener("beforeunload", function () {
-    if (state.rafId) cancelAnimationFrame(state.rafId);
+    stopRenderLoop();
     if (state.recTimerId) clearInterval(state.recTimerId);
     stopCameraStream();
     clearPreviewObjectUrl();
@@ -1041,19 +1312,30 @@
   // ---------------------------------------------------------------------------
   // Inisialisasi
   // ---------------------------------------------------------------------------
+  restoreDraft();
   syncCanvasSize();
-  setMode(state.mode);
+  setMode(state.mode, { skipCameraStart: true });
   refreshChips();
   initFirebase();
 
   el.loadingText.textContent = "Memuat logo watermark InKes WDH, K3 & CS-InKes...";
-  WM.loadLogos()
+  state.logosPromise = WM.loadLogos()
     .then(function (logos) {
       state.logos = logos;
-      return startCamera();
+      return logos;
     })
     .catch(function (err) {
-      console.error("Init error:", err);
-      startCamera();
+      console.error("Init logo error:", err);
+      return state.logos;
     });
+
+  if (state.mode === "photo") {
+    el.loading.hidden = true;
+  }
+
+  state.logosPromise.then(function () {
+    if (state.mode === "video" && !state.stream) {
+      startCamera();
+    }
+  });
 })();

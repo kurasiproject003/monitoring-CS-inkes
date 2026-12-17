@@ -7,14 +7,149 @@
   <title>Kamera Laporan Foto &amp; Video — CS In-House InKes WDH</title>
   <link rel="icon" type="image/webp" href="./logo-INKES.webp" />
   <link rel="stylesheet" href="./kamera.css?v=20261217-1" />
+  <style>
+    #liveCanvas[hidden],
+    .native-photo-stage[hidden] {
+      display: none;
+    }
+
+    .native-photo-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(74px + env(safe-area-inset-top)) 18px calc(214px + env(safe-area-inset-bottom));
+      background: radial-gradient(circle at 50% 35%, #0f2e2b 0%, #06131c 58%, #020617 100%);
+    }
+
+    .native-photo-card {
+      width: 100%;
+      max-width: 340px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(45, 212, 191, 0.32);
+      border-radius: 20px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .native-photo-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: rgba(11, 107, 93, 0.36);
+      border: 2px solid rgba(253, 224, 71, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    .native-photo-badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: rgba(16, 185, 129, 0.18);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+      margin-bottom: 8px;
+    }
+
+    .native-photo-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #fde047;
+    }
+
+    .native-photo-card p {
+      margin: 0 0 16px;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .btn-native-launch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 999px;
+      padding: 11px 22px;
+      background: #0b6b5d;
+      color: #fde047;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(11, 107, 93, 0.42);
+    }
+
+    .btn-native-launch:active {
+      transform: scale(0.96);
+    }
+
+    .side-action-btn.is-native-ratio {
+      opacity: 0.88;
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+      cursor: default;
+    }
+
+    @media (max-height: 640px) {
+      .native-photo-stage {
+        padding-top: calc(64px + env(safe-area-inset-top));
+        padding-bottom: calc(198px + env(safe-area-inset-bottom));
+      }
+
+      .native-photo-card {
+        padding: 14px 14px;
+      }
+
+      .native-photo-icon {
+        width: 48px;
+        height: 48px;
+        font-size: 22px;
+        margin-bottom: 8px;
+      }
+
+      .native-photo-card p {
+        margin-bottom: 12px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
 </head>
 <body>
   <div class="cam-app" id="camApp">
     <!-- Video sumber kamera (disembunyikan, digambar ke canvas live) -->
     <video id="cameraVideo" playsinline autoplay muted></video>
 
-    <!-- Canvas live watermark (satu sumber identik untuk preview, foto, & rekaman video) -->
-    <canvas id="liveCanvas"></canvas>
+    <!-- Canvas live watermark (untuk preview & rekaman mode VIDEO) -->
+    <canvas id="liveCanvas" hidden></canvas>
+
+    <!-- Input kamera bawaan HP (untuk mode FOTO tanpa crop/zoom WebRTC) -->
+    <input type="file" id="nativePhotoInput" accept="image/*" capture="environment" hidden />
+
+    <!-- Tampilan standby mode FOTO (kamera bawaan HP) -->
+    <div class="native-photo-stage" id="nativePhotoStage" hidden>
+      <div class="native-photo-card">
+        <div class="native-photo-icon" aria-hidden="true">📷</div>
+        <span class="native-photo-badge">Kamera Bawaan HP</span>
+        <h2>Mode Foto Siap</h2>
+        <p>Menggunakan rasio penuh asli sensor kamera HP (tanpa crop/zoom), lengkap dengan fokus &amp; HDR bawaan. Watermark InKes WDH dipasang otomatis setelah foto diambil.</p>
+        <button type="button" class="btn-native-launch" id="btnNativePhotoLaunch">
+          Buka Kamera HP
+        </button>
+      </div>
+    </div>
 
     <!-- HUD Atas -->
     <header class="cam-topbar">
@@ -153,6 +288,6 @@
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
   <script src="./watermark.js?v=20261217-1"></script>
-  <script src="./kamera.js?v=20261217-1"></script>
+  <script src="./kamera.js?v=20261218-2"></script>
 </body>
 </html>

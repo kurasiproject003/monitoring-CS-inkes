@@ -726,4 +726,230 @@
           <input type="tel" id="bioWaInput" placeholder="Contoh: 081234567890" />
         </div>
 
-        <button type="button" id="btnSaveBiodata" class="btn-next-ste
+        <button type="button" id="btnSaveBiodata" class="btn-next-step" style="width:100%;">
+          Simpan Biodata & Lanjut ke Tahap 2 &rarr;
+        </button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAHAP 2: ISI AREA / LOKASI PEKERJAAN                      -->
+    <!-- ========================================================= -->
+    <div id="step2Card" class="qr-card hidden">
+      <span class="step-badge-head">TAHAP 2 DARI 4 • LOKASI KERJA</span>
+      <h2 class="step-title">Isi Area / Lokasi</h2>
+      <p class="step-desc">Pilih area cepat di bawah atau ketik lokasi spesifik pekerjaan Anda.</p>
+
+      <div id="qrLockedAreaBox" class="qr-locked-area hidden">
+        <span id="qrLockedAreaText">📍 Lokasi QR</span>
+        <button type="button" id="btnUnlockArea" class="btn-link-sm">Ubah Area</button>
+      </div>
+
+      <div id="qrManualAreaBox">
+        <div class="area-chips" id="quickAreaChips">
+          <button type="button" class="area-chip" data-area="Koridor">Koridor</button>
+          <button type="button" class="area-chip" data-area="Toilet">Toilet</button>
+          <button type="button" class="area-chip" data-area="Lift & Lobby Lt.1">Lift & Lobby</button>
+          <button type="button" class="area-chip" data-area="Ruang Dosen">Ruang Dosen</button>
+          <button type="button" class="area-chip" data-area="Tangga & Rooftop">Tangga</button>
+          <button type="button" class="area-chip" data-area="Area B1 / B2">Area B1/B2</button>
+          <button type="button" class="area-chip" data-area="Halaman & Parkir">Halaman</button>
+        </div>
+        <input type="text" id="qrAreaInput" placeholder="Ketik lokasi spesifik (misal: Toilet Lt.3)..." />
+      </div>
+
+      <div class="nav-btn-row">
+        <button type="button" id="btnToStep3" class="btn-next-step">Lanjut ke Tahap 3: Foto / Video &rarr;</button>
+      </div>
+      <button type="button" id="btnQrVideoFromStep2" class="btn-video-qr-outline">
+        <span>🔴 Langsung Rekam Video Live Area Ini</span>
+      </button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAHAP 3: ISI FOTO ATAU REKAM VIDEO LIVE                   -->
+    <!-- ========================================================= -->
+    <div id="step3Card" class="qr-card hidden">
+      <span class="step-badge-head">TAHAP 3 DARI 4 • BUKTI FOTO / VIDEO</span>
+      <div class="summary-pill-box">
+        <span id="step3AreaSummary">📍 Area: -</span>
+        <button type="button" id="btnEditAreaFromStep3" class="btn-link-sm">Ubah</button>
+      </div>
+
+      <h2 class="step-title">Isi Foto / Video Bukti Laporan</h2>
+      <p class="step-desc" id="qrPhotoCountLabel">Ambil foto kamera, pilih galeri, atau rekam video live dengan watermark otomatis.</p>
+
+      <input type="file" id="qrCameraInput" accept="image/*" capture="environment" hidden />
+      <input type="file" id="qrGalleryInput" accept="image/*" multiple hidden />
+
+      <div class="photo-btn-row">
+        <button type="button" id="btnQrCamera" class="btn-capture">📷 Ambil Kamera</button>
+        <button type="button" id="btnQrGallery" class="btn-capture gallery">🖼️ Galeri (1 / Banyak)</button>
+      </div>
+
+      <button type="button" id="btnQrVideoCam" class="btn-video-qr">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <circle cx="12" cy="12" r="4"></circle>
+        </svg>
+        <span>🔴 Rekam Video Live (Watermark Otomatis)</span>
+      </button>
+      <div class="video-helper-note">
+        Rekam bukti video real-time dengan stempel waktu & kode keaslian otomatis masuk ke Web Monitoring.
+      </div>
+
+      <!-- Status Upload Google Drive (Tahap 3) -->
+      <div id="qrDriveStatusBannerStep3" class="drive-status-banner hidden">
+        <div class="drive-status-icon" id="qrDriveStatusIconStep3">⚠️</div>
+        <div class="drive-status-text">
+          <strong id="qrDriveStatusTitleStep3">Anda BELUM upload ke Google Drive!</strong>
+          <span id="qrDriveStatusDescStep3"></span>
+        </div>
+      </div>
+
+      <div id="qrPhotoPreviewGrid" class="photo-grid hidden"></div>
+
+      <div class="nav-btn-row">
+        <button type="button" id="btnBackToStep2" class="btn-back-step">&larr; Kembali</button>
+        <button type="button" id="btnToStep4" class="btn-next-step">Lanjut ke Tahap 4 &rarr;</button>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TAHAP 4: KETERANGAN & KIRIM LAPORAN                       -->
+    <!-- ========================================================= -->
+    <div id="step4Card" class="qr-card hidden">
+      <span class="step-badge-head">TAHAP 4 DARI 4 • KETERANGAN</span>
+      <div class="summary-pill-box">
+        <span id="step4FullSummary">📍 Area • 📸 0 Foto</span>
+        <button type="button" id="btnEditPhotoFromStep4" class="btn-link-sm">Ubah Foto</button>
+      </div>
+
+      <h2 class="step-title">Pilih Keterangan</h2>
+      <p class="step-desc">Klik satu atau beberapa template keterangan di bawah:</p>
+
+      <div class="tpl-chips" id="qrTemplateList"></div>
+
+      <div style="margin-top:8px;">
+        <label class="section-label" for="qrOptionalNote">Keterangan Tambahan <span style="font-weight:400; color:#64748b;">(Opsional)</span></label>
+        <textarea id="qrOptionalNote" rows="2" placeholder="Isi catatan tambahan jika perlu (boleh dikosongkan)..."></textarea>
+      </div>
+
+      <!-- Status Upload Google Drive (Tahap 4) -->
+      <div id="qrDriveStatusBannerStep4" class="drive-status-banner pending">
+        <div class="drive-status-icon" id="qrDriveStatusIconStep4">⚠️</div>
+        <div class="drive-status-text">
+          <strong id="qrDriveStatusTitleStep4">Anda BELUM upload ke Google Drive!</strong>
+          <span id="qrDriveStatusDescStep4">Foto baru akan masuk ke Google Drive &amp; Web Monitoring setelah menekan tombol di bawah.</span>
+        </div>
+      </div>
+
+      <div class="nav-btn-row">
+        <button type="button" id="btnBackToStep3" class="btn-back-step">&larr; Kembali</button>
+        <button type="button" id="btnQrSubmit" class="btn-next-step">🚀 Upload ke Drive &amp; Kirim</button>
+      </div>
+      <div id="qrSubmitStatus" class="status-msg"></div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LAYAR PROGRES UPLOAD LATAR BELAKANG + NOTIFIKASI BAR      -->
+    <!-- ========================================================= -->
+    <div id="uploadProgressCard" class="qr-card hidden" style="text-align:center; padding:24px 16px;">
+      <div style="font-size:1.8rem; margin-bottom:6px;">📤</div>
+      <h3 style="font-size:1.08rem; color:#0f766e; margin-bottom:4px;">Mengunggah ke Google Drive...</h3>
+      <div id="uploadProgressText" style="font-size:0.84rem; font-weight:700; color:#334155;">Menyiapkan unggahan (0%)...</div>
+
+      <div class="progress-track">
+        <div class="progress-fill" id="uploadProgressFill"></div>
+      </div>
+      <div id="uploadPercentLabel" style="font-size:0.82rem; font-weight:800; color:#0f766e;">0%</div>
+
+      <div class="bg-hint-box">
+        <b>📲 Bisa Minimize / Tekan Tombol Home:</b><br>
+        Proses upload tetap berjalan otomatis di latar belakang dan progresnya muncul di <b>bar notifikasi HP</b> Anda.
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- LAYAR SUKSES SETELAH TERKIRIM                             -->
+    <!-- ========================================================= -->
+    <div id="qrSuccessCard" class="qr-card hidden" style="text-align:center; padding:24px 16px;">
+      <div class="success-icon">✓</div>
+      <h3 style="font-size:1.12rem; color:#15803d; margin-bottom:6px;">Laporan Berhasil Terkirim!</h3>
+      <div id="qrSuccessDriveBanner" class="drive-status-banner done" style="margin:8px 0 12px;">
+        <div class="drive-status-icon" id="qrSuccessDriveIcon">✅</div>
+        <div class="drive-status-text">
+          <strong id="qrSuccessDriveTitle">Anda SUDAH upload ke Google Drive!</strong>
+          <span id="qrSuccessDriveDesc">Foto aman tersimpan di Google Drive &amp; Web Monitoring. Jangan upload ulang foto yang sama agar tidak duplikat.</span>
+        </div>
+      </div>
+      <p id="qrSuccessSummary" style="font-size:0.84rem; color:#475569; line-height:1.5; margin-bottom:14px;"></p>
+      <button type="button" id="btnQrSendAnother" class="btn-next-step" style="width:100%;">📸 Buat Laporan Baru (Tahap 2)</button>
+      <button type="button" id="btnQrGoWeb" class="btn-secondary-full">📊 Buka Web Monitoring Lengkap</button>
+    </div>
+
+    <a href="index.html" class="footer-nav-link">Buka Web Monitoring Lengkap &rarr;</a>
+  </div>
+
+  <script>
+    (function () {
+      function showDiagError(msg) {
+        var card = document.getElementById("step1Loading");
+        if (!card || card.classList.contains("hidden")) return;
+        var box = document.getElementById("qrDiagBox");
+        if (!box) {
+          box = document.createElement("div");
+          box.id = "qrDiagBox";
+          box.style.cssText = "margin-top:14px;padding:12px;border-radius:12px;background:#fef2f2;border:1.5px solid #f87171;color:#991b1b;font-size:0.78rem;text-align:left;line-height:1.45;word-break:break-word;";
+          card.appendChild(box);
+        }
+        box.innerHTML =
+          "<b>⚠️ Detail Error:</b><br>" +
+          String(msg || "Tidak diketahui").replace(/</g, "&lt;") +
+          "<br><button type='button' id='btnResetSwCache' style='margin-top:10px;width:100%;padding:10px;border:none;border-radius:10px;background:#b91c1c;color:#fff;font-weight:700;cursor:pointer;'>🔄 Hapus Cache &amp; Muat Ulang</button>";
+        var btn = document.getElementById("btnResetSwCache");
+        if (btn) {
+          btn.onclick = async function () {
+            try {
+              if ("serviceWorker" in navigator) {
+                var regs = await navigator.serviceWorker.getRegistrations();
+                for (var i = 0; i < regs.length; i++) await regs[i].unregister();
+              }
+              if ("caches" in window) {
+                var keys = await caches.keys();
+                for (var j = 0; j < keys.length; j++) await caches.delete(keys[j]);
+              }
+            } catch (e) {}
+            location.replace(location.pathname + location.search + (location.search ? "&" : "?") + "r=" + Date.now());
+          };
+        }
+      }
+
+      window.addEventListener("error", function (e) {
+        if (e && e.target && e.target !== window) {
+          if (e.target.tagName === "SCRIPT") {
+            showDiagError("Gagal memuat file script: " + (e.target.src || "lapor.js"));
+          }
+          return;
+        }
+        var info = (e.message || "Error JavaScript") +
+          (e.filename ? " | " + e.filename.split("/").pop() + " baris " + (e.lineno || "?") : "");
+        showDiagError(info);
+      }, true);
+
+      window.addEventListener("unhandledrejection", function (e) {
+        var r = e.reason;
+        showDiagError((r && (r.message || String(r))) || "Promise error");
+      });
+
+      setTimeout(function () {
+        var clk = document.getElementById("qrLiveClock");
+        if (clk && clk.textContent.indexOf("Memuat waktu") !== -1) {
+          showDiagError("lapor.js belum berjalan setelah 6 detik. Kemungkinan: file ter-cache lama (Service Worker), error sintaks saat paste di GitHub, atau koneksi ke gstatic.com (Firebase) terhambat.");
+        }
+      }, 6000);
+    })();
+  </script>
+  <script type="module" src="lapor.js?v=20261217b"></script>
+</body>
+</html>

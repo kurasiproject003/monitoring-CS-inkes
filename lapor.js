@@ -254,8 +254,11 @@ async function loadFirstAvailableImage(candidates) {
 async function getTimemarkLogos() {
   if (cachedTimemarkLogos) return cachedTimemarkLogos;
 
-  const [logoLeft, logoK3] = await Promise.all([
+  const [logoLeft, logoK3, logoCs] = await Promise.all([
     loadFirstAvailableImage([
+      "logo-INKES.webp",
+      "logo-INKES.png",
+      "logo-INKES.jpg",
       "notif-icon.png",
       "notif-icon.webp",
       "notif-icon.jpg",
@@ -263,15 +266,30 @@ async function getTimemarkLogos() {
       "logo-inkes.png"
     ]),
     loadFirstAvailableImage([
+      "logo-K3.png",
+      "logo-K3.webp",
+      "logo-K3.jpg",
+      "logo-K3.jpeg",
+      "logo-K3.svg",
       "logo-k3.png",
       "logo-k3.webp",
       "logo-k3.jpg",
       "logo-k3.jpeg",
       "logo-k3.svg"
+    ]),
+    loadFirstAvailableImage([
+      "logo-CS-INHOUSE.webp",
+      "logo-CS-INKES.webp",
+      "logo-CS-INHOUSE.png",
+      "logo-CS-INKES.png",
+      "logo-cs-inhouse.webp",
+      "logo-cs-inkes.webp",
+      "logo-cs-inhouse.png",
+      "logo-cs-inkes.png"
     ])
   ]);
 
-  cachedTimemarkLogos = { logoLeft, logoK3 };
+  cachedTimemarkLogos = { logoLeft, logoK3, logoCs };
   return cachedTimemarkLogos;
 }
 
@@ -1170,7 +1188,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
 }
 
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
-  const { logoLeft, logoK3 } = await getTimemarkLogos();
+  const { logoLeft, logoK3, logoCs } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
 
   ctx.save();
@@ -1178,6 +1196,8 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const rightMargin = Math.round(baseDim * 0.026);
   const brandSize = Math.round(baseDim * 0.032);
   const subSize = Math.round(baseDim * 0.019);
+  const subGap = Math.round(baseDim * 0.029);
+  const subText = "100% Asli • Terverifikasi Sistem";
 
   ctx.shadowColor = "rgba(0, 0, 0, 0.82)";
   ctx.shadowBlur = Math.round(baseDim * 0.008);
@@ -1187,6 +1207,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.font = `800 ${brandSize}px sans-serif`;
   ctx.textAlign = "right";
   const wdhW = ctx.measureText(" WDH").width;
+  const brandLineW = ctx.measureText("CS-INKES WDH").width;
 
   ctx.fillStyle = "#ffffff";
   ctx.fillText(" WDH", canvasW - rightMargin, topMargin);
@@ -1196,7 +1217,53 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
   ctx.font = `600 ${subSize}px sans-serif`;
-  ctx.fillText("100% Asli • Terverifikasi Sistem", canvasW - rightMargin, topMargin + Math.round(baseDim * 0.029));
+  const subLineW = ctx.measureText(subText).width;
+  ctx.fillText(subText, canvasW - rightMargin, topMargin + subGap);
+
+  // Logo CS-InKes tepat di sebelah kiri tulisan CS-INKES WDH
+  const textBlockW = Math.max(brandLineW, subLineW);
+  const csLogoR = Math.max(14, Math.round(baseDim * 0.027));
+  const csLogoGap = Math.max(8, Math.round(baseDim * 0.013));
+  const csLogoCx = canvasW - rightMargin - textBlockW - csLogoGap - csLogoR;
+  const csLogoCy = Math.max(
+    csLogoR + Math.round(baseDim * 0.01),
+    Math.round(topMargin + (subGap - brandSize * 0.72 + subSize * 0.18) / 2)
+  );
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
+  ctx.lineWidth = Math.max(1.5, Math.round(baseDim * 0.002));
+  ctx.stroke();
+
+  // Matikan bayangan agar logo di dalam lingkaran tetap tajam
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
+
+  ctx.beginPath();
+  ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
+  ctx.clip();
+
+  if (logoCs && logoCs.width > 0 && logoCs.height > 0) {
+    const innerPad = csLogoR * 0.10;
+    const box = (csLogoR - innerPad) * 2;
+    const ratio = Math.min(box / logoCs.width, box / logoCs.height);
+    const dw = logoCs.width * ratio;
+    const dh = logoCs.height * ratio;
+    ctx.drawImage(logoCs, csLogoCx - dw / 2, csLogoCy - dh / 2, dw, dh);
+  } else {
+    ctx.fillStyle = "#0b6b5d";
+    ctx.font = `800 ${Math.max(8, Math.round(csLogoR * 0.48))}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("CS", csLogoCx, csLogoCy);
+  }
+  ctx.restore();
   ctx.restore();
 
   const authCode = meta.verifyCode || "WDH-2026-ASLI";

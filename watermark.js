@@ -21,9 +21,35 @@
 
   // Aset lokal di root repositori monitoring-CS-inkes (same-origin, aman untuk canvas.toBlob & captureStream)
   var DEFAULT_LOGO_PATHS = {
-    inkes: "./logo-INKES.webp",
-    k3: "./logo-K3.png",
-    csInkes: "./logo-CS-INHOUSE.webp",
+    inkes: [
+      "./logo-INKES.webp",
+      "./logo-INKES.png",
+      "./logo-INKES.jpg",
+      "./notif-icon.png",
+      "./notif-icon.webp",
+      "./logo-inkes.webp",
+      "./logo-inkes.png",
+    ],
+    k3: [
+      "./logo-K3.png",
+      "./logo-K3.webp",
+      "./logo-K3.jpg",
+      "./logo-k3.png",
+      "./logo-k3.webp",
+      "./logo-k3.jpg",
+      "./logo-k3.jpeg",
+      "./logo-k3.svg",
+    ],
+    csInkes: [
+      "./logo-CS-INHOUSE.webp",
+      "./logo-CS-INKES.webp",
+      "./logo-CS-INHOUSE.png",
+      "./logo-CS-INKES.png",
+      "./logo-cs-inhouse.webp",
+      "./logo-cs-inkes.webp",
+      "./logo-cs-inhouse.png",
+      "./logo-cs-inkes.png",
+    ],
   };
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -130,12 +156,26 @@
   /**
    * Muat ketiga logo SEKALI saat halaman kamera dibuka (jangan di dalam loop video).
    */
+  function loadFirstLogo(candidates) {
+    var list = Array.isArray(candidates) ? candidates : [candidates];
+    var idx = 0;
+    function tryNext() {
+      if (idx >= list.length) return Promise.resolve(null);
+      var src = list[idx++];
+      return loadImageOnce(src).then(function (img) {
+        if (img && img.naturalWidth > 0) return img;
+        return tryNext();
+      });
+    }
+    return tryNext();
+  }
+
   function loadLogos(paths) {
     var p = Object.assign({}, DEFAULT_LOGO_PATHS, paths || {});
     return Promise.all([
-      loadImageOnce(p.inkes),
-      loadImageOnce(p.k3),
-      loadImageOnce(p.csInkes),
+      loadFirstLogo(p.inkes),
+      loadFirstLogo(p.k3),
+      loadFirstLogo(p.csInkes),
     ]).then(function (results) {
       return {
         inkes: results[0],

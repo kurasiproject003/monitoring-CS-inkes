@@ -929,8 +929,26 @@ function updateHeaderProfileUI() {
   document.getElementById("greetingTitle").textContent = `Halo, ${currentProfile.name}!`;
 }
 
+function syncSpvDrawerButtonsVisibility() {
+  const spvButtonIds = ["btnDrawerMonthlyReport", "btnDrawerCheckPhoto"];
+  spvButtonIds.forEach((id) => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (isSpvUser) {
+      btn.classList.remove("hidden");
+      btn.style.display = "flex";
+      btn.setAttribute("aria-hidden", "false");
+    } else {
+      btn.classList.add("hidden");
+      btn.style.display = "none";
+      btn.setAttribute("aria-hidden", "true");
+    }
+  });
+}
+
 function applyRoleAccess() {
   syncShiftSelectOptions();
+  ensureDrawerNavButtons();
   const tabSpv = document.getElementById("tabSpv");
   const tabSettings = document.getElementById("tabSettings");
   const btnDrawerOpenQr = document.getElementById("btnDrawerOpenQr");
@@ -946,6 +964,7 @@ function applyRoleAccess() {
       btnDrawerOpenQr.classList.remove("hidden");
       btnDrawerOpenQr.style.display = "";
     }
+    syncSpvDrawerButtonsVisibility();
     document.getElementById("cfgGasUrl").value = systemConfig.gasUrl || "";
     document.getElementById("cfgDriveFolder").value = systemConfig.driveFolderUrl || "";
     document.getElementById("cfgSpvEmails").value = systemConfig.spvEmails.join(", ");
@@ -958,6 +977,7 @@ function applyRoleAccess() {
       btnDrawerOpenQr.classList.add("hidden");
       btnDrawerOpenQr.style.display = "none";
     }
+    syncSpvDrawerButtonsVisibility();
 
     viewSpv.classList.add("hidden");
     viewSpv.classList.remove("active");
@@ -981,13 +1001,26 @@ function applyRoleAccess() {
 const leftDrawerEl = document.getElementById("leftDrawer");
 const drawerBackdropEl = document.getElementById("drawerBackdrop");
 
+function clearDrawerInlineStyles() {
+  if (leftDrawerEl) {
+    leftDrawerEl.style.transition = "";
+    leftDrawerEl.style.transform = "";
+  }
+  if (drawerBackdropEl) {
+    drawerBackdropEl.style.transition = "";
+    drawerBackdropEl.style.opacity = "";
+  }
+}
+
 function openLeftDrawer() {
+  clearDrawerInlineStyles();
   leftDrawerEl.classList.add("open");
   leftDrawerEl.setAttribute("aria-hidden", "false");
   drawerBackdropEl.classList.remove("hidden");
 }
 
 function closeLeftDrawer() {
+  clearDrawerInlineStyles();
   leftDrawerEl.classList.remove("open");
   leftDrawerEl.setAttribute("aria-hidden", "true");
   drawerBackdropEl.classList.add("hidden");
@@ -1012,6 +1045,172 @@ function switchActiveView(viewId) {
 document.getElementById("btnOpenDrawer").addEventListener("click", openLeftDrawer);
 document.getElementById("btnCloseDrawer").addEventListener("click", closeLeftDrawer);
 drawerBackdropEl.addEventListener("click", closeLeftDrawer);
+
+const drawerSwipeState = {
+  active: false,
+  mode: null,
+  locked: false,
+  startX: 0,
+  startY: 0,
+  lastX: 0,
+  lastTime: 0,
+  velocityX: 0,
+  drawerWidth: 280
+};
+
+function hasHorizontalScrollAncestor(el) {
+  let node = el;
+  while (node && node !== document.body && node !== document.documentElement) {
+    if (node.nodeType === 1 && node.scrollWidth > node.clientWidth + 2) {
+      const overflowX = window.getComputedStyle(node).overflowX;
+      if (overflowX === "auto" || overflowX === "scroll") {
+        return true;
+      }
+    }
+    node = node.parentNode;
+  }
+  return false;
+}
+
+function canStartDrawerSwipe(target, isOpen, startX) {
+  if (!leftDrawerEl || !drawerBackdropEl) return false;
+  const appShell = document.getElementById("appShell");
+  if (!appShell || appShell.classList.contains("hidden")) return false;
+  if (document.querySelector(".modal-backdrop:not(.hidden), .zoom-modal:not(.hidden)")) return false;
+
+  if (!isOpen) {
+    if (startX > window.innerWidth - 16) return false;
+    if (target && target.closest("input, textarea, select, [contenteditable='true'], [data-no-drawer-swipe]")) {
+      return false;
+    }
+    if (hasHorizontalScrollAncestor(target)) return false;
+  }
+  return true;
+}
+
+function resetDrawerSwipeState() {
+  drawerSwipeState.active = false;
+  drawerSwipeState.mode = null;
+  drawerSwipeState.locked = false;
+  drawerSwipeState.velocityX = 0;
+}
+
+document.addEventListener("touchstart", (e) => {
+  if (e.touches.length !== 1) {
+    if (drawerSwipeState.locked) {
+      const shouldKeepOpen = drawerSwipeState.mode === "close";
+      clearDrawerInlineStyles();
+      if (shouldKeepOpen) openLeftDrawer();
+      else closeLeftDrawer();
+    }
+    resetDrawerSwipeState();
+    return;
+  }
+
+  const touch = e.touches[0];
+  const isOpen = leftDrawerEl.classList.contains("open");
+  if (!canStartDrawerSwipe(e.target, isOpen, touch.clientX)) {
+    resetDrawerSwipeState();
+    return;
+  }
+
+  drawerSwipeState.active = true;
+  drawerSwipeState.mode = isOpen ? "close" : "open";
+  drawerSwipeState.locked = false;
+  drawerSwipeState.startX = touch.clientX;
+  drawerSwipeState.startY = touch.clientY;
+  drawerSwipeState.lastX = touch.clientX;
+  drawerSwipeState.lastTime = Date.now();
+  drawerSwipeState.velocityX = 0;
+  drawerSwipeState.drawerWidth = leftDrawerEl.getBoundingClientRect().width || 280;
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  if (!drawerSwipeState.active) return;
+  if (e.touches.length !== 1) {
+    const wasLocked = drawerSwipeState.locked;
+    const shouldKeepOpen = drawerSwipeState.mode === "close";
+    resetDrawerSwipeState();
+    clearDrawerInlineStyles();
+    if (wasLocked) {
+      if (shouldKeepOpen) openLeftDrawer();
+      else closeLeftDrawer();
+    }
+    return;
+  }
+
+  const touch = e.touches[0];
+  const dx = touch.clientX - drawerSwipeState.startX;
+  const dy = touch.clientY - drawerSwipeState.startY;
+
+  if (!drawerSwipeState.locked) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (drawerSwipeState.mode === "open") {
+      if (dx <= 0 || Math.abs(dy) > Math.abs(dx) * 0.9) {
+        resetDrawerSwipeState();
+        return;
+      }
+    } else {
+      if (dx >= 0 || Math.abs(dy) > Math.abs(dx) * 0.9) {
+        resetDrawerSwipeState();
+        return;
+      }
+    }
+    drawerSwipeState.locked = true;
+    leftDrawerEl.style.transition = "none";
+    drawerBackdropEl.classList.remove("hidden");
+    drawerBackdropEl.style.transition = "none";
+  }
+
+  if (e.cancelable) e.preventDefault();
+
+  const now = Date.now();
+  const dt = now - drawerSwipeState.lastTime;
+  if (dt > 0) {
+    drawerSwipeState.velocityX = (touch.clientX - drawerSwipeState.lastX) / dt;
+  }
+  drawerSwipeState.lastX = touch.clientX;
+  drawerSwipeState.lastTime = now;
+
+  const w = drawerSwipeState.drawerWidth;
+  const offset = drawerSwipeState.mode === "open"
+    ? Math.max(-w, Math.min(0, -w + dx))
+    : Math.max(-w, Math.min(0, dx));
+  const progress = Math.max(0, Math.min(1, 1 + offset / w));
+
+  leftDrawerEl.style.transform = `translate3d(${offset}px, 0, 0)`;
+  drawerBackdropEl.style.opacity = String(progress);
+}, { passive: false });
+
+function finishDrawerSwipe(e) {
+  if (!drawerSwipeState.active) return;
+  const { locked, mode, startX, lastX, lastTime, drawerWidth, velocityX } = drawerSwipeState;
+  resetDrawerSwipeState();
+  if (!locked) return;
+
+  const dx = lastX - startX;
+  const recentVelocity = Date.now() - lastTime <= 120 ? velocityX : 0;
+  const isCancel = e && e.type === "touchcancel";
+
+  void leftDrawerEl.offsetWidth;
+
+  if (mode === "open") {
+    const shouldOpen = isCancel
+      ? dx >= drawerWidth * 0.5
+      : dx >= Math.min(85, drawerWidth * 0.3) || (recentVelocity > 0.4 && dx > 30);
+    if (shouldOpen) openLeftDrawer();
+    else closeLeftDrawer();
+  } else {
+    const shouldClose = isCancel
+      ? dx <= -drawerWidth * 0.5
+      : dx <= -Math.min(70, drawerWidth * 0.25) || (recentVelocity < -0.4 && dx < -30);
+    if (shouldClose) closeLeftDrawer();
+    else openLeftDrawer();
+  }
+}
+
+document.addEventListener("touchend", finishDrawerSwipe, { passive: true });
+document.addEventListener("touchcancel", finishDrawerSwipe, { passive: true });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeLeftDrawer();
@@ -1917,7 +2116,9 @@ function renderTimelineList(container, items) {
         .map((g) => {
           const isVideo = isVideoMediaEntry(g, item);
           const codeBadge = g.verifyCode
-            ? `<a href="cek.html?code=${encodeURIComponent(g.verifyCode)}" style="text-decoration:none; font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</a>`
+            ? isSpvUser
+              ? `<a href="cek.html?code=${encodeURIComponent(g.verifyCode)}" style="text-decoration:none; font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</a>`
+              : `<span style="font-size:10px; font-family:monospace; font-weight:700; color:#0f766e; background:#f0fdfa; border:1px solid #99f6e4; border-radius:6px; padding:1px 6px;">✓ ${escapeHtml(g.verifyCode)}</span>`
             : "";
 
           if (isVideo) {
@@ -2702,7 +2903,7 @@ function ensureDrawerNavButtons() {
       "btnDrawerMonthlyReport",
       "📊 Laporan Bulanan CS-INKES",
       [
-        "display:flex",
+        "display:none",
         "align-items:center",
         "gap:8px",
         "width:calc(100% - 24px)",
@@ -2718,7 +2919,11 @@ function ensureDrawerNavButtons() {
         "text-align:left"
       ]
     );
+    monthlyBtn.classList.add("hidden");
+    monthlyBtn.setAttribute("aria-hidden", "true");
     monthlyBtn.addEventListener("click", () => {
+      if (!isSpvUser) return;
+      closeLeftDrawer();
       window.open(MONTHLY_REPORT_URL, "_blank", "noopener,noreferrer");
     });
     if (anchorEl) anchorEl.parentNode.insertBefore(monthlyBtn, anchorEl);
@@ -2730,7 +2935,7 @@ function ensureDrawerNavButtons() {
       "btnDrawerCheckPhoto",
       "🛡️ Cek Keaslian Foto & Video",
       [
-        "display:flex",
+        "display:none",
         "align-items:center",
         "gap:8px",
         "width:calc(100% - 24px)",
@@ -2746,12 +2951,18 @@ function ensureDrawerNavButtons() {
         "text-align:left"
       ]
     );
+    checkBtn.classList.add("hidden");
+    checkBtn.setAttribute("aria-hidden", "true");
     checkBtn.addEventListener("click", () => {
+      if (!isSpvUser) return;
+      closeLeftDrawer();
       window.location.href = "./cek.html";
     });
     if (anchorEl) anchorEl.parentNode.insertBefore(checkBtn, anchorEl);
     else drawer.appendChild(checkBtn);
   }
+
+  syncSpvDrawerButtonsVisibility();
 }
 
 if (document.readyState === "loading") {

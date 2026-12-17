@@ -27,68 +27,75 @@
       box-shadow: 0 4px 16px rgba(217, 119, 6, 0.06) !important;
     }
 
-    /* Kartu Akses Cepat Kamera Video Live Watermark */
-    .video-cam-banner {
+    /* Strip Akses Cepat Foto & Video di dalam Kartu Kirim Bukti Laporan */
+    .report-quick-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-      padding: 16px 18px;
-      margin-bottom: 16px;
-      border-radius: 16px;
-      border: 1px solid #99f6e4;
-      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
-      color: #ffffff;
-      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
-    }
-    .video-cam-banner-info {
-      display: flex;
-      align-items: center;
       gap: 12px;
-      flex: 1 1 240px;
-    }
-    .video-cam-icon {
-      width: 44px;
-      height: 44px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      margin: 4px 0 16px;
       border-radius: 12px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(94, 234, 212, 0.45);
+      border: 1px solid #99f6e4;
+      background: linear-gradient(135deg, #f0fdfa 0%, #ecfeff 100%);
+    }
+    .report-quick-info {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+      flex-direction: column;
+      gap: 2px;
+      flex: 1 1 220px;
     }
-    .video-cam-banner h3 {
-      margin: 0 0 3px;
-      font-size: 1rem;
-      color: #ffffff;
-    }
-    .video-cam-banner p {
-      margin: 0;
-      font-size: 0.82rem;
-      color: #ccfbf1;
-      line-height: 1.4;
-    }
-    .btn-video-launch {
-      background: #facc15;
+    .report-quick-info strong {
+      font-size: 0.9rem;
       color: #0f172a;
+    }
+    .report-quick-info span {
+      font-size: 0.8rem;
+      color: #475569;
+      line-height: 1.35;
+    }
+    .report-quick-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-quick-photo {
+      background: #0f766e;
+      color: #ffffff;
       border: none;
-      border-radius: 11px;
-      padding: 11px 16px;
-      font-weight: 800;
-      font-size: 0.88rem;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 700;
+      font-size: 0.86rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
       transition: transform 0.15s ease, background 0.15s ease;
     }
-    .btn-video-launch:hover {
-      background: #fde047;
+    .btn-quick-photo:hover {
+      background: #115e59;
       transform: translateY(-1px);
+    }
+    .btn-quick-video {
+      background: #ffffff;
+      color: #0f766e;
+      border: 1px solid #5eead4;
+      border-radius: 10px;
+      padding: 10px 13px;
+      font-weight: 700;
+      font-size: 0.84rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s ease;
+    }
+    .btn-quick-video:hover {
+      background: #ccfbf1;
     }
 
     /* Thumbnail & Badge Video di Lini Masa */
@@ -361,31 +368,27 @@
           </div>
         </div>
 
-        <!-- BANNER AKSES CEPAT KAMERA REKAM VIDEO & FOTO LIVE WATERMARK -->
-        <div class="video-cam-banner">
-          <div class="video-cam-banner-info">
-            <div class="video-cam-icon" aria-hidden="true">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5eead4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9"></circle>
-                <circle cx="12" cy="12" r="4"></circle>
-                <circle cx="17.5" cy="6.5" r="1.5" fill="#ef4444" stroke="none"></circle>
-              </svg>
-            </div>
-            <div>
-              <h3>Kamera Rekam Video & Foto (Live Watermark)</h3>
-              <p>Rekam bukti video langsung dengan watermark waktu real-time & kode keaslian otomatis masuk ke Web Monitoring.</p>
-            </div>
-          </div>
-          <button type="button" id="btnQuickOpenVideoCam" class="btn-video-launch">
-            <span>🔴 Rekam Video Sekarang</span>
-          </button>
-        </div>
-
+        <!-- KARTU TERPADU: KIRIM BUKTI LAPORAN (PRIORITAS FOTO + OPSI VIDEO LIVE) -->
         <div class="card">
           <div class="card-header-row">
             <div>
-              <h3>📸 Kirim Laporan Bukti Kerja</h3>
-              <p class="muted-text">Pilih sesi jadwal, centang tugas yang dikerjakan, lalu unggah foto bukti atau rekam video langsung.</p>
+              <h3>📸 Kirim Bukti Laporan</h3>
+              <p class="muted-text">Prioritaskan bukti foto lewat form ini atau Laporan Cepat QR. Rekam video live tersedia sebagai pelengkap.</p>
+            </div>
+          </div>
+
+          <div class="report-quick-strip">
+            <div class="report-quick-info">
+              <strong>Kamera Cepat (Live Watermark)</strong>
+              <span>Unggah foto cepat dengan kode keaslian otomatis ke Drive, atau rekam video bila diperlukan.</span>
+            </div>
+            <div class="report-quick-actions">
+              <button type="button" id="btnQuickOpenPhotoReport" class="btn-quick-photo">
+                <span>📸 Foto / Laporan Cepat</span>
+              </button>
+              <button type="button" id="btnOpenVideoCamFromForm" class="btn-quick-video">
+                <span>🔴 Rekam Video</span>
+              </button>
             </div>
           </div>
 
@@ -411,11 +414,10 @@
           </div>
 
           <div class="form-group" style="margin-top:12px;">
-            <label>Foto Bukti Pekerjaan / Video Live / File ZIP</label>
+            <label>Bukti Laporan (Foto Utama / File ZIP)</label>
             <div class="upload-box" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
               <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih Foto atau File ZIP</button>
-              <button type="button" id="btnOpenVideoCamFromForm" class="btn-secondary" style="background:#f0fdfa; color:#0f766e; border:1px solid #5eead4; font-weight:700;">🔴 Rekam Video Live</button>
               <span id="reportPhotoName" class="muted-text">Belum ada file dipilih</span>
             </div>
             <div id="reportPhotoPreviewWrap" class="preview-box hidden" style="flex-wrap:wrap;">
@@ -425,7 +427,7 @@
           </div>
 
           <div class="form-actions">
-            <button type="button" id="btnSubmitReport" class="btn-primary btn-block">🚀 Kirim Laporan ke SPV & Google Drive</button>
+            <button type="button" id="btnSubmitReport" class="btn-primary btn-block">🚀 Kirim Bukti Laporan ke SPV & Google Drive</button>
           </div>
           <div id="submitProgressText" class="status-feedback"></div>
         </div>

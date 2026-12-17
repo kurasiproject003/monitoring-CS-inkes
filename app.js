@@ -187,9 +187,17 @@ function openVideoCameraApp() {
   window.open(targetUrl, "_blank", "noopener,noreferrer");
 }
 
-const btnQuickOpenVideoCam = document.getElementById("btnQuickOpenVideoCam");
-if (btnQuickOpenVideoCam) {
-  btnQuickOpenVideoCam.addEventListener("click", openVideoCameraApp);
+function openQuickPhotoReportApp() {
+  const areaVal = (document.getElementById("reportAreaInput")?.value || "").trim();
+  const targetUrl = areaVal
+    ? `./lapor.html?area=${encodeURIComponent(areaVal)}`
+    : "./lapor.html";
+  window.location.href = targetUrl;
+}
+
+const btnQuickOpenPhotoReport = document.getElementById("btnQuickOpenPhotoReport");
+if (btnQuickOpenPhotoReport) {
+  btnQuickOpenPhotoReport.addEventListener("click", openQuickPhotoReportApp);
 }
 
 const btnOpenVideoCamFromForm = document.getElementById("btnOpenVideoCamFromForm");
@@ -2631,6 +2639,35 @@ function ensureDrawerNavButtons() {
   const profileBtn = document.getElementById("btnDrawerProfile");
   const anchorEl = profileBtn && profileBtn.parentNode ? profileBtn : null;
 
+  if (!document.getElementById("btnDrawerQuickPhoto")) {
+    const quickPhotoBtn = createDrawerActionButton(
+      "btnDrawerQuickPhoto",
+      "📸 Foto / Kirim Laporan",
+      [
+        "display:flex",
+        "align-items:center",
+        "gap:8px",
+        "width:calc(100% - 24px)",
+        "margin:8px 12px 4px",
+        "padding:11px 14px",
+        "border-radius:10px",
+        "border:1px solid #0f766e",
+        "background:#0f766e",
+        "color:#ffffff",
+        "font-weight:700",
+        "font-size:14px",
+        "cursor:pointer",
+        "text-align:left"
+      ]
+    );
+    quickPhotoBtn.addEventListener("click", () => {
+      closeLeftDrawer();
+      openQuickPhotoReportApp();
+    });
+    if (anchorEl) anchorEl.parentNode.insertBefore(quickPhotoBtn, anchorEl);
+    else drawer.appendChild(quickPhotoBtn);
+  }
+
   if (!document.getElementById("btnDrawerVideoCam")) {
     const videoCamBtn = createDrawerActionButton(
       "btnDrawerVideoCam",
@@ -2640,7 +2677,7 @@ function ensureDrawerNavButtons() {
         "align-items:center",
         "gap:8px",
         "width:calc(100% - 24px)",
-        "margin:8px 12px 4px",
+        "margin:4px 12px 4px",
         "padding:11px 14px",
         "border-radius:10px",
         "border:1px solid #fde047",

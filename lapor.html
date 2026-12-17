@@ -294,27 +294,6 @@
       color: #1e293b;
       margin-bottom: 6px;
     }
-    .area-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-    .area-chip {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      color: #334155;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .area-chip.active {
-      background: #0f766e;
-      border-color: #0f766e;
-      color: #ffffff;
-    }
     input[type="text"], input[type="tel"], select, textarea {
       width: 100%;
       border: 1.5px solid #cbd5e1;
@@ -325,6 +304,9 @@
       color: #0f172a;
       background: #ffffff;
       outline: none;
+    }
+    select {
+      cursor: pointer;
     }
     input:focus, select:focus, textarea:focus {
       border-color: #0f766e;
@@ -733,7 +715,7 @@
     <div id="step2Card" class="qr-card hidden">
       <span class="step-badge-head">TAHAP 2 DARI 4 • LOKASI KERJA</span>
       <h2 class="step-title">Isi Area / Lokasi</h2>
-      <p class="step-desc">Pilih area cepat di bawah atau ketik lokasi spesifik pekerjaan Anda.</p>
+      <p class="step-desc">Pilih kategori area di bawah dan tambahkan detail lokasi jika perlu.</p>
 
       <div id="qrLockedAreaBox" class="qr-locked-area hidden">
         <span id="qrLockedAreaText">📍 Lokasi QR</span>
@@ -741,16 +723,27 @@
       </div>
 
       <div id="qrManualAreaBox">
-        <div class="area-chips" id="quickAreaChips">
-          <button type="button" class="area-chip" data-area="Koridor">Koridor</button>
-          <button type="button" class="area-chip" data-area="Toilet">Toilet</button>
-          <button type="button" class="area-chip" data-area="Lift & Lobby Lt.1">Lift & Lobby</button>
-          <button type="button" class="area-chip" data-area="Ruang Dosen">Ruang Dosen</button>
-          <button type="button" class="area-chip" data-area="Tangga & Rooftop">Tangga</button>
-          <button type="button" class="area-chip" data-area="Area B1 / B2">Area B1/B2</button>
-          <button type="button" class="area-chip" data-area="Halaman & Parkir">Halaman</button>
+        <div style="margin-bottom:10px;">
+          <label class="section-label" for="qrAreaSelect">Kategori Area</label>
+          <select id="qrAreaSelect">
+            <option value="">-- Pilih Area --</option>
+            <option value="Ruang Kantor (Dosen&amp;Staf)">Ruang Kantor (Dosen&amp;Staf)</option>
+            <option value="Ruang Khusus">Ruang Khusus</option>
+            <option value="Area Umum Luar">Area Umum Luar</option>
+            <option value="Area Umum Dalam">Area Umum Dalam</option>
+            <option value="Laboratorium">Laboratorium</option>
+            <option value="Mushola">Mushola</option>
+            <option value="Event">Event</option>
+          </select>
         </div>
-        <input type="text" id="qrAreaInput" placeholder="Ketik lokasi spesifik (misal: Toilet Lt.3)..." />
+
+        <div>
+          <label class="section-label" for="qrAreaDetailInput">Detail Lokasi <span style="font-weight:400; color:#64748b;">(Opsional)</span></label>
+          <input type="text" id="qrAreaDetailInput" placeholder="Contoh: Lt.3 / Toilet / Nama Ruang..." />
+        </div>
+
+        <input type="text" id="qrAreaInput" class="hidden" aria-hidden="true" tabindex="-1" />
+        <div id="quickAreaChips" class="hidden" aria-hidden="true"></div>
       </div>
 
       <div class="nav-btn-row">
@@ -879,6 +872,87 @@
 
   <script>
     (function () {
+      var sel = document.getElementById("qrAreaSelect");
+      var det = document.getElementById("qrAreaDetailInput");
+      var hidden = document.getElementById("qrAreaInput");
+      var manualBox = document.getElementById("qrManualAreaBox");
+
+      function syncArea() {
+        if (!sel || !det || !hidden) return;
+        var cat = sel.value.trim();
+        var extra = det.value.trim();
+        if (cat && extra) {
+          hidden.value = cat + " - " + extra;
+        } else {
+          hidden.value = cat || extra;
+        }
+        hidden.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+
+      if (sel && det && hidden) {
+        sel.addEventListener("change", syncArea);
+        det.addEventListener("input", syncArea);
+
+        var btnUnlock = document.getElementById("btnUnlockArea");
+        if (btnUnlock) {
+          btnUnlock.addEventListener("click", function () {
+            var current = hidden.value.trim();
+            if (!current) return;
+            var matched = false;
+            for (var i = 0; i < sel.options.length; i++) {
+              if (sel.options[i].value && sel.options[i].value === current) {
+                sel.value = current;
+                det.value = "";
+                matched = true;
+                break;
+              }
+            }
+            if (!matched && current.indexOf(" - ") !== -1) {
+              var parts = current.split(" - ");
+              var first = parts[0].trim();
+              for (var j = 0; j < sel.options.length; j++) {
+                if (sel.options[j].value && sel.options[j].value === first) {
+                  sel.value = first;
+                  det.value = parts.slice(1).join(" - ").trim();
+                  matched = true;
+                  break;
+                }
+              }
+            }
+            if (!matched) {
+              sel.value = "";
+              det.value = current;
+            }
+          });
+        }
+
+        function handleStep2Proceed() {
+          if (manualBox && !manualBox.classList.contains("hidden")) {
+            syncArea();
+            if (!hidden.value.trim()) {
+              sel.focus();
+            }
+          }
+        }
+
+        var btnNext = document.getElementById("btnToStep3");
+        if (btnNext) btnNext.addEventListener("click", handleStep2Proceed, true);
+
+        var btnVid = document.getElementById("btnQrVideoFromStep2");
+        if (btnVid) btnVid.addEventListener("click", handleStep2Proceed, true);
+
+        var btnAnother = document.getElementById("btnQrSendAnother");
+        if (btnAnother) {
+          btnAnother.addEventListener("click", function () {
+            if (manualBox && !manualBox.classList.contains("hidden")) {
+              sel.value = "";
+              det.value = "";
+              syncArea();
+            }
+          }, true);
+        }
+      }
+
       function showDiagError(msg) {
         var card = document.getElementById("step1Loading");
         if (!card || card.classList.contains("hidden")) return;

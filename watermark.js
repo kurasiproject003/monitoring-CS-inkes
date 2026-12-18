@@ -11,7 +11,7 @@
  *  - Kiri Bawah  : Kartu identitas:
  *                  Header teal: [Logo InKes WDH] | InKes WDH / LAPORAN CS-INKES | [Logo K3]
  *                  Garis aksen kuning emas (#eab308)
- *                  Body abu-abu semi-transparan: Waktu, Personil, Alamat, Kode Asli (kotak putih)
+ *                  Body biru muda semi-transparan dengan teks hitam: Waktu, Personil, Alamat, Kode Asli (kotak putih)
  */
 (function (root) {
   "use strict";
@@ -521,10 +521,10 @@
     ctx.font = "800 " + 15.5 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.fillText("LAPORAN CS-INKES", cardX + cardW / 2, cardY + headerH * 0.72);
 
-    // Body kartu (abu-abu terang semi-transparan)
+    // Body kartu (biru muda transparan + teks hitam)
     var bodyY = cardY + headerH;
     drawRoundedRect(ctx, cardX, bodyY, cardW, bodyH, { br: radius, bl: radius });
-    ctx.fillStyle = "rgba(229, 231, 235, 0.90)";
+    ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
     ctx.fill();
 
     // Garis aksen kuning/emas tipis di perbatasan header & body
@@ -537,7 +537,7 @@
     var curY = bodyY + padTop + lineH / 2;
 
     function drawRow(label, lines) {
-      ctx.fillStyle = "#111827";
+      ctx.fillStyle = "#000000";
       ctx.fillText(label, cardX + padX, curY);
       ctx.fillText(":", colonX, curY);
       for (var i = 0; i < lines.length; i++) {
@@ -552,7 +552,7 @@
 
     // Baris terakhir: Kode Asli dalam kotak putih monospace
     var pillCenterY = bodyY + bodyH - padBottom - codePillH / 2;
-    ctx.fillStyle = "#111827";
+    ctx.fillStyle = "#000000";
     ctx.font = bodyFont;
     ctx.fillText("Kode Asli", cardX + padX, pillCenterY);
     ctx.fillText(":", colonX, pillCenterY);
@@ -567,11 +567,11 @@
     drawRoundedRect(ctx, pillX, pillY, pillW, codePillH, 7 * u);
     ctx.fillStyle = "#ffffff";
     ctx.fill();
-    ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.35)";
     ctx.lineWidth = 1.5 * u;
     ctx.stroke();
 
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = "#000000";
     ctx.fillText(kodeAsli, pillX + 11 * u, pillCenterY);
 
     ctx.restore();

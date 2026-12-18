@@ -1329,7 +1329,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
 
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
+  ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
   const logoBoxSize = Math.round(headerH * 0.70);

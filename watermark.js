@@ -1,17 +1,6 @@
 /**
- * watermark.js — Renderer Watermark Tunggal (Identik untuk FOTO & VIDEO)
- * CS In-House Institut Kesehatan Widya Dharma Husada (InKes WDH)
- *
- * Kompatibel dengan <script src="./watermark.js"></script> (window.WdhWatermark)
- * tanpa build step maupun ES module CORS issues.
- *
- * Tata letak (disesuaikan dengan foto acuan & posisi logo CS-InKes):
- *  - Kanan Atas  : [Logo CS-InKes]  CS-INKES WDH / 100% Asli • Terverifikasi Sistem
- *  - Tepi Kanan  : Teks vertikal -90°: "WDH-YYYYMMDD-XXXXXX  •  CS-INKES WDH 100% Asli"
- *  - Kiri Bawah  : Kartu identitas:
- *                  Header teal: [Logo InKes WDH] | InKes WDH / LAPORAN CS-INKES | [Logo K3]
- *                  Garis aksen kuning emas (#eab308)
- *                  Body abu-abu semi-transparan: Waktu, Personil, Alamat, Kode Asli (kotak putih)
+ * watermark.js — Renderer Watermark Tunggal (100% mengikuti layout Web Induk)
+ * Identik untuk foto index.html, foto lapor.html, serta foto & video kamera.html.
  */
 (function (root) {
   "use strict";
@@ -19,7 +8,6 @@
   var DEFAULT_ADDRESS =
     "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
-  // Aset lokal di root repositori monitoring-CS-inkes (same-origin, aman untuk canvas.toBlob & captureStream)
   var DEFAULT_LOGO_PATHS = {
     inkes: [
       "./logo-INKES.webp",
@@ -27,6 +15,7 @@
       "./logo-INKES.jpg",
       "./notif-icon.png",
       "./notif-icon.webp",
+      "./notif-icon.jpg",
       "./logo-inkes.webp",
       "./logo-inkes.png",
     ],
@@ -34,6 +23,8 @@
       "./logo-K3.png",
       "./logo-K3.webp",
       "./logo-K3.jpg",
+      "./logo-K3.jpeg",
+      "./logo-K3.svg",
       "./logo-k3.png",
       "./logo-k3.webp",
       "./logo-k3.jpg",
@@ -52,87 +43,75 @@
     ],
   };
 
-  function drawRoundedRect(ctx, x, y, w, h, r) {
-    var rad =
-      typeof r === "number"
-        ? { tl: r, tr: r, br: r, bl: r }
-        : { tl: r.tl || 0, tr: r.tr || 0, br: r.br || 0, bl: r.bl || 0 };
+  function getImgDims(img) {
+    if (!img) return { w: 0, h: 0 };
+    var w = img.naturalWidth || img.width || 0;
+    var h = img.naturalHeight || img.height || 0;
+    return { w: w, h: h };
+  }
 
+  function drawRoundRectPath(ctx, x, y, w, h, r) {
+    var rad = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
-    ctx.moveTo(x + rad.tl, y);
-    ctx.lineTo(x + w - rad.tr, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad.tr);
-    ctx.lineTo(x + w, y + h - rad.br);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad.br, y + h);
-    ctx.lineTo(x + rad.bl, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad.bl);
-    ctx.lineTo(x, y + rad.tl);
-    ctx.quadraticCurveTo(x, y, x + rad.tl, y);
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
     ctx.closePath();
   }
 
-  function wrapTextLines(ctx, text, maxWidth) {
+  function drawFallbackK3Logo(ctx, cx, cy, radius) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = "#16a34a";
+
+    var teeth = 11;
+    var outerR = radius * 0.92;
+    var innerR = radius * 0.72;
+    ctx.beginPath();
+    for (var i = 0; i < teeth * 2; i++) {
+      var r = i % 2 === 0 ? outerR : innerR;
+      var angle = (i * Math.PI) / teeth - Math.PI / 2;
+      var x = Math.cos(angle) * r;
+      var y = Math.sin(angle) * r;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#16a34a";
+    var armW = radius * 0.24;
+    var armL = radius * 0.78;
+    ctx.fillRect(-armW / 2, -armL / 2, armW, armL);
+    ctx.fillRect(-armL / 2, -armW / 2, armL, armW);
+    ctx.restore();
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
     var clean = String(text == null ? "" : text).trim();
     if (!clean) return ["-"];
     var words = clean.split(/\s+/);
     var lines = [];
-    var line = "";
-
+    var current = "";
     for (var i = 0; i < words.length; i++) {
       var word = words[i];
-      var test = line ? line + " " + word : word;
-      if (ctx.measureText(test).width > maxWidth && line) {
-        lines.push(line);
-        line = word;
+      var test = current ? current + " " + word : word;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = word;
       } else {
-        line = test;
+        current = test;
       }
     }
-    if (line) lines.push(line);
+    if (current) lines.push(current);
     return lines.length ? lines : ["-"];
-  }
-
-  function drawCircleLogo(ctx, img, cx, cy, r, opts) {
-    opts = opts || {};
-    var showBackdrop = opts.backdrop !== false;
-    var padRatio = typeof opts.padRatio === "number" ? opts.padRatio : 0.12;
-    var fallbackText = opts.fallbackText || "";
-    var fallbackColor = opts.fallbackColor || "#0b6b5d";
-
-    ctx.save();
-    if (showBackdrop) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
-      ctx.fill();
-
-      if (opts.ringColor) {
-        ctx.strokeStyle = opts.ringColor;
-        ctx.lineWidth = opts.ringWidth || 1.5;
-        ctx.stroke();
-      }
-    }
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.clip();
-
-    if (img && img.complete && img.naturalWidth > 0) {
-      var pad = r * padRatio;
-      var box = (r - pad) * 2;
-      var ratio = Math.min(box / img.naturalWidth, box / img.naturalHeight);
-      var dw = img.naturalWidth * ratio;
-      var dh = img.naturalHeight * ratio;
-      ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
-    } else if (fallbackText) {
-      ctx.fillStyle = fallbackColor;
-      ctx.font = "800 " + Math.max(8, r * 0.48) + 'px system-ui, Arial, sans-serif';
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(fallbackText, cx, cy);
-    }
-
-    ctx.restore();
   }
 
   function loadImageOnce(src) {
@@ -142,9 +121,11 @@
         return;
       }
       var img = new Image();
+      img.crossOrigin = "anonymous";
       img.decoding = "async";
       img.onload = function () {
-        resolve(img);
+        var d = getImgDims(img);
+        resolve(d.w > 0 && d.h > 0 ? img : null);
       };
       img.onerror = function () {
         resolve(null);
@@ -153,9 +134,6 @@
     });
   }
 
-  /**
-   * Muat ketiga logo SEKALI saat halaman kamera dibuka (jangan di dalam loop video).
-   */
   function loadFirstLogo(candidates) {
     var list = Array.isArray(candidates) ? candidates : [candidates];
     var idx = 0;
@@ -163,16 +141,19 @@
       if (idx >= list.length) return Promise.resolve(null);
       var src = list[idx++];
       return loadImageOnce(src).then(function (img) {
-        if (img && img.naturalWidth > 0) return img;
+        if (img) return img;
         return tryNext();
       });
     }
     return tryNext();
   }
 
+  var cachedLogosPromise = null;
+
   function loadLogos(paths) {
+    if (!paths && cachedLogosPromise) return cachedLogosPromise;
     var p = Object.assign({}, DEFAULT_LOGO_PATHS, paths || {});
-    return Promise.all([
+    var promise = Promise.all([
       loadFirstLogo(p.inkes),
       loadFirstLogo(p.k3),
       loadFirstLogo(p.csInkes),
@@ -183,13 +164,10 @@
         csInkes: results[2],
       };
     });
+    if (!paths) cachedLogosPromise = promise;
+    return promise;
   }
 
-  /**
-   * Format waktu WIB (Asia/Jakarta) dalam Bahasa Indonesia.
-   * Contoh foto  : "Kamis, 17 Desember 2026 22:56 WIB"
-   * Contoh video : "Kamis, 17 Desember 2026 22:56:14 WIB"
-   */
   function getJakartaParts(date) {
     var d = date instanceof Date ? date : new Date();
     var fmt = new Intl.DateTimeFormat("id-ID", {
@@ -209,60 +187,35 @@
       map[parts[i].type] = parts[i].value;
     }
 
-    var numMonthFmt = new Intl.DateTimeFormat("en-CA", {
+    var numFmt = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Jakarta",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     });
-    var ymd = numMonthFmt.format(d); // YYYY-MM-DD
-    var ymdParts = ymd.split("-");
+    var ymd = numFmt.format(d).split("-");
     var hour = map.hour === "24" ? "00" : map.hour;
 
     return {
       weekday: map.weekday,
-      day: ymdParts[2],
-      monthNum: ymdParts[1],
+      day: ymd[2],
+      monthNum: ymd[1],
       monthName: map.month,
-      year: ymdParts[0],
+      year: ymd[0],
       hour: hour,
       minute: map.minute,
       second: map.second,
-      dateKey: ymdParts[0] + "-" + ymdParts[1] + "-" + ymdParts[2],
-      compactDate: ymdParts[0] + ymdParts[1] + ymdParts[2],
-      monthFolder: map.month + " " + ymdParts[0],
-      dateFolder: map.weekday + ", " + ymdParts[2] + "-" + ymdParts[1] + "-" + ymdParts[0],
+      dateKey: ymd[0] + "-" + ymd[1] + "-" + ymd[2],
+      compactDate: ymd[0] + ymd[1] + ymd[2],
+      monthFolder: map.month + " " + ymd[0],
+      dateFolder: map.weekday + ", " + ymd[2] + "-" + ymd[1] + "-" + ymd[0],
       timeHm: hour + ":" + map.minute,
       timeHms: hour + ":" + map.minute + ":" + map.second,
       fileTime: hour + "-" + map.minute,
       waktuPhoto:
-        map.weekday +
-        ", " +
-        ymdParts[2] +
-        " " +
-        map.month +
-        " " +
-        ymdParts[0] +
-        " " +
-        hour +
-        ":" +
-        map.minute +
-        " WIB",
+        map.weekday + ", " + ymd[2] + " " + map.month + " " + ymd[0] + " " + hour + ":" + map.minute + " WIB",
       waktuVideo:
-        map.weekday +
-        ", " +
-        ymdParts[2] +
-        " " +
-        map.month +
-        " " +
-        ymdParts[0] +
-        " " +
-        hour +
-        ":" +
-        map.minute +
-        ":" +
-        map.second +
-        " WIB",
+        map.weekday + ", " + ymd[2] + " " + map.month + " " + ymd[0] + " " + hour + ":" + map.minute + ":" + map.second + " WIB",
     };
   }
 
@@ -271,10 +224,6 @@
     return includeSeconds ? parts.waktuVideo : parts.waktuPhoto;
   }
 
-  /**
-   * Generate Kode Keaslian: WDH-YYYYMMDD-XXXXXX
-   * Menghindari karakter ambigu (0/O/1/I) agar OCR cek.html lebih akurat.
-   */
   function generateVerifyCode(date) {
     var parts = getJakartaParts(date);
     var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -293,10 +242,6 @@
     return "WDH-" + parts.compactDate + "-" + suffix;
   }
 
-  /**
-   * Gambar sumber media (<video> atau <img>) dengan perilaku object-fit: cover
-   * sehingga proporsi kamera tidak pernah gepeng atau tertarik.
-   */
   function drawMediaCover(ctx, media, destW, destH, mirrorX) {
     var srcW = media.videoWidth || media.naturalWidth || media.width || 0;
     var srcH = media.videoHeight || media.naturalHeight || media.height || 0;
@@ -326,254 +271,324 @@
     ctx.restore();
   }
 
-  /**
-   * Gambar seluruh template watermark InKes WDH ke canvas 2D.
-   * Panggil setelah drawMediaCover() agar watermark selalu tajam & tidak ikut mirror.
-   *
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} width
-   * @param {number} height
-   * @param {object} meta { waktuText, personilText, alamatText, kodeAsli, topRightLogoBackdrop }
-   * @param {object} logos { inkes, k3, csInkes }
-   */
-  function draw(ctx, width, height, meta, logos) {
+  function draw(ctx, canvasW, canvasH, meta, logos) {
     meta = meta || {};
     logos = logos || {};
 
-    var u = Math.min(width, height) / 1080;
-    var waktuText = meta.waktuText || formatWaktuWib(new Date(), false);
-    var personilText = meta.personilText || "Personil • AREA";
-    var alamatText = meta.alamatText || DEFAULT_ADDRESS;
-    var kodeAsli = meta.kodeAsli || "WDH-00000000-XXXXXX";
+    var logoLeft = logos.inkes || logos.logoLeft || null;
+    var logoK3 = logos.k3 || logos.logoK3 || null;
+    var logoCs = logos.csInkes || logos.logoCs || null;
+
+    var waktuText = meta.waktuText || meta.waktu || formatWaktuWib(new Date(), false);
+    var personilWithArea =
+      meta.personilText ||
+      (meta.area ? String(meta.personil || "Personil") + " • " + String(meta.area) : String(meta.personil || "Personil"));
+    var alamatText = meta.alamatText || meta.alamat || DEFAULT_ADDRESS;
+    var authCode = meta.kodeAsli || meta.verifyCode || "WDH-2026-ASLI";
     var topRightBackdrop = meta.topRightLogoBackdrop !== false;
 
-    ctx.save();
-    ctx.textBaseline = "middle";
+    var baseDim = Math.min(canvasW, canvasH);
 
     // =========================================================================
     // 1) POJOK KANAN ATAS: [Logo CS-InKes]  CS-INKES WDH / 100% Asli • Terverifikasi Sistem
     // =========================================================================
-    var trRight = width - 22 * u;
-    var trLine1Y = 34 * u;
-    var trLineGap = 27 * u;
-    var trLine2Y = trLine1Y + trLineGap;
-
-    var line1Font = "800 " + 32 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    var line2Font = "700 " + 18.5 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-
-    ctx.font = line1Font;
-    var wdhText = "WDH";
-    var csText = "CS-INKES ";
-    var wdhW = ctx.measureText(wdhText).width;
-    var line1W = ctx.measureText(csText + wdhText).width;
-
-    ctx.font = line2Font;
+    ctx.save();
+    var topMargin = Math.round(baseDim * 0.044);
+    var rightMargin = Math.round(baseDim * 0.026);
+    var brandSize = Math.round(baseDim * 0.032);
+    var subSize = Math.round(baseDim * 0.019);
+    var subGap = Math.round(baseDim * 0.029);
     var subText = "100% Asli • Terverifikasi Sistem";
-    var line2W = ctx.measureText(subText).width;
 
-    var textBlockW = Math.max(line1W, line2W);
-
-    // Bayangan teks agar terbaca di latar gelap maupun terang
-    ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
-    ctx.shadowBlur = 8 * u;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.82)";
+    ctx.shadowBlur = Math.round(baseDim * 0.008);
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 2 * u;
+    ctx.shadowOffsetY = Math.round(baseDim * 0.002);
+
+    ctx.textBaseline = "alphabetic";
     ctx.textAlign = "right";
+    ctx.font = "800 " + brandSize + "px sans-serif";
+    var wdhW = ctx.measureText(" WDH").width;
+    var brandLineW = ctx.measureText("CS-INKES WDH").width;
 
-    // Baris 1: CS-INKES (kuning) + WDH (putih)
-    ctx.font = line1Font;
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(wdhText, trRight, trLine1Y);
-    ctx.fillStyle = "#fde047";
-    ctx.fillText(csText, trRight - wdhW, trLine1Y);
+    ctx.fillText(" WDH", canvasW - rightMargin, topMargin);
 
-    // Baris 2: 100% Asli • Terverifikasi Sistem
-    ctx.font = line2Font;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText(subText, trRight, trLine2Y);
+    ctx.fillStyle = "#facc15";
+    ctx.fillText("CS-INKES", canvasW - rightMargin - wdhW, topMargin);
 
-    // Logo CS-InKes tepat di sebelah kiri blok tulisan CS-INKES
-    var csLogoR = 27 * u;
-    var csLogoGap = 14 * u;
-    var csLogoCx = trRight - textBlockW - csLogoGap - csLogoR;
-    var csLogoCy = (trLine1Y + trLine2Y) / 2;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.font = "600 " + subSize + "px sans-serif";
+    var subLineW = ctx.measureText(subText).width;
+    ctx.fillText(subText, canvasW - rightMargin, topMargin + subGap);
 
-    drawCircleLogo(ctx, logos.csInkes, csLogoCx, csLogoCy, csLogoR, {
-      backdrop: topRightBackdrop,
-      padRatio: topRightBackdrop ? 0.10 : 0,
-      ringColor: topRightBackdrop ? "rgba(253, 224, 71, 0.85)" : null,
-      ringWidth: 2 * u,
-      fallbackText: "CS",
-      fallbackColor: "#0b6b5d",
-    });
-
-    var trBottomY = Math.max(trLine2Y + 14 * u, csLogoCy + csLogoR);
-
-    // =========================================================================
-    // 2) TEKS VERTIKAL TEPI KANAN
-    // =========================================================================
-    var vertText = kodeAsli + "  •  CS-INKES WDH 100% Asli";
-    var vertFont = "700 " + 18.5 * u + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.font = vertFont;
-    var vertHalfLen = ctx.measureText(vertText).width / 2;
-    var vertCenterY = height * 0.43;
-    var minVertY = trBottomY + 26 * u + vertHalfLen;
-    var maxVertY = height - 28 * u - vertHalfLen;
-    if (minVertY <= maxVertY) {
-      vertCenterY = Math.max(minVertY, Math.min(maxVertY, vertCenterY));
-    }
+    var textBlockW = Math.max(brandLineW, subLineW);
+    var csLogoR = Math.max(14, Math.round(baseDim * 0.027));
+    var csLogoGap = Math.max(8, Math.round(baseDim * 0.013));
+    var csLogoCx = canvasW - rightMargin - textBlockW - csLogoGap - csLogoR;
+    var csLogoCy = Math.max(
+      csLogoR + Math.round(baseDim * 0.01),
+      Math.round(topMargin + (subGap - brandSize * 0.72 + subSize * 0.18) / 2)
+    );
 
     ctx.save();
-    ctx.translate(width - 18 * u, vertCenterY);
-    ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = "center";
-    ctx.font = vertFont;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-    ctx.fillText(vertText, 0, 0);
-    ctx.restore();
+    if (topRightBackdrop) {
+      ctx.beginPath();
+      ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
+      ctx.lineWidth = Math.max(1.5, Math.round(baseDim * 0.002));
+      ctx.stroke();
+    }
 
-    // Nonaktifkan bayangan agar kartu identitas tajam & optimal untuk OCR cek.html
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 0;
 
-    // =========================================================================
-    // 3) KARTU IDENTITAS POJOK KIRI BAWAH
-    // =========================================================================
-    var cardW = Math.min(580 * u, width - 58 * u); // selalu beri ruang untuk teks vertikal tepi kanan
-    var headerH = 104 * u;
-    var radius = 18 * u;
-    var cardX = 16 * u;
-    var padX = 20 * u;
-    var padTop = 20 * u;
-    var padBottom = 18 * u;
-    var lineH = 29 * u;
-    var rowGap = 10 * u;
+    ctx.beginPath();
+    ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
+    ctx.clip();
 
-    var labelW = 132 * u;
-    var colonX = cardX + padX + labelW;
-    var valX = colonX + 20 * u;
-    var valMaxW = cardX + cardW - valX - 18 * u;
-
-    var bodyFont = "700 " + 21 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    ctx.font = bodyFont;
-
-    var waktuLines = wrapTextLines(ctx, waktuText, valMaxW);
-    var personilLines = wrapTextLines(ctx, personilText, valMaxW);
-    var alamatLines = wrapTextLines(ctx, alamatText, valMaxW);
-
-    var codePillH = 38 * u;
-    var bodyH =
-      padTop +
-      waktuLines.length * lineH +
-      rowGap +
-      personilLines.length * lineH +
-      rowGap +
-      alamatLines.length * lineH +
-      rowGap +
-      codePillH +
-      padBottom;
-
-    var cardH = headerH + bodyH;
-    var cardY = Math.max(16 * u, height - cardH - 22 * u);
-
-    // Subtle outer elevation shadow for whole card
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-    ctx.shadowBlur = 14 * u;
-    ctx.shadowOffsetY = 4 * u;
-    drawRoundedRect(ctx, cardX, cardY, cardW, cardH, radius);
-    ctx.fillStyle = "rgba(0, 0, 0, 0.01)";
-    ctx.fill();
+    var csDims = getImgDims(logoCs);
+    if (csDims.w > 0 && csDims.h > 0) {
+      var csPad = topRightBackdrop ? csLogoR * 0.10 : 0;
+      var csBox = (csLogoR - csPad) * 2;
+      var csRatio = Math.min(csBox / csDims.w, csBox / csDims.h);
+      var csW = csDims.w * csRatio;
+      var csH = csDims.h * csRatio;
+      ctx.drawImage(logoCs, csLogoCx - csW / 2, csLogoCy - csH / 2, csW, csH);
+    } else {
+      ctx.fillStyle = "#0b6b5d";
+      ctx.font = "800 " + Math.max(8, Math.round(csLogoR * 0.48)) + "px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("CS", csLogoCx, csLogoCy);
+    }
     ctx.restore();
 
-    // Header hijau teal tua
-    var grad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-    grad.addColorStop(0, "#0b6b5d");
-    grad.addColorStop(1, "#0f5c4e");
-    drawRoundedRect(ctx, cardX, cardY, cardW, headerH, { tl: radius, tr: radius });
-    ctx.fillStyle = grad;
-    ctx.fill();
+    var trBottomY = Math.max(topMargin + subGap + Math.round(subSize * 0.5), csLogoCy + csLogoR);
+    ctx.restore();
 
-    // Logo kiri (InKes WDH) & logo kanan (K3)
-    var logoR = 35 * u;
-    drawCircleLogo(ctx, logos.inkes, cardX + 54 * u, cardY + headerH / 2, logoR, {
-      backdrop: true,
-      padRatio: 0.12,
-      fallbackText: "WDH",
-      fallbackColor: "#0b6b5d",
-    });
-    drawCircleLogo(ctx, logos.k3, cardX + cardW - 54 * u, cardY + headerH / 2, logoR, {
-      backdrop: true,
-      padRatio: 0.12,
-      fallbackText: "K3",
-      fallbackColor: "#15803d",
-    });
+    // =========================================================================
+    // 2) TEKS VERTIKAL TEPI KANAN
+    // =========================================================================
+    ctx.save();
+    var sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
+    var verifyLabel = authCode + "  •  CS-INKES WDH 100% Asli";
+    var sideX = canvasW - Math.round(baseDim * 0.016);
 
-    // Judul header tengah
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 " + 29 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH * 0.42);
-
-    ctx.fillStyle = "#fde047";
-    ctx.font = "800 " + 15.5 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    ctx.fillText("LAPORAN CS-INKES", cardX + cardW / 2, cardY + headerH * 0.72);
-
-    // Body kartu (abu-abu terang semi-transparan)
-    var bodyY = cardY + headerH;
-    drawRoundedRect(ctx, cardX, bodyY, cardW, bodyH, { br: radius, bl: radius });
-    ctx.fillStyle = "rgba(229, 231, 235, 0.90)";
-    ctx.fill();
-
-    // Garis aksen kuning/emas tipis di perbatasan header & body
-    ctx.fillStyle = "#eab308";
-    ctx.fillRect(cardX, bodyY - 2 * u, cardW, 4 * u);
-
-    // Render baris info (2 kolom)
-    ctx.textAlign = "left";
-    ctx.font = bodyFont;
-    var curY = bodyY + padTop + lineH / 2;
-
-    function drawRow(label, lines) {
-      ctx.fillStyle = "#111827";
-      ctx.fillText(label, cardX + padX, curY);
-      ctx.fillText(":", colonX, curY);
-      for (var i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], valX, curY + i * lineH);
-      }
-      curY += lines.length * lineH + rowGap;
+    ctx.font = "700 " + sideFontSize + "px monospace";
+    var halfVertLen = ctx.measureText(verifyLabel).width / 2;
+    var sideCenterY = Math.round(canvasH * 0.5);
+    var minCenterY = trBottomY + Math.round(baseDim * 0.024) + halfVertLen;
+    var maxCenterY = canvasH - Math.round(baseDim * 0.024) - halfVertLen;
+    if (minCenterY <= maxCenterY) {
+      sideCenterY = Math.max(minCenterY, Math.min(maxCenterY, sideCenterY));
     }
 
-    drawRow("Waktu", waktuLines);
-    drawRow("Personil", personilLines);
-    drawRow("Alamat", alamatLines);
+    ctx.translate(sideX, sideCenterY);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
 
-    // Baris terakhir: Kode Asli dalam kotak putih monospace
-    var pillCenterY = bodyY + bodyH - padBottom - codePillH / 2;
-    ctx.fillStyle = "#111827";
-    ctx.font = bodyFont;
-    ctx.fillText("Kode Asli", cardX + padX, pillCenterY);
-    ctx.fillText(":", colonX, pillCenterY);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
+    ctx.shadowBlur = Math.max(4, Math.round(baseDim * 0.006));
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1;
 
-    var codeFont = "800 " + 20.5 * u + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.font = codeFont;
-    var codeTextW = ctx.measureText(kodeAsli).width;
-    var pillX = valX - 4 * u;
-    var pillW = Math.min(valMaxW + 8 * u, codeTextW + 22 * u);
-    var pillY = pillCenterY - codePillH / 2;
-
-    drawRoundedRect(ctx, pillX, pillY, pillW, codePillH, 7 * u);
     ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(100, 116, 139, 0.45)";
-    ctx.lineWidth = 1.5 * u;
+    ctx.fillText(verifyLabel, 0, 0);
+    ctx.restore();
+
+    // =========================================================================
+    // 3) KARTU IDENTITAS POJOK KIRI BAWAH (100% desain Web Induk)
+    // =========================================================================
+    var cardW = Math.min(Math.round(baseDim * 0.53), canvasW - Math.round(baseDim * 0.058));
+    var padX = Math.round(baseDim * 0.022);
+    var padY = Math.round(baseDim * 0.016);
+    var headerH = Math.round(baseDim * 0.105);
+    var fontSize = Math.round(baseDim * 0.0205);
+    var lineH = Math.round(baseDim * 0.0285);
+    var rowGap = Math.round(baseDim * 0.0085);
+    var cornerRadius = Math.round(baseDim * 0.022);
+
+    ctx.font = "700 " + fontSize + "px sans-serif";
+    var labelColW = Math.round(baseDim * 0.124);
+    var colonGap = Math.round(baseDim * 0.016);
+    var valMaxW = cardW - padX * 2 - labelColW - colonGap;
+
+    var waktuLines = wrapCanvasText(ctx, waktuText, valMaxW);
+    var personilLines = wrapCanvasText(ctx, personilWithArea, valMaxW);
+    var alamatLines = wrapCanvasText(ctx, alamatText, valMaxW);
+    var kodeLines = [authCode];
+
+    var totalLines = waktuLines.length + personilLines.length + alamatLines.length + kodeLines.length;
+    var bodyH = padY * 2 + totalLines * lineH + rowGap * 3;
+    var cardH = headerH + bodyH;
+    var cardX = Math.round(baseDim * 0.024);
+    var cardY = Math.max(Math.round(baseDim * 0.016), canvasH - cardH - Math.round(baseDim * 0.024));
+
+    ctx.save();
+    drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+    ctx.clip();
+
+    // Header hijau teal semi-transparan
+    var hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
+    hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
+    hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
+    ctx.fillStyle = hdrGrad;
+    ctx.fillRect(cardX, cardY, cardW, headerH);
+
+    // Garis aksen kuning emas
+    var accentH = Math.max(2, Math.round(baseDim * 0.0035));
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
+
+    // Body putih semi-transparan
+    var bodyY = cardY + headerH;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.56)";
+    ctx.fillRect(cardX, bodyY, cardW, bodyH);
+
+    var logoBoxSize = Math.round(headerH * 0.70);
+    var leftLogoX = cardX + padX;
+    var headerCenterX = cardX + Math.round(cardW / 2);
+
+    // Teks header tengah
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+    ctx.shadowBlur = Math.round(baseDim * 0.004);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 " + Math.round(baseDim * 0.0255) + "px sans-serif";
+    ctx.fillText("InKes WDH", headerCenterX, cardY + Math.round(headerH * 0.37));
+
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 " + Math.round(baseDim * 0.0155) + "px sans-serif";
+    ctx.fillText("LAPORAN CS-INKES", headerCenterX, cardY + Math.round(headerH * 0.70));
+    ctx.restore();
+
+    // Baris informasi body
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    var curRowTopY = bodyY + padY;
+
+    var rows = [
+      { label: "Waktu", lines: waktuLines, isCode: false },
+      { label: "Personil", lines: personilLines, isCode: false },
+      { label: "Alamat", lines: alamatLines, isCode: false },
+      { label: "Kode Asli", lines: kodeLines, isCode: true },
+    ];
+
+    for (var rIdx = 0; rIdx < rows.length; rIdx++) {
+      var row = rows[rIdx];
+      var firstLineCenterY = curRowTopY + lineH / 2;
+
+      ctx.fillStyle = "#000000";
+      ctx.font = "700 " + fontSize + "px sans-serif";
+      ctx.fillText(row.label, cardX + padX, firstLineCenterY);
+      ctx.fillText(":", cardX + padX + labelColW, firstLineCenterY);
+
+      var valStartX = cardX + padX + labelColW + colonGap;
+      if (row.isCode) {
+        ctx.font = "800 " + fontSize + "px monospace";
+        for (var cIdx = 0; cIdx < row.lines.length; cIdx++) {
+          var codeLine = row.lines[cIdx];
+          var codeCenterY = curRowTopY + cIdx * lineH + lineH / 2;
+          var textW = ctx.measureText(codeLine).width;
+          var boxPadX = Math.round(fontSize * 0.48);
+          var boxH = Math.round(fontSize * 1.48);
+          var boxW = Math.min(valMaxW, Math.round(textW + boxPadX * 2));
+          var boxX = valStartX;
+          var boxY = Math.round(codeCenterY - boxH / 2);
+
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(boxX, boxY, boxW, boxH);
+
+          ctx.fillStyle = "#000000";
+          ctx.fillText(codeLine, boxX + boxPadX, codeCenterY);
+        }
+      } else {
+        ctx.fillStyle = "#000000";
+        ctx.font = "700 " + fontSize + "px sans-serif";
+        for (var lIdx = 0; lIdx < row.lines.length; lIdx++) {
+          var lineCenterY = curRowTopY + lIdx * lineH + lineH / 2;
+          ctx.fillText(row.lines[lIdx], valStartX, lineCenterY);
+        }
+      }
+
+      curRowTopY += row.lines.length * lineH + rowGap;
+
+      if (rIdx < rows.length - 1) {
+        var divY = Math.round(curRowTopY - rowGap / 2);
+        ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
+        ctx.fillRect(cardX + padX, divY, cardW - padX * 2, 1);
+      }
+    }
+    ctx.restore();
+
+    // Garis tepi luar kartu
+    ctx.save();
+    drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.lineWidth = Math.max(1.2, baseDim * 0.002);
     ctx.stroke();
+    ctx.restore();
 
-    ctx.fillStyle = "#0f172a";
-    ctx.fillText(kodeAsli, pillX + 11 * u, pillCenterY);
+    // Kotak putih membulat Logo InKes (kiri) & Logo K3 (kanan)
+    var logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
+    var rightLogoX = cardX + cardW - padX - logoBoxSize;
+    var logoBoxRad = Math.round(logoBoxSize * 0.24);
 
+    ctx.save();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#ffffff";
+    drawRoundRectPath(ctx, leftLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
+    ctx.fill();
+    drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
+    ctx.fill();
+
+    var leftDims = getImgDims(logoLeft);
+    if (leftDims.w > 0 && leftDims.h > 0) {
+      var lPad = Math.round(logoBoxSize * 0.12);
+      var lMax = logoBoxSize - lPad * 2;
+      var lScale = Math.min(lMax / leftDims.w, lMax / leftDims.h);
+      var lW = leftDims.w * lScale;
+      var lH = leftDims.h * lScale;
+      ctx.drawImage(
+        logoLeft,
+        leftLogoX + (logoBoxSize - lW) / 2,
+        logoBoxY + (logoBoxSize - lH) / 2,
+        lW,
+        lH
+      );
+    }
+
+    var k3Dims = getImgDims(logoK3);
+    if (k3Dims.w > 0 && k3Dims.h > 0) {
+      var kPad = Math.round(logoBoxSize * 0.12);
+      var kMax = logoBoxSize - kPad * 2;
+      var kScale = Math.min(kMax / k3Dims.w, kMax / k3Dims.h);
+      var kW = k3Dims.w * kScale;
+      var kH = k3Dims.h * kScale;
+      ctx.drawImage(
+        logoK3,
+        rightLogoX + (logoBoxSize - kW) / 2,
+        logoBoxY + (logoBoxSize - kH) / 2,
+        kW,
+        kH
+      );
+    } else {
+      drawFallbackK3Logo(
+        ctx,
+        rightLogoX + logoBoxSize / 2,
+        logoBoxY + logoBoxSize / 2,
+        logoBoxSize * 0.42
+      );
+    }
     ctx.restore();
   }
 
@@ -585,6 +600,7 @@
     formatWaktuWib: formatWaktuWib,
     generateVerifyCode: generateVerifyCode,
     drawMediaCover: drawMediaCover,
+    drawFallbackK3Logo: drawFallbackK3Logo,
     draw: draw,
   };
 

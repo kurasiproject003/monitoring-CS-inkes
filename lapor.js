@@ -83,7 +83,7 @@ let accountReady = false;
 let activeStep = 1;
 let activeJobId = null;
 let wakeLockSentinel = null;
-let cachedTimemarkLogos = null;
+let cachedTimemarkLogosPromise = null;
 let isUploadingNow = false;
 let isSuccessScreenVisible = false;
 let lastUploadSummaryNote = "";
@@ -231,66 +231,22 @@ if (btnQrVideoFromStep2) {
   btnQrVideoFromStep2.addEventListener("click", openQrVideoCameraApp);
 }
 
-function loadImageElement(src) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-async function loadFirstAvailableImage(candidates) {
-  for (const url of candidates) {
-    try {
-      const img = await loadImageElement(url);
-      if (img && img.width > 0 && img.height > 0) return img;
-    } catch (_) {}
+// =========================================================================
+// LOGO & WATERMARK TUNGGAL VIA window.WdhWatermark (watermark.js)
+// =========================================================================
+function getTimemarkLogos() {
+  const wm = window.WdhWatermark;
+  if (!wm || typeof wm.loadLogos !== "function") {
+    return Promise.resolve({ inkes: null, k3: null, csInkes: null });
   }
-  return null;
-}
-
-async function getTimemarkLogos() {
-  if (cachedTimemarkLogos) return cachedTimemarkLogos;
-
-  const [logoLeft, logoK3, logoCs] = await Promise.all([
-    loadFirstAvailableImage([
-      "logo-INKES.webp",
-      "logo-INKES.png",
-      "logo-INKES.jpg",
-      "notif-icon.png",
-      "notif-icon.webp",
-      "notif-icon.jpg",
-      "logo-inkes.webp",
-      "logo-inkes.png"
-    ]),
-    loadFirstAvailableImage([
-      "logo-K3.png",
-      "logo-K3.webp",
-      "logo-K3.jpg",
-      "logo-K3.jpeg",
-      "logo-K3.svg",
-      "logo-k3.png",
-      "logo-k3.webp",
-      "logo-k3.jpg",
-      "logo-k3.jpeg",
-      "logo-k3.svg"
-    ]),
-    loadFirstAvailableImage([
-      "logo-CS-INHOUSE.webp",
-      "logo-CS-INKES.webp",
-      "logo-CS-INHOUSE.png",
-      "logo-CS-INKES.png",
-      "logo-cs-inhouse.webp",
-      "logo-cs-inkes.webp",
-      "logo-cs-inhouse.png",
-      "logo-cs-inkes.png"
-    ])
-  ]);
-
-  cachedTimemarkLogos = { logoLeft, logoK3, logoCs };
-  return cachedTimemarkLogos;
+  if (!cachedTimemarkLogosPromise) {
+    cachedTimemarkLogosPromise = wm.loadLogos().catch(() => ({
+      inkes: null,
+      k3: null,
+      csInkes: null
+    }));
+  }
+  return cachedTimemarkLogosPromise;
 }
 
 function getTodayKey(d = new Date()) {
@@ -316,6 +272,9 @@ function formatLiveFullWIB(d = new Date()) {
 }
 
 function formatTimemarkDateTime(d = new Date()) {
+  if (window.WdhWatermark && typeof window.WdhWatermark.formatWaktuWib === "function") {
+    return window.WdhWatermark.formatWaktuWib(d, false);
+  }
   const hari = HARI_INDO[d.getDay()];
   const tgl = String(d.getDate()).padStart(2, "0");
   const bln = BULAN_INDO[d.getMonth()];
@@ -324,6 +283,9 @@ function formatTimemarkDateTime(d = new Date()) {
 }
 
 function generatePhotoAuthCode(dateObj = new Date()) {
+  if (window.WdhWatermark && typeof window.WdhWatermark.generateVerifyCode === "function") {
+    return window.WdhWatermark.generateVerifyCode(dateObj);
+  }
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
   const d = String(dateObj.getDate()).padStart(2, "0");
@@ -901,7 +863,7 @@ document.getElementById("btnToStep3").addEventListener("click", () => {
 });
 
 // =========================================================================
-// TAHAP 3: ISI FOTO (WATERMARK + ANTI-DUPLIKAT + STATUS GOOGLE DRIVE)
+// TAHAP 3: ISI FOTO (WATERMARK TUNGGAL + ANTI-DUPLIKAT + STATUS DRIVE)
 // =========================================================================
 document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
 document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
@@ -1126,344 +1088,27 @@ document.getElementById("btnToStep4").addEventListener("click", () => {
   goToStep(4);
 });
 
-function drawRoundRectPath(ctx, x, y, w, h, r) {
-  const rad = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
-}
-
-function drawFallbackK3Logo(ctx, cx, cy, radius) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = "#16a34a";
-
-  const teeth = 11;
-  const outerR = radius * 0.92;
-  const innerR = radius * 0.72;
-  ctx.beginPath();
-  for (let i = 0; i < teeth * 2; i++) {
-    const r = i % 2 === 0 ? outerR : innerR;
-    const angle = (i * Math.PI) / teeth - Math.PI / 2;
-    const x = Math.cos(angle) * r;
-    const y = Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#ffffff";
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#16a34a";
-  const armW = radius * 0.24;
-  const armL = radius * 0.78;
-  ctx.fillRect(-armW / 2, -armL / 2, armW, armL);
-  ctx.fillRect(-armL / 2, -armW / 2, armL, armW);
-  ctx.restore();
-}
-
-function wrapCanvasText(ctx, text, maxWidth) {
-  const words = String(text || "").split(/\s+/);
-  const lines = [];
-  let current = "";
-  for (const word of words) {
-    const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = test;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
-}
-
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
-  const { logoLeft, logoK3, logoCs } = await getTimemarkLogos();
-  const baseDim = Math.min(canvasW, canvasH);
-
-  ctx.save();
-  const topMargin = Math.round(baseDim * 0.044);
-  const rightMargin = Math.round(baseDim * 0.026);
-  const brandSize = Math.round(baseDim * 0.032);
-  const subSize = Math.round(baseDim * 0.019);
-  const subGap = Math.round(baseDim * 0.029);
-  const subText = "100% Asli • Terverifikasi Sistem";
-
-  ctx.shadowColor = "rgba(0, 0, 0, 0.82)";
-  ctx.shadowBlur = Math.round(baseDim * 0.008);
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = Math.round(baseDim * 0.002);
-
-  ctx.font = `800 ${brandSize}px sans-serif`;
-  ctx.textAlign = "right";
-  const wdhW = ctx.measureText(" WDH").width;
-  const brandLineW = ctx.measureText("CS-INKES WDH").width;
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(" WDH", canvasW - rightMargin, topMargin);
-
-  ctx.fillStyle = "#facc15";
-  ctx.fillText("CS-INKES", canvasW - rightMargin - wdhW, topMargin);
-
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-  ctx.font = `600 ${subSize}px sans-serif`;
-  const subLineW = ctx.measureText(subText).width;
-  ctx.fillText(subText, canvasW - rightMargin, topMargin + subGap);
-
-  // Logo CS-InKes tepat di sebelah kiri tulisan CS-INKES WDH
-  const textBlockW = Math.max(brandLineW, subLineW);
-  const csLogoR = Math.max(14, Math.round(baseDim * 0.027));
-  const csLogoGap = Math.max(8, Math.round(baseDim * 0.013));
-  const csLogoCx = canvasW - rightMargin - textBlockW - csLogoGap - csLogoR;
-  const csLogoCy = Math.max(
-    csLogoR + Math.round(baseDim * 0.01),
-    Math.round(topMargin + (subGap - brandSize * 0.72 + subSize * 0.18) / 2)
-  );
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(253, 224, 71, 0.88)";
-  ctx.lineWidth = Math.max(1.5, Math.round(baseDim * 0.002));
-  ctx.stroke();
-
-  // Matikan bayangan agar logo di dalam lingkaran tetap tajam
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 0;
-
-  ctx.beginPath();
-  ctx.arc(csLogoCx, csLogoCy, csLogoR, 0, Math.PI * 2);
-  ctx.clip();
-
-  if (logoCs && logoCs.width > 0 && logoCs.height > 0) {
-    const innerPad = csLogoR * 0.10;
-    const box = (csLogoR - innerPad) * 2;
-    const ratio = Math.min(box / logoCs.width, box / logoCs.height);
-    const dw = logoCs.width * ratio;
-    const dh = logoCs.height * ratio;
-    ctx.drawImage(logoCs, csLogoCx - dw / 2, csLogoCy - dh / 2, dw, dh);
-  } else {
-    ctx.fillStyle = "#0b6b5d";
-    ctx.font = `800 ${Math.max(8, Math.round(csLogoR * 0.48))}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("CS", csLogoCx, csLogoCy);
+  const wm = window.WdhWatermark;
+  if (!wm || typeof wm.draw !== "function") {
+    throw new Error("watermark.js (WdhWatermark) belum termuat. Silakan muat ulang halaman.");
   }
-  ctx.restore();
-  ctx.restore();
 
-  const authCode = meta.verifyCode || "WDH-2026-ASLI";
-  ctx.save();
-  const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
-  const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
-  const sideX = canvasW - Math.round(baseDim * 0.016);
-  const sideCenterY = Math.round(canvasH * 0.5);
-
-  ctx.translate(sideX, sideCenterY);
-  ctx.rotate(-Math.PI / 2);
-  ctx.font = `700 ${sideFontSize}px monospace`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-
-  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
-  ctx.shadowBlur = Math.max(4, Math.round(baseDim * 0.006));
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 1;
-
-  ctx.fillStyle = "#ffffff";
-  ctx.fillText(verifyLabel, 0, 0);
-  ctx.restore();
-
-  const cardW = Math.round(baseDim * 0.53);
-  const padX = Math.round(baseDim * 0.022);
-  const padY = Math.round(baseDim * 0.016);
-  const headerH = Math.round(baseDim * 0.105);
-  const fontSize = Math.round(baseDim * 0.0205);
-  const lineH = Math.round(baseDim * 0.0285);
-  const rowGap = Math.round(baseDim * 0.0085);
-  const cornerRadius = Math.round(baseDim * 0.022);
-
-  ctx.font = `700 ${fontSize}px sans-serif`;
-  const labelColW = Math.round(baseDim * 0.124);
-  const colonGap = Math.round(baseDim * 0.016);
-  const valMaxW = cardW - padX * 2 - labelColW - colonGap;
-
+  const logos = await getTimemarkLogos();
   const personilWithArea = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
-  const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
-  const personilLines = wrapCanvasText(ctx, personilWithArea, valMaxW);
-  const alamatLines = wrapCanvasText(ctx, meta.alamat, valMaxW);
-  const kodeLines = [authCode];
 
-  const totalLines = waktuLines.length + personilLines.length + alamatLines.length + kodeLines.length;
-  const bodyH = padY * 2 + totalLines * lineH + rowGap * 3;
-  const cardH = headerH + bodyH;
-  const cardX = Math.round(baseDim * 0.024);
-  const cardY = canvasH - cardH - Math.round(baseDim * 0.024);
-
-  ctx.save();
-  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
-  ctx.clip();
-
-  const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
-  hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
-  ctx.fillStyle = hdrGrad;
-  ctx.fillRect(cardX, cardY, cardW, headerH);
-
-  const accentH = Math.max(2, Math.round(baseDim * 0.0035));
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
-
-  const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
-  ctx.fillRect(cardX, bodyY, cardW, bodyH);
-
-  const logoBoxSize = Math.round(headerH * 0.70);
-  const leftLogoX = cardX + padX;
-  const headerCenterX = cardX + Math.round(cardW / 2);
-
-  ctx.save();
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-  ctx.shadowBlur = Math.round(baseDim * 0.004);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = `800 ${Math.round(baseDim * 0.0255)}px sans-serif`;
-  ctx.fillText("InKes WDH", headerCenterX, cardY + Math.round(headerH * 0.37));
-
-  ctx.fillStyle = "#fde047";
-  ctx.font = `700 ${Math.round(baseDim * 0.0155)}px sans-serif`;
-  ctx.fillText("LAPORAN CS-INKES", headerCenterX, cardY + Math.round(headerH * 0.70));
-  ctx.restore();
-
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  let curRowTopY = bodyY + padY;
-
-  const rows = [
-    { label: "Waktu", lines: waktuLines, isCode: false },
-    { label: "Personil", lines: personilLines, isCode: false },
-    { label: "Alamat", lines: alamatLines, isCode: false },
-    { label: "Kode Asli", lines: kodeLines, isCode: true }
-  ];
-
-  rows.forEach((row, rIdx) => {
-    const firstLineCenterY = curRowTopY + lineH / 2;
-
-    ctx.fillStyle = "#000000";
-    ctx.font = `700 ${fontSize}px sans-serif`;
-    ctx.fillText(row.label, cardX + padX, firstLineCenterY);
-    ctx.fillText(":", cardX + padX + labelColW, firstLineCenterY);
-
-    const valStartX = cardX + padX + labelColW + colonGap;
-    if (row.isCode) {
-      ctx.font = `800 ${fontSize}px monospace`;
-      row.lines.forEach((ln, idx) => {
-        const lineCenterY = curRowTopY + idx * lineH + lineH / 2;
-        const textW = ctx.measureText(ln).width;
-        const boxPadX = Math.round(fontSize * 0.48);
-        const boxH = Math.round(fontSize * 1.48);
-        const boxW = Math.round(textW + boxPadX * 2);
-        const boxX = valStartX;
-        const boxY = Math.round(lineCenterY - boxH / 2);
-
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(boxX, boxY, boxW, boxH);
-
-        ctx.fillStyle = "#000000";
-        ctx.fillText(ln, boxX + boxPadX, lineCenterY);
-      });
-    } else {
-      ctx.fillStyle = "#000000";
-      ctx.font = `700 ${fontSize}px sans-serif`;
-      row.lines.forEach((ln, idx) => {
-        const lineCenterY = curRowTopY + idx * lineH + lineH / 2;
-        ctx.fillText(ln, valStartX, lineCenterY);
-      });
-    }
-
-    curRowTopY += row.lines.length * lineH + rowGap;
-
-    if (rIdx < rows.length - 1) {
-      const divY = Math.round(curRowTopY - rowGap / 2);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.14)";
-      ctx.fillRect(cardX + padX, divY, cardW - padX * 2, 1);
-    }
-  });
-
-  ctx.restore();
-
-  ctx.save();
-  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-  ctx.lineWidth = Math.max(1.2, baseDim * 0.002);
-  ctx.stroke();
-  ctx.restore();
-
-  const logoBoxY = cardY + Math.round((headerH - logoBoxSize) / 2);
-  const rightLogoX = cardX + cardW - padX - logoBoxSize;
-  const logoBoxRad = Math.round(logoBoxSize * 0.24);
-
-  ctx.save();
-  ctx.globalAlpha = 1;
-  ctx.fillStyle = "#ffffff";
-  drawRoundRectPath(ctx, leftLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
-  ctx.fill();
-  drawRoundRectPath(ctx, rightLogoX, logoBoxY, logoBoxSize, logoBoxSize, logoBoxRad);
-  ctx.fill();
-
-  if (logoLeft) {
-    const innerPad = Math.round(logoBoxSize * 0.12);
-    const maxS = logoBoxSize - innerPad * 2;
-    const s = Math.min(maxS / logoLeft.width, maxS / logoLeft.height);
-    const dw = logoLeft.width * s;
-    const dh = logoLeft.height * s;
-    ctx.drawImage(
-      logoLeft,
-      leftLogoX + (logoBoxSize - dw) / 2,
-      logoBoxY + (logoBoxSize - dh) / 2,
-      dw,
-      dh
-    );
-  }
-
-  if (logoK3) {
-    const innerPad = Math.round(logoBoxSize * 0.12);
-    const maxS = logoBoxSize - innerPad * 2;
-    const s = Math.min(maxS / logoK3.width, maxS / logoK3.height);
-    const dw = logoK3.width * s;
-    const dh = logoK3.height * s;
-    ctx.drawImage(
-      logoK3,
-      rightLogoX + (logoBoxSize - dw) / 2,
-      logoBoxY + (logoBoxSize - dh) / 2,
-      dw,
-      dh
-    );
-  } else {
-    drawFallbackK3Logo(
-      ctx,
-      rightLogoX + logoBoxSize / 2,
-      logoBoxY + logoBoxSize / 2,
-      logoBoxSize * 0.42
-    );
-  }
-  ctx.restore();
+  wm.draw(
+    ctx,
+    canvasW,
+    canvasH,
+    {
+      waktuText: meta.waktu || formatTimemarkDateTime(new Date()),
+      personilText: personilWithArea,
+      alamatText: meta.alamat || wm.DEFAULT_ADDRESS || CAMPUS_ADDRESS,
+      kodeAsli: meta.verifyCode || "WDH-2026-ASLI"
+    },
+    logos
+  );
 }
 
 function compressImage(file, maxWidth, quality, timemarkMeta) {

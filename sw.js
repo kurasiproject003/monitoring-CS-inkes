@@ -1,6 +1,8 @@
 const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
-const FIRESTORE_REPORTS_URL =
-  "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents/reports";
+const FIRESTORE_BASE_URL =
+  "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents";
+const FIRESTORE_REPORTS_URL = `${FIRESTORE_BASE_URL}/reports`;
+const FIRESTORE_VERIFICATIONS_URL = `${FIRESTORE_BASE_URL}/photo_verifications`;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -100,6 +102,39 @@ async function saveReportToFirestoreRest(idToken, reportDoc) {
   return res.json();
 }
 
+async function archivePhotoVerificationRest(idToken, code, meta) {
+  if (!code) return;
+  const fields = {
+    status: toFirestoreValue("archived"),
+    area: toFirestoreValue(meta.area || "-"),
+    sessionLabel: toFirestoreValue(meta.sessionLabel || ""),
+    note: toFirestoreValue(meta.note || "-"),
+    driveUrl: toFirestoreValue(meta.driveUrl || ""),
+    photoUrl: toFirestoreValue(meta.photoUrl || ""),
+    archivedAt: { timestampValue: new Date().toISOString() }
+  };
+
+  const maskParams = Object.keys(fields)
+    .map((key) => `updateMask.fieldPaths=${encodeURIComponent(key)}`)
+    .join("&");
+
+  const url = `${FIRESTORE_VERIFICATIONS_URL}/${encodeURIComponent(code)}?${maskParams}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`
+    },
+    body: JSON.stringify({ fields })
+  });
+
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => "");
+    throw new Error(`Verification PATCH HTTP ${res.status}: ${errTxt.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
 async function runBackgroundQrUpload(job) {
   const { jobId, payload } = job;
   const {
@@ -117,6 +152,7 @@ async function runBackgroundQrUpload(job) {
     area,
     tasks,
     note,
+    verifyCodes = [],
     photos
   } = payload;
 
@@ -126,6 +162,10 @@ async function runBackgroundQrUpload(job) {
   try {
     for (let i = 0; i < photos.length; i++) {
       const item = photos[i];
+      const verifyCode =
+        (Array.isArray(verifyCodes) && verifyCodes[i]) ||
+        item.verifyCode ||
+        "";
       const pct = Math.round((i / totalSteps) * 100);
       const stepLabel = `Mengunggah foto ${i + 1} dari ${photos.length} (${area})...`;
 
@@ -181,7 +221,8 @@ async function runBackgroundQrUpload(job) {
       uploadedPhotos.push({
         photoUrl: finalUrl,
         driveUrl: driveUrl,
-        fileName: item.name || `foto_${i + 1}.jpg`
+        fileName: item.name || `foto_${i + 1}.jpg`,
+        verifyCode: verifyCode
       });
     }
 
@@ -198,6 +239,10 @@ async function runBackgroundQrUpload(job) {
       statusText: "Menyimpan data laporan ke Web Monitoring..."
     });
 
+    const resolvedVerifyCodes = uploadedPhotos
+      .map((up) => up.verifyCode)
+      .filter(Boolean);
+
     const reportDoc = {
       uid,
       personName,
@@ -210,11 +255,31 @@ async function runBackgroundQrUpload(job) {
       note,
       photoUrl: uploadedPhotos[0]?.photoUrl || "",
       photos: uploadedPhotos,
+      verifyCodes: resolvedVerifyCodes,
       driveUrl: uploadedPhotos[0]?.driveUrl || "",
       source: "qr-scan"
     };
 
     await saveReportToFirestoreRest(idToken, reportDoc);
+
+    await Promise.allSettled(
+      uploadedPhotos
+        .filter((up) => Boolean(up.verifyCode))
+        .map((up) =>
+          archivePhotoVerificationRest(idToken, up.verifyCode, {
+            area,
+            sessionLabel,
+            note,
+            driveUrl: up.driveUrl || "",
+            photoUrl: up.photoUrl || ""
+          })
+        )
+    );
+
+    const driveUploadedAll =
+      Boolean(gasUrl && driveFolderUrl) &&
+      uploadedPhotos.length > 0 &&
+      uploadedPhotos.every((p) => Boolean(p.driveUrl));
 
     await updateSystemNotification(
       "✅ Laporan Berhasil Terkirim!",
@@ -229,9 +294,11 @@ async function runBackgroundQrUpload(job) {
         personName,
         area,
         photoCount: uploadedPhotos.length,
+        dateKey: todayKey,
         timeStr,
         dateFolder,
-        note
+        note,
+        driveUploaded: driveUploadedAll
       }
     });
   } catch (err) {

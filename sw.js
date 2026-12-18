@@ -1,34 +1,31 @@
 // Service Worker — monitoring-CS-inkes
 // Gabungan caching offline + background upload QR & sinkronisasi Firestore REST API
 // Naikkan angka versi CACHE_NAME setiap kali ada update file agar cache lama terhapus otomatis
-const CACHE_NAME = "monitoring-cs-inkes-v20261218-1";
+const CACHE_NAME = "monitoring-cs-inkes-v20261218-2";
 
-// Aset inti aplikasi (selain sw.js dan Code_GAS_Drive.txt)
+// Aset inti frontend sesuai isi root repositori monitoring-CS-inkes
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./lapor.html",
   "./kamera.html",
+  "./cek.html",
   "./style.css",
   "./kamera.css",
   "./app.js",
   "./lapor.js",
   "./kamera.js",
+  "./cek.js",
+  "./qrcode-gen.js",
   "./watermark.js",
   "./firebase-config.js"
 ];
 
-// Aset pendukung (manifest, logo watermark, ikon aplikasi & ikon notifikasi)
-// Dimuat dengan Promise.allSettled agar instalasi SW tetap berhasil meski ada file yang belum ada/beda nama
+// Aset gambar yang ada di root repositori (dimuat aman via Promise.allSettled)
 const OPTIONAL_ASSETS = [
-  "./manifest.json",
   "./logo-INKES.webp",
   "./logo-K3.png",
-  "./logo-CS-INHOUSE.webp",
-  "./icon-kamera.svg",
-  "./icon.png",
-  "./notif-icon.png",
-  "./notif-badge.png"
+  "./notif-icon.png"
 ];
 
 const STATIC_EXT_REGEX = /\.(?:webp|png|jpe?g|svg|ico|woff2?|ttf)$/i;
@@ -39,7 +36,7 @@ const FIRESTORE_BASE_URL =
 const FIRESTORE_REPORTS_URL = `${FIRESTORE_BASE_URL}/reports`;
 const FIRESTORE_VERIFICATIONS_URL = `${FIRESTORE_BASE_URL}/photo_verifications`;
 
-// Precache satu per satu (cache: "reload" mencegah GitHub Pages memberi versi basi)
+// Precache satu per satu (cache: "reload" memaksa ambil versi paling baru dari GitHub Pages)
 async function precacheAssets(cache, urls) {
   await Promise.allSettled(
     urls.map(async (url) => {
@@ -132,10 +129,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Strategi B: Network-First (fallback ke cache) untuk HTML, JS, CSS, JSON
-  // Mengabaikan query string (mis. parameter QR pada lapor.html) agar cache tetap cocok
+  // Strategi B: Network-First dengan cache: "no-cache" untuk HTML, JS, CSS, JSON
+  // Selalu validasi ke server GitHub Pages saat online agar update langsung masuk
   event.respondWith(
-    fetch(request)
+    fetch(url.href, { cache: "no-cache" })
       .then((response) => {
         if (response && response.ok && response.status === 200 && response.type === "basic") {
           const clone = response.clone();
@@ -310,7 +307,7 @@ async function runBackgroundQrUpload(job) {
     photos = []
   } = payload;
 
-  const totalSteps = photos.length + 1; // N photos + 1 Firestore save
+  const totalSteps = photos.length + 1;
   const uploadedPhotos = [];
 
   try {

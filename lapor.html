@@ -404,6 +404,135 @@
       height: 100%;
       object-fit: cover;
       display: block;
+      cursor: pointer;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    /* LIGHTBOX PRATINJAU FOTO KLIK 1X */
+    .photo-lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 58px 14px 66px;
+      animation: lbFadeIn 0.16s ease;
+    }
+    @keyframes lbFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .lb-topbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      z-index: 2;
+    }
+    .lb-counter {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      color: #f8fafc;
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .lb-close-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      font-size: 1.5rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .lb-close-btn:active {
+      transform: scale(0.94);
+    }
+    .lb-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lb-stage img {
+      max-width: 94vw;
+      max-height: 78vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 10px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+      user-select: none;
+    }
+    .lb-nav-btn {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      font-size: 1.65rem;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 3;
+    }
+    .lb-nav-btn.prev { left: 4px; }
+    .lb-nav-btn.next { right: 4px; }
+    .lb-nav-btn:active { transform: translateY(-50%) scale(0.92); }
+    .lb-bottom-meta {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 16px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+    .lb-code-pill {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f172a;
+      border: 1.5px solid rgba(253, 224, 71, 0.85);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      font-weight: 800;
+    }
+    .lb-caption {
+      color: #cbd5e1;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
     .btn-remove-thumb {
       position: absolute;
@@ -1012,8 +1141,24 @@
       }, 6000);
     })();
   </script>
+  <!-- Modal Lightbox Pratinjau Foto Klik 1× -->
+  <div id="qrPhotoLightbox" class="photo-lightbox hidden" role="dialog" aria-modal="true" aria-label="Pratinjau Foto Bukti Laporan">
+    <div class="lb-topbar">
+      <span id="lbCounter" class="lb-counter">1 / 1</span>
+      <button type="button" id="lbCloseBtn" class="lb-close-btn" aria-label="Tutup pratinjau">&times;</button>
+    </div>
+    <div class="lb-stage" id="lbStage">
+      <button type="button" id="lbPrevBtn" class="lb-nav-btn prev hidden" aria-label="Foto sebelumnya">&#8249;</button>
+      <img id="lbImage" src="" alt="Pratinjau penuh bukti laporan" />
+      <button type="button" id="lbNextBtn" class="lb-nav-btn next hidden" aria-label="Foto berikutnya">&#8250;</button>
+    </div>
+    <div class="lb-bottom-meta">
+      <span id="lbCodeBadge" class="lb-code-pill">WDH-...</span>
+      <span id="lbCaption" class="lb-caption">Ketuk di luar foto untuk menutup</span>
+    </div>
+  </div>
+
   <script src="./watermark.js?v=20261218-4"></script>
-    <script src="./watermark.js?v=20261218-4"></script>
-  <script type="module" src="lapor.js?v=20261218d"></script>
+  <script type="module" src="lapor.js?v=20261218-4"></script>
 </body>
 </html>

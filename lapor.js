@@ -83,7 +83,7 @@ let accountReady = false;
 let activeStep = 1;
 let activeJobId = null;
 let wakeLockSentinel = null;
-let cachedTimemarkLogosPromise = null;
+let cachedTimemarkLogos = null;
 let isUploadingNow = false;
 let isSuccessScreenVisible = false;
 let lastUploadSummaryNote = "";
@@ -231,22 +231,65 @@ if (btnQrVideoFromStep2) {
   btnQrVideoFromStep2.addEventListener("click", openQrVideoCameraApp);
 }
 
-// =========================================================================
-// LOGO & WATERMARK TUNGGAL VIA window.WdhWatermark (watermark.js)
-// =========================================================================
-function getTimemarkLogos() {
-  const wm = window.WdhWatermark;
-  if (!wm || typeof wm.loadLogos !== "function") {
-    return Promise.resolve({ inkes: null, k3: null, csInkes: null });
+function loadImageElement(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+async function loadFirstAvailableImage(candidates) {
+  for (const url of candidates) {
+    try {
+      const img = await loadImageElement(url);
+      if (img && img.width > 0 && img.height > 0) return img;
+    } catch (_) {}
   }
-  if (!cachedTimemarkLogosPromise) {
-    cachedTimemarkLogosPromise = wm.loadLogos().catch(() => ({
-      inkes: null,
-      k3: null,
-      csInkes: null
-    }));
+  return null;
+}
+
+async function getTimemarkLogos() {
+  if (cachedTimemarkLogos) return cachedTimemarkLogos;
+
+  if (window.WdhWatermark && typeof window.WdhWatermark.loadLogos === "function") {
+    const shared = await window.WdhWatermark.loadLogos();
+    cachedTimemarkLogos = {
+      inkes: shared.inkes || null,
+      k3: shared.k3 || null,
+      csInkes: null,
+      logoLeft: shared.inkes || null,
+      logoK3: shared.k3 || null
+    };
+    return cachedTimemarkLogos;
   }
-  return cachedTimemarkLogosPromise;
+
+  const [logoLeft, logoK3] = await Promise.all([
+    loadFirstAvailableImage([
+      "./logo-INKES.webp",
+      "./logo-INKES.png",
+      "./logo-INKES.jpg",
+      "./notif-icon.png",
+      "./notif-icon.webp",
+      "./logo-inkes.webp",
+      "./logo-inkes.png"
+    ]),
+    loadFirstAvailableImage([
+      "./logo-K3.png",
+      "./logo-K3.webp",
+      "./logo-K3.jpg",
+      "./logo-k3.png",
+      "./logo-k3.webp",
+      "./logo-k3.jpg",
+      "./logo-k3.jpeg",
+      "./logo-k3.svg"
+    ])
+  ]);
+
+  cachedTimemarkLogos = { inkes: logoLeft, k3: logoK3, csInkes: null, logoLeft, logoK3 };
+  return cachedTimemarkLogos;
 }
 
 function getTodayKey(d = new Date()) {
@@ -272,9 +315,6 @@ function formatLiveFullWIB(d = new Date()) {
 }
 
 function formatTimemarkDateTime(d = new Date()) {
-  if (window.WdhWatermark && typeof window.WdhWatermark.formatWaktuWib === "function") {
-    return window.WdhWatermark.formatWaktuWib(d, false);
-  }
   const hari = HARI_INDO[d.getDay()];
   const tgl = String(d.getDate()).padStart(2, "0");
   const bln = BULAN_INDO[d.getMonth()];
@@ -283,9 +323,6 @@ function formatTimemarkDateTime(d = new Date()) {
 }
 
 function generatePhotoAuthCode(dateObj = new Date()) {
-  if (window.WdhWatermark && typeof window.WdhWatermark.generateVerifyCode === "function") {
-    return window.WdhWatermark.generateVerifyCode(dateObj);
-  }
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, "0");
   const d = String(dateObj.getDate()).padStart(2, "0");
@@ -863,7 +900,7 @@ document.getElementById("btnToStep3").addEventListener("click", () => {
 });
 
 // =========================================================================
-// TAHAP 3: ISI FOTO (WATERMARK TUNGGAL + ANTI-DUPLIKAT + STATUS DRIVE)
+// TAHAP 3: ISI FOTO (WATERMARK + ANTI-DUPLIKAT + STATUS GOOGLE DRIVE)
 // =========================================================================
 document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
 document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
@@ -1023,9 +1060,9 @@ function renderQueuedPhotos(skippedDupCount = 0) {
     .map(
       (p, idx) => `
       <div class="photo-thumb-card">
-        <img src="${escapeHtml(p.dataUrl)}" alt="Bukti Laporan ${idx + 1}" />
+        <img src="${escapeHtml(p.dataUrl)}" data-idx="${idx}" alt="Bukti Laporan ${idx + 1}" title="Ketuk untuk memperbesar" draggable="false" />
         <span class="thumb-drive-pill">Belum Drive</span>
-        <span style="position:absolute; left:4px; bottom:4px; background:rgba(15,23,42,0.82); color:#facc15; font-size:9px; font-family:monospace; font-weight:700; padding:1px 5px; border-radius:4px;">${escapeHtml(p.verifyCode || "")}</span>
+        <span style="position:absolute; left:4px; bottom:4px; background:rgba(15,23,42,0.82); color:#facc15; font-size:9px; font-family:monospace; font-weight:700; padding:1px 5px; border-radius:4px; pointer-events:none;">${escapeHtml(p.verifyCode || "")}</span>
         <button type="button" class="btn-remove-thumb" data-idx="${idx}" title="Hapus foto">&times;</button>
       </div>
     `
@@ -1069,8 +1106,18 @@ function renderQueuedPhotos(skippedDupCount = 0) {
     });
   }
 
+  grid.querySelectorAll(".photo-thumb-card img").forEach((imgEl) => {
+    imgEl.addEventListener("click", () => {
+      openPhotoLightbox(Number(imgEl.dataset.idx));
+    });
+    imgEl.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+    });
+  });
+
   grid.querySelectorAll(".btn-remove-thumb").forEach((btn) => {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
       const removed = queuedPhotos.splice(Number(btn.dataset.idx), 1)[0];
       if (removed && removed.verifyCode) {
         removePhotoVerification(removed.verifyCode);
@@ -1088,27 +1135,257 @@ document.getElementById("btnToStep4").addEventListener("click", () => {
   goToStep(4);
 });
 
+function drawRoundRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function drawFallbackK3Logo(ctx, cx, cy, radius) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = "#16a34a";
+
+  const teeth = 11;
+  const outerR = radius * 0.92;
+  const innerR = radius * 0.72;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = (i * Math.PI) / teeth - Math.PI / 2;
+    const x = Math.cos(angle) * r;
+    const y = Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#16a34a";
+  const armW = radius * 0.24;
+  const armL = radius * 0.78;
+  ctx.fillRect(-armW / 2, -armL / 2, armW, armL);
+  ctx.fillRect(-armL / 2, -armW / 2, armL, armW);
+  ctx.restore();
+}
+
+function wrapCanvasText(ctx, text, maxWidth) {
+  const words = String(text || "").split(/\s+/);
+  const lines = [];
+  let current = "";
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
-  const wm = window.WdhWatermark;
-  if (!wm || typeof wm.draw !== "function") {
-    throw new Error("watermark.js (WdhWatermark) belum termuat. Silakan muat ulang halaman.");
+  const logos = await getTimemarkLogos();
+  const personilText = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
+  const authCode = meta.verifyCode || "WDH-2026-ASLI";
+
+  // Gunakan renderer tunggal window.WdhWatermark agar foto & video 100% identik
+  if (window.WdhWatermark && typeof window.WdhWatermark.draw === "function") {
+    window.WdhWatermark.draw(
+      ctx,
+      canvasW,
+      canvasH,
+      {
+        waktuText: meta.waktu,
+        personilText,
+        alamatText: meta.alamat || window.WdhWatermark.DEFAULT_ADDRESS || CAMPUS_ADDRESS,
+        kodeAsli: authCode
+      },
+      logos
+    );
+    return;
   }
 
-  const logos = await getTimemarkLogos();
-  const personilWithArea = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
+  // Fallback jika watermark.js tidak termuat (tema soft maroon-kuning-biru muda identik, tanpa logo kanan atas)
+  const u = Math.min(canvasW, canvasH) / 1080;
+  ctx.save();
+  ctx.textBaseline = "middle";
 
-  wm.draw(
-    ctx,
-    canvasW,
-    canvasH,
-    {
-      waktuText: meta.waktu || formatTimemarkDateTime(new Date()),
-      personilText: personilWithArea,
-      alamatText: meta.alamat || wm.DEFAULT_ADDRESS || CAMPUS_ADDRESS,
-      kodeAsli: meta.verifyCode || "WDH-2026-ASLI"
-    },
-    logos
+  // Kanan atas
+  const trRight = canvasW - 22 * u;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+  ctx.shadowBlur = 8 * u;
+  ctx.shadowOffsetY = 2 * u;
+  ctx.textAlign = "right";
+  ctx.font = `800 ${32 * u}px sans-serif`;
+  const wdhW = ctx.measureText("WDH").width;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillText("WDH", trRight, 34 * u);
+  ctx.fillStyle = "#fde047";
+  ctx.fillText("CS-INKES ", trRight - wdhW, 34 * u);
+  ctx.font = `700 ${18.5 * u}px sans-serif`;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.fillText("100% Asli • Terverifikasi Sistem", trRight, 61 * u);
+
+  // Tepi kanan vertikal
+  const vertText = `${authCode}  •  CS-INKES WDH 100% Asli`;
+  ctx.save();
+  ctx.translate(canvasW - 18 * u, canvasH * 0.45);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = "center";
+  ctx.font = `700 ${18.5 * u}px monospace`;
+  ctx.lineWidth = 2.6 * u;
+  ctx.strokeStyle = "rgba(15, 23, 42, 0.56)";
+  ctx.strokeText(vertText, 0, 0);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
+  ctx.fillText(vertText, 0, 0);
+  ctx.restore();
+
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+
+  // Kartu identitas kiri bawah
+  const cardW = Math.min(650 * u, canvasW - 64 * u);
+  const headerH = 102 * u;
+  const radius = 20 * u;
+  const cardX = 18 * u;
+  const padX = 20 * u;
+  const padTop = 18 * u;
+  const padBottom = 18 * u;
+  const lineH = 28 * u;
+  const rowGap = 10 * u;
+  const labelW = 116 * u;
+  const colonX = cardX + padX + labelW;
+  const valX = colonX + 18 * u;
+  const valMaxW = cardX + cardW - valX - 18 * u;
+
+  ctx.font = `700 ${20 * u}px sans-serif`;
+  const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
+  const personilLines = wrapCanvasText(ctx, personilText, valMaxW);
+  const alamatLines = wrapCanvasText(ctx, meta.alamat || CAMPUS_ADDRESS, valMaxW);
+  const codePillH = 38 * u;
+  const bodyH =
+    padTop +
+    waktuLines.length * lineH +
+    rowGap +
+    personilLines.length * lineH +
+    rowGap +
+    alamatLines.length * lineH +
+    rowGap +
+    codePillH +
+    padBottom;
+  const cardH = headerH + bodyH;
+  const cardY = Math.max(18 * u, canvasH - cardH - 22 * u);
+  const bodyY = cardY + headerH;
+
+  ctx.save();
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
+  ctx.clip();
+
+  const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
+  hdrGrad.addColorStop(0, "rgba(128, 0, 32, 0.72)");
+  hdrGrad.addColorStop(1, "rgba(96, 12, 36, 0.66)");
+  ctx.fillStyle = hdrGrad;
+  ctx.fillRect(cardX, cardY, cardW, headerH);
+
+  const bodyGrad = ctx.createLinearGradient(cardX, bodyY, cardX, bodyY + bodyH);
+  bodyGrad.addColorStop(0, "rgba(186, 230, 253, 0.56)");
+  bodyGrad.addColorStop(1, "rgba(224, 242, 254, 0.48)");
+  ctx.fillStyle = bodyGrad;
+  ctx.fillRect(cardX, bodyY, cardW, bodyH);
+
+  ctx.fillStyle = "rgba(253, 224, 71, 0.78)";
+  ctx.fillRect(cardX, bodyY - 1.5 * u, cardW, 2.8 * u);
+  ctx.restore();
+
+  drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.78)";
+  ctx.lineWidth = 2.4 * u;
+  ctx.stroke();
+
+  const drawLogoCircle = (img, cx, cy, r, fallbackFn) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+    ctx.lineWidth = 1.8 * u;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.clip();
+    if (img) {
+      const box = (r - r * 0.12) * 2;
+      const ratio = Math.min(box / img.width, box / img.height);
+      const dw = img.width * ratio;
+      const dh = img.height * ratio;
+      ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+    } else if (fallbackFn) {
+      fallbackFn(cx, cy, r);
+    }
+    ctx.restore();
+  };
+
+  drawLogoCircle(logos.logoLeft || logos.inkes, cardX + 54 * u, cardY + headerH / 2, 33 * u, null);
+  drawLogoCircle(logos.logoK3 || logos.k3, cardX + cardW - 54 * u, cardY + headerH / 2, 33 * u, (cx, cy, r) =>
+    drawFallbackK3Logo(ctx, cx, cy, r * 0.85)
   );
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `800 ${28.5 * u}px sans-serif`;
+  ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH * 0.41);
+  ctx.fillStyle = "#fde047";
+  ctx.font = `700 ${15.5 * u}px sans-serif`;
+  ctx.fillText("LAPORAN CS-INKES", cardX + cardW / 2, cardY + headerH * 0.71);
+
+  ctx.textAlign = "left";
+  ctx.font = `700 ${20 * u}px sans-serif`;
+  let curY = bodyY + padTop + lineH / 2;
+  const rows = [
+    ["Waktu", waktuLines],
+    ["Personil", personilLines],
+    ["Alamat", alamatLines]
+  ];
+  rows.forEach(([lbl, lns]) => {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(lbl, cardX + padX, curY);
+    ctx.fillText(":", colonX, curY);
+    lns.forEach((ln, idx) => ctx.fillText(ln, valX, curY + idx * lineH));
+    curY += lns.length * lineH + rowGap;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.10)";
+    ctx.fillRect(cardX + padX, curY - rowGap / 2 - 0.5 * u, cardW - padX * 2, 1 * u);
+  });
+
+  const pillCenterY = bodyY + bodyH - padBottom - codePillH / 2;
+  ctx.fillStyle = "#0f172a";
+  ctx.fillText("Kode Asli", cardX + padX, pillCenterY);
+  ctx.fillText(":", colonX, pillCenterY);
+  ctx.font = `800 ${20 * u}px monospace`;
+  const pillW = Math.min(valMaxW + 8 * u, ctx.measureText(authCode).width + 22 * u);
+  drawRoundRectPath(ctx, valX - 4 * u, pillCenterY - codePillH / 2, pillW, codePillH, 8 * u);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+  ctx.lineWidth = 1.5 * u;
+  ctx.stroke();
+  ctx.fillStyle = "#0f172a";
+  ctx.fillText(authCode, valX + 7 * u, pillCenterY);
+  ctx.restore();
 }
 
 function compressImage(file, maxWidth, quality, timemarkMeta) {
@@ -1556,3 +1833,119 @@ document.getElementById("btnQrSendAnother").addEventListener("click", () => {
 document.getElementById("btnQrGoWeb").addEventListener("click", () => {
   window.location.href = "index.html";
 });
+
+
+// =========================================================================
+// LIGHTBOX PRATINJAU FOTO KLIK 1× (TAP THUMBNAIL UNTUK MEMPERBESAR)
+// =========================================================================
+let lightboxIndex = -1;
+let lbTouchStartX = 0;
+
+function getLightboxEls() {
+  return {
+    root: document.getElementById("qrPhotoLightbox"),
+    img: document.getElementById("lbImage"),
+    counter: document.getElementById("lbCounter"),
+    code: document.getElementById("lbCodeBadge"),
+    caption: document.getElementById("lbCaption"),
+    prev: document.getElementById("lbPrevBtn"),
+    next: document.getElementById("lbNextBtn"),
+    close: document.getElementById("lbCloseBtn")
+  };
+}
+
+function renderPhotoLightbox() {
+  const lb = getLightboxEls();
+  if (!lb.root || !lb.img) return;
+  if (!queuedPhotos.length || lightboxIndex < 0 || lightboxIndex >= queuedPhotos.length) {
+    closePhotoLightbox();
+    return;
+  }
+  const item = queuedPhotos[lightboxIndex];
+  lb.img.src = item.dataUrl;
+  lb.img.alt = `Bukti Laporan ${lightboxIndex + 1}`;
+  if (lb.counter) lb.counter.textContent = `${lightboxIndex + 1} / ${queuedPhotos.length}`;
+  if (lb.code) lb.code.textContent = item.verifyCode || "-";
+  if (lb.caption) {
+    lb.caption.textContent =
+      queuedPhotos.length > 1 ? "Geser / panah untuk pindah foto" : "Ketuk luar foto untuk tutup";
+  }
+  const multi = queuedPhotos.length > 1;
+  if (lb.prev) lb.prev.classList.toggle("hidden", !multi);
+  if (lb.next) lb.next.classList.toggle("hidden", !multi);
+}
+
+function openPhotoLightbox(idx) {
+  const lb = getLightboxEls();
+  if (!lb.root || !queuedPhotos.length) return;
+  lightboxIndex = Math.max(0, Math.min(queuedPhotos.length - 1, Number(idx) || 0));
+  renderPhotoLightbox();
+  lb.root.classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+
+function closePhotoLightbox() {
+  const lb = getLightboxEls();
+  lightboxIndex = -1;
+  if (lb.root) lb.root.classList.add("hidden");
+  if (lb.img) lb.img.src = "";
+  document.body.style.overflow = "";
+}
+
+function navigatePhotoLightbox(delta) {
+  if (lightboxIndex < 0 || queuedPhotos.length < 2) return;
+  lightboxIndex = (lightboxIndex + delta + queuedPhotos.length) % queuedPhotos.length;
+  renderPhotoLightbox();
+}
+
+(function bindPhotoLightboxEvents() {
+  const lb = getLightboxEls();
+  if (!lb.root) return;
+
+  if (lb.close) lb.close.addEventListener("click", closePhotoLightbox);
+  if (lb.prev) {
+    lb.prev.addEventListener("click", (e) => {
+      e.stopPropagation();
+      navigatePhotoLightbox(-1);
+    });
+  }
+  if (lb.next) {
+    lb.next.addEventListener("click", (e) => {
+      e.stopPropagation();
+      navigatePhotoLightbox(1);
+    });
+  }
+  lb.root.addEventListener("click", (e) => {
+    if (e.target === lb.root || e.target.id === "lbStage") {
+      closePhotoLightbox();
+    }
+  });
+  lb.root.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches && e.touches.length === 1) {
+        lbTouchStartX = e.touches[0].clientX;
+      }
+    },
+    { passive: true }
+  );
+  lb.root.addEventListener(
+    "touchend",
+    (e) => {
+      if (!lbTouchStartX || !e.changedTouches || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - lbTouchStartX;
+      lbTouchStartX = 0;
+      if (Math.abs(dx) > 50 && queuedPhotos.length > 1) {
+        navigatePhotoLightbox(dx < 0 ? 1 : -1);
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener("keydown", (e) => {
+    if (lightboxIndex < 0) return;
+    if (e.key === "Escape") closePhotoLightbox();
+    else if (e.key === "ArrowLeft") navigatePhotoLightbox(-1);
+    else if (e.key === "ArrowRight") navigatePhotoLightbox(1);
+  });
+})();

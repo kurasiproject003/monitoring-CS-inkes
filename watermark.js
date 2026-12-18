@@ -9,10 +9,10 @@
  *  - Kanan Atas  : CS-INKES WDH / 100% Asli • Terverifikasi Sistem (tanpa logo)
  *  - Tepi Kanan  : Teks vertikal -90°: "WDH-YYYYMMDD-XXXXXX  •  CS-INKES WDH 100% Asli"
  *  - Kiri Bawah  : Kartu identitas soft translucent:
- *                  Header maroon lembut transparan (rgba(128, 0, 32, 0.72))
+ *                  Header maroon lembut transparan (rgba(128, 0, 32, 0.72) -> rgba(96, 12, 36, 0.66))
  *                  Garis bingkai & pemisah kuning lembut (rgba(253, 224, 71, 0.78))
- *                  Body biru muda lembut transparan (rgba(186, 230, 253, 0.56))
- *                  Kode Asli dalam kotak putih lembut berborder emas halus
+ *                  Body biru muda lembut transparan (rgba(186, 230, 253, 0.56) -> rgba(224, 242, 254, 0.48))
+ *                  Logo asli InKes WDH (kiri) & K3 (kanan), Kode Asli dalam kotak putih lembut
  */
 (function (root) {
   "use strict";
@@ -113,7 +113,7 @@
     var showBackdrop = opts.backdrop !== false;
     var padRatio = typeof opts.padRatio === "number" ? opts.padRatio : 0.12;
     var fallbackText = opts.fallbackText || "";
-    var fallbackColor = opts.fallbackColor || WM_THEME.headerMaroon;
+    var fallbackColor = opts.fallbackColor || "#800020";
 
     ctx.save();
     if (showBackdrop) {
@@ -170,7 +170,7 @@
   }
 
   /**
-   * Muat logo InKes & K3 SEKALI saat halaman kamera dibuka (jangan di dalam loop video).
+   * Muat logo InKes & K3 SEKALI saat halaman dibuka (jangan di dalam loop video).
    */
   function loadFirstLogo(candidates) {
     var list = Array.isArray(candidates) ? candidates : [candidates];
@@ -342,7 +342,7 @@
     ctx.textBaseline = "middle";
 
     // =========================================================================
-    // 1) POJOK KANAN ATAS: CS-INKES WDH / 100% Asli • Terverifikasi Sistem
+    // 1) POJOK KANAN ATAS: CS-INKES WDH / 100% Asli • Terverifikasi Sistem (tanpa logo)
     // =========================================================================
     var trRight = width - 22 * u;
     var trLine1Y = 34 * u;
@@ -358,7 +358,7 @@
     var wdhW = ctx.measureText(wdhText).width;
     var subText = "100% Asli • Terverifikasi Sistem";
 
-    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
     ctx.shadowBlur = 8 * u;
     ctx.shadowOffsetX = 0;
     ctx.shadowOffsetY = 2 * u;
@@ -377,7 +377,7 @@
     var trBottomY = trLine2Y + 14 * u;
 
     // =========================================================================
-    // 2) TEKS VERTIKAL TEPI KANAN
+    // 2) TEKS VERTIKAL TEPI KANAN (shadow & outline halus agar jelas di latar terang)
     // =========================================================================
     var vertText = kodeAsli + "  •  CS-INKES WDH 100% Asli";
     var vertFont = "700 " + 18.5 * u + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
@@ -395,7 +395,15 @@
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.font = vertFont;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+    ctx.shadowBlur = 9 * u;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1.5 * u;
+    ctx.lineWidth = 2.6 * u;
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.56)";
+    ctx.strokeText(vertText, 0, 0);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
     ctx.fillText(vertText, 0, 0);
     ctx.restore();
 
@@ -406,24 +414,25 @@
 
     // =========================================================================
     // 3) KARTU IDENTITAS POJOK KIRI BAWAH (Soft Translucent Aesthetic)
+    //    Lebar dioptimalkan agar Waktu berdetik (HH:mm:ss WIB) muat 1 baris rapi
     // =========================================================================
     var borderW = 2.4 * u;
-    var cardW = Math.min(580 * u, width - 58 * u);
-    var headerH = 104 * u;
+    var cardW = Math.min(650 * u, width - 64 * u);
+    var headerH = 102 * u;
     var radius = 20 * u;
     var cardX = 18 * u;
     var padX = 20 * u;
-    var padTop = 20 * u;
+    var padTop = 18 * u;
     var padBottom = 18 * u;
-    var lineH = 29 * u;
+    var lineH = 28 * u;
     var rowGap = 10 * u;
 
-    var labelW = 132 * u;
+    var labelW = 116 * u;
     var colonX = cardX + padX + labelW;
-    var valX = colonX + 20 * u;
+    var valX = colonX + 18 * u;
     var valMaxW = cardX + cardW - valX - 18 * u;
 
-    var bodyFont = "700 " + 21 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+    var bodyFont = "700 " + 20 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.font = bodyFont;
 
     var waktuLines = wrapTextLines(ctx, waktuText, valMaxW);
@@ -489,7 +498,7 @@
     ctx.stroke();
 
     // Logo kiri (InKes WDH) & logo kanan (K3) dengan ring kuning lembut tipis
-    var logoR = 34 * u;
+    var logoR = 33 * u;
     drawCircleLogo(ctx, logos.inkes, cardX + 54 * u, cardY + headerH / 2, logoR, {
       backdrop: true,
       padRatio: 0.12,
@@ -551,7 +560,7 @@
     ctx.fillText("Kode Asli", cardX + padX, pillCenterY);
     ctx.fillText(":", colonX, pillCenterY);
 
-    var codeFont = "800 " + 20.5 * u + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    var codeFont = "800 " + 20 * u + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.font = codeFont;
     var codeTextW = ctx.measureText(kodeAsli).width;
     var pillX = valX - 4 * u;

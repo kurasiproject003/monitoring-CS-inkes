@@ -1,167 +1,32 @@
-// Service Worker — monitoring-CS-inkes
-// Gabungan caching offline + background upload QR & sinkronisasi Firestore REST API
-// Naikkan angka versi CACHE_NAME setiap kali ada update file agar cache lama terhapus otomatis
 const CACHE_NAME = "monitoring-cs-inkes-v20261218-4";
-
-// Aset inti frontend sesuai isi root repositori monitoring-CS-inkes
-const CORE_ASSETS = [
-  "./",
-  "./index.html",
-  "./lapor.html",
-  "./kamera.html",
-  "./cek.html",
-  "./style.css",
-  "./kamera.css",
-  "./app.js",
-  "./lapor.js",
-  "./kamera.js",
-  "./cek.js",
-  "./qrcode-gen.js",
-  "./watermark.js",
-  "./firebase-config.js"
-];
-
-// Aset gambar yang ada di root repositori (dimuat aman via Promise.allSettled)
-const OPTIONAL_ASSETS = [
-  "./logo-INKES.webp",
-  "./logo-K3.png",
-  "./notif-icon.png"
-];
-
-const STATIC_EXT_REGEX = /\.(?:webp|png|jpe?g|svg|ico|woff2?|ttf)$/i;
-
 const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
 const FIRESTORE_BASE_URL =
   "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents";
 const FIRESTORE_REPORTS_URL = `${FIRESTORE_BASE_URL}/reports`;
 const FIRESTORE_VERIFICATIONS_URL = `${FIRESTORE_BASE_URL}/photo_verifications`;
 
-// Precache satu per satu (cache: "reload" memaksa ambil versi paling baru dari GitHub Pages)
-async function precacheAssets(cache, urls) {
-  await Promise.allSettled(
-    urls.map(async (url) => {
-      try {
-        const response = await fetch(new Request(url, { cache: "reload" }));
-        if (response && response.ok && response.status === 200 && response.type === "basic") {
-          await cache.put(url, response.clone());
-        } else {
-          console.warn(
-            "[SW] Precache dilewati (status " + (response ? response.status : "unknown") + "):",
-            url
-          );
-        }
-      } catch (err) {
-        console.warn("[SW] Gagal precache:", url, err);
-      }
-    })
-  );
-}
-
-// 1. INSTALL
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => precacheAssets(cache, [...CORE_ASSETS, ...OPTIONAL_ASSETS]))
-      .then(() => self.skipWaiting())
-  );
+  self.skipWaiting();
 });
 
-// 2. ACTIVATE — bersihkan cache versi lama & langsung aktif di tab terbuka
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
         Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((oldKey) => caches.delete(oldKey))
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+          })
         )
       )
+      .catch(() => {})
       .then(() => self.clients.claim())
   );
 });
 
-// 3. FETCH
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-
-  // Hanya tangani GET (POST upload Drive/GAS & REST Firestore langsung ke jaringan)
-  if (request.method !== "GET") return;
-
-  // Lewati range request agar pemutaran rekaman video di Chrome/Android tidak bermasalah
-  if (request.headers.get("range")) return;
-
-  const url = new URL(request.url);
-
-  // Lewati blob:, data:, chrome-extension:
-  if (url.protocol !== "http:" && url.protocol !== "https:") return;
-
-  // Lewati domain eksternal (Firestore, Auth, GAS Drive, Geocoding API, CDN)
-  if (url.origin !== self.location.origin) return;
-
-  // Jangan pernah cache sw.js dan file skrip backend Code_GAS_Drive.txt
-  const pathLower = url.pathname.toLowerCase();
-  if (pathLower.endsWith("/sw.js") || pathLower.endsWith("/code_gas_drive.txt")) {
-    return;
-  }
-
-  const cacheKey = url.origin + url.pathname;
-
-  // Strategi A: Stale-While-Revalidate untuk logo watermark, gambar, ikon notifikasi, dan font
-  if (STATIC_EXT_REGEX.test(url.pathname)) {
-    event.respondWith(
-      caches.open(CACHE_NAME).then(async (cache) => {
-        const cached = await cache.match(request, { ignoreSearch: true });
-        const networkPromise = fetch(request)
-          .then((response) => {
-            if (response && response.ok && response.status === 200 && response.type === "basic") {
-              cache.put(cacheKey, response.clone()).catch(() => {});
-            }
-            return response;
-          })
-          .catch(() => cached || new Response("Offline", { status: 503 }));
-
-        return cached || networkPromise;
-      })
-    );
-    return;
-  }
-
-  // Strategi B: Network-First dengan cache: "no-cache" untuk HTML, JS, CSS, JSON
-  // Selalu validasi ke server GitHub Pages saat online agar update langsung masuk
-  event.respondWith(
-    fetch(url.href, { cache: "no-cache" })
-      .then((response) => {
-        if (response && response.ok && response.status === 200 && response.type === "basic") {
-          const clone = response.clone();
-          caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.put(cacheKey, clone))
-            .catch(() => {});
-        }
-        return response;
-      })
-      .catch(async () => {
-        const cached = await caches.match(request, { ignoreSearch: true });
-        if (cached) return cached;
-
-        if (request.mode === "navigate") {
-          const fallback = await caches.match("./index.html", { ignoreSearch: true });
-          if (fallback) return fallback;
-        }
-
-        return new Response("Offline — file belum tersedia di cache.", {
-          status: 503,
-          statusText: "Service Unavailable",
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
-        });
-      })
-  );
-});
-
-// 4. NOTIFICATION CLICK
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   event.waitUntil(
@@ -178,7 +43,6 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-// 5. BACKGROUND QR UPLOAD & FIRESTORE REST SYNC
 function buildTextProgressBar(percent) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const filled = Math.round(clamped / 10);
@@ -304,10 +168,10 @@ async function runBackgroundQrUpload(job) {
     tasks,
     note,
     verifyCodes = [],
-    photos = []
+    photos
   } = payload;
 
-  const totalSteps = photos.length + 1;
+  const totalSteps = photos.length + 1; // N photos + 1 Firestore save
   const uploadedPhotos = [];
 
   try {
@@ -337,8 +201,7 @@ async function runBackgroundQrUpload(job) {
 
       if (gasUrl && driveFolderUrl) {
         const suffix = photos.length > 1 ? `_${i + 1}` : "";
-        const safeTime = String(timeStr || "").replace(/:/g, "-");
-        const safeFileName = `${safeTime}_${personName}_${area}${suffix}.jpg`;
+        const safeFileName = `${timeStr.replace(":", "-")}_${personName}_${area}${suffix}.jpg`;
 
         const res = await fetch(gasUrl, {
           method: "POST",
@@ -468,24 +331,9 @@ async function runBackgroundQrUpload(job) {
   }
 }
 
-// 6. MESSAGE — pertahankan START_QR_UPLOAD + tambah pemicu update/reset cache manual
 self.addEventListener("message", (event) => {
   const data = event.data;
-  if (!data) return;
-
-  if (data.type === "START_QR_UPLOAD") {
+  if (data && data.type === "START_QR_UPLOAD") {
     event.waitUntil(runBackgroundQrUpload(data));
-    return;
-  }
-
-  if (data.type === "SKIP_WAITING" || data === "SKIP_WAITING") {
-    self.skipWaiting();
-    return;
-  }
-
-  if (data.type === "CLEAR_CACHE") {
-    event.waitUntil(
-      caches.keys().then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
-    );
   }
 });

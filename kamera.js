@@ -787,13 +787,20 @@
   // ---------------------------------------------------------------------------
   // Rekam VIDEO (Canvas stream + Audio mikrofon)
   // ---------------------------------------------------------------------------
-  function pickSupportedVideoMime() {
-    var candidates = [
-      "video/webm;codecs=vp9,opus",
-      "video/webm;codecs=vp8,opus",
-      "video/webm",
-      "video/mp4",
-    ];
+  function pickSupportedVideoMime(hasAudio) {
+    var candidates = hasAudio
+      ? [
+          "video/webm;codecs=vp8,opus",
+          "video/webm;codecs=vp9,opus",
+          "video/webm",
+          "video/mp4",
+        ]
+      : [
+          "video/webm;codecs=vp8",
+          "video/webm;codecs=vp9",
+          "video/webm",
+          "video/mp4",
+        ];
     if (typeof MediaRecorder === "undefined") return "";
     for (var i = 0; i < candidates.length; i++) {
       if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(candidates[i])) {
@@ -818,16 +825,18 @@
     state.recordedChunks = [];
 
     var canvasStream = el.canvas.captureStream(TARGET_FPS);
+    var hasAudio = false;
     if (state.micEnabled && state.stream) {
       var audioTracks = state.stream.getAudioTracks();
       audioTracks.forEach(function (track) {
         if (track.enabled && track.readyState === "live") {
           canvasStream.addTrack(track.clone());
+          hasAudio = true;
         }
       });
     }
 
-    var mimeType = pickSupportedVideoMime();
+    var mimeType = pickSupportedVideoMime(hasAudio);
     state.activeMimeType = mimeType ? mimeType.split(";")[0] : "video/webm";
 
     var options = { videoBitsPerSecond: VIDEO_BITRATE };
@@ -851,9 +860,29 @@
       }
     };
 
+    state.mediaRecorder.onerror = function (ev) {
+      console.error("MediaRecorder error:", ev);
+      showBanner("Terjadi gangguan saat merekam video. Silakan coba rekam ulang.", true);
+      if (state.isRecording) {
+        stopVideoRecording();
+      }
+    };
+
     state.mediaRecorder.onstop = function () {
+      // Bersihkan cloned audio tracks lebih dulu
+      canvasStream.getTracks().forEach(function (t) {
+        try {
+          t.stop();
+        } catch (e) {}
+      });
+
       var blobType = state.activeMimeType || "video/webm";
       var blob = new Blob(state.recordedChunks, { type: blobType });
+      if (!blob || blob.size === 0) {
+        showBanner("Hasil rekaman video kosong. Pastikan izin kamera aktif lalu rekam minimal 2 detik.", true);
+        return;
+      }
+
       var ext = blobType.indexOf("mp4") !== -1 ? "mp4" : "webm";
       var safePerson = sanitizeFilePart(state.personName, "Personil");
       var safeArea = sanitizeFilePart(state.area, "Area");
@@ -866,20 +895,23 @@
       state.capturedWidth = el.canvas.width;
       state.capturedHeight = el.canvas.height;
 
-      // Bersihkan cloned audio tracks
-      canvasStream.getTracks().forEach(function (t) {
-        try {
-          t.stop();
-        } catch (e) {}
-      });
-
       openPreviewModal();
     };
 
     // Simpan status "captured" ke photo_verifications sejak rekaman dimulai
     recordCapturedVerification(code, parts, "video");
 
-    state.mediaRecorder.start(1000);
+    try {
+      state.mediaRecorder.start(1000);
+    } catch (startErr) {
+      canvasStream.getTracks().forEach(function (t) {
+        try {
+          t.stop();
+        } catch (e) {}
+      });
+      showBanner("Gagal menjalankan perekaman video: " + (startErr.message || startErr), true);
+      return;
+    }
     state.isRecording = true;
     state.recordStartMs = Date.now();
     state.recordDurationSec = 0;
@@ -921,6 +953,9 @@
 
     if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
       try {
+        if (state.mediaRecorder.state === "recording" && typeof state.mediaRecorder.requestData === "function") {
+          state.mediaRecorder.requestData();
+        }
         state.mediaRecorder.stop();
       } catch (e) {}
     }
@@ -1318,7 +1353,7 @@
   refreshChips();
   initFirebase();
 
-  el.loadingText.textContent = "Memuat logo watermark InKes WDH, K3 & CS-InKes...";
+  el.loadingText.textContent = "Memuat logo watermark InKes WDH & K3...";
   state.logosPromise = WM.loadLogos()
     .then(function (logos) {
       state.logos = logos;

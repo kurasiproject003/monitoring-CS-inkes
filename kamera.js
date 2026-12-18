@@ -1,5 +1,23 @@
 /**
  * kamera.js — Modul Kamera Foto & Video Terpadu untuk monitoring-CS-inkes
+ *
+ * Fitur & kontrak integrasi yang dijaga:
+ *  - Mode FOTO memakai kamera bawaan HP (<input type="file" capture="environment">)
+ *    tanpa crop/zoom WebRTC, lalu distempel watermark sesuai rasio asli foto.
+ *  - Mode VIDEO tetap memakai kamera live canvas (MediaRecorder + WebRTC).
+ *  - Satu template watermark identik (window.WdhWatermark.draw) untuk FOTO & VIDEO
+ *    (Logo CS-InKes di kanan atas sebelah kiri tulisan CS-INKES WDH,
+ *     Logo InKes WDH di kiri header kartu, Logo K3 di kanan header kartu).
+ *  - Query param: ?area=<NAMA_AREA_ENCODE>&from=<index|lapor>&mode=<photo|video>
+ *  - Firebase bersama: project monitoring-db057 (via window.WDH_FIREBASE_CONFIG).
+ *  - Koleksi Firestore:
+ *      * users/{uid}
+ *      * settings/general (gasUrl, driveFolderUrl, spvEmails)
+ *      * photo_verifications/{code}  (status: "captured" -> "archived")
+ *      * reports/{docId} (dengan verifyCodes: [code] + videos[] / photos[])
+ *  - Google Apps Script Bridge:
+ *      POST gasUrl (Content-Type: text/plain;charset=utf-8) dengan fileName berekstensi
+ *      .webm / .mp4 / .jpg & mimeType sesuai agar aman di Code_GAS_Drive.txt.
  */
 (function () {
   "use strict";
@@ -10,38 +28,29 @@
     return;
   }
 
-  var PRIMARY_SPV_EMAIL = "khusnuladim3@gmail.com";
-  var LEADER_EMAILS = ["khusnuladim4@gmail.com"];
-  var EXCLUDED_SPV_EMAILS = ["khusnuladim@gmail.com"];
-
-  var WORKDAY_SESSIONS = [
-    { id: "pagi-opening", label: "Jadwal Pagi 1 — Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
-    { id: "pagi-lanjutan", label: "Jadwal Pagi 2 — Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
-    { id: "siang-rutin", label: "Jadwal Siang — Pembersihan & Cek AC (12:30 - 17:00)", startMin: 750, endMin: 1020 },
-    { id: "malam-sore", label: "Jadwal Malam 1 — Cek AC Kelas (18:00 - 19:00)", startMin: 1080, endMin: 1140 },
-    { id: "malam-closing", label: "Jadwal Malam 2 — Closing Operasional (21:00 - 22:00)", startMin: 1260, endMin: 1320 },
-    { id: "temuan-khusus", label: "Laporan Rutin / Temuan Sarpras / Event", startMin: -1, endMin: -1 },
-  ];
-
+  // Konfigurasi foto kamera bawaan HP (rasio asli penuh, tanpa crop/zoom)
   var MAX_PHOTO_DIM = 1440;
   var PHOTO_JPEG_QUALITY = 0.86;
   var DRAFT_STORAGE_KEY = "wdh_kamera_draft_v1";
   var DRAFT_MAX_AGE_MS = 30 * 60 * 1000;
 
+  // Konfigurasi batas rekaman video agar aman diunggah base64 lewat Google Apps Script
   var MAX_VIDEO_SECONDS = 60;
   var SOFT_MAX_VIDEO_MB = 20;
   var TARGET_FPS = 30;
-  var VIDEO_BITRATE = 1500000;
+  var VIDEO_BITRATE = 1500000; // ~1.5 Mbps -> ~11 MB / 60 detik (jernih & ringan untuk HP/GAS)
 
+  // Ambil parameter URL
   var params = new URLSearchParams(window.location.search);
   var initialArea = (params.get("area") || "").trim();
   var fromPage = (params.get("from") || "").trim().toLowerCase();
   var initialMode = (params.get("mode") || "photo").toLowerCase() === "video" ? "video" : "photo";
 
+  // State aplikasi
   var state = {
     mode: initialMode,
-    facingMode: "environment",
-    aspect: "portrait",
+    facingMode: "environment", // "environment" | "user"
+    aspect: "portrait",        // "portrait" (720x1280) | "landscape" (1280x720)
     micEnabled: true,
     torchOn: false,
     includeVideoSeconds: true,
@@ -50,6 +59,7 @@
     personNameCustom: false,
     note: "",
     currentCode: WM.generateVerifyCode(new Date()),
+    capturedAtDate: null,
     isRecording: false,
     isProcessingNativePhoto: false,
     recordStartMs: 0,
@@ -65,8 +75,7 @@
     fallbackTimer: null,
     recTimerId: null,
     capturedBlob: null,
-    capturedKind: "photo",
-    capturedIncludeSeconds: false,
+    capturedKind: "photo", // "photo" | "video"
     capturedObjectUrl: null,
     capturedFileName: "",
     capturedMimeType: "image/jpeg",
@@ -74,8 +83,7 @@
     capturedHeight: 0,
     capturedCode: "",
     capturedParts: null,
-    capturedSession: null,
-    capturedUploaded: false,
+    // Firebase
     fbReady: false,
     auth: null,
     db: null,
@@ -84,6 +92,7 @@
     settings: null,
   };
 
+  // Elemen DOM
   var el = {
     video: document.getElementById("cameraVideo"),
     canvas: document.getElementById("liveCanvas"),
@@ -110,6 +119,7 @@
     btnShutter: document.getElementById("btnShutter"),
     btnNoteToggle: document.getElementById("btnNoteToggle"),
     camHint: document.getElementById("camHint"),
+    // Meta modal
     metaModal: document.getElementById("metaModal"),
     inputArea: document.getElementById("inputArea"),
     inputPerson: document.getElementById("inputPerson"),
@@ -117,6 +127,7 @@
     chkVideoSeconds: document.getElementById("chkVideoSeconds"),
     btnMetaCancel: document.getElementById("btnMetaCancel"),
     btnMetaSave: document.getElementById("btnMetaSave"),
+    // Preview modal
     previewModal: document.getElementById("previewModal"),
     previewTitle: document.getElementById("previewTitle"),
     previewCode: document.getElementById("previewCode"),
@@ -132,63 +143,9 @@
 
   var ctx = el.canvas.getContext("2d", { alpha: false });
 
-  function getActiveSession(parts) {
-    var p = parts || WM.getJakartaParts(new Date());
-    var mins = parseInt(p.hour, 10) * 60 + parseInt(p.minute, 10);
-    for (var i = 0; i < WORKDAY_SESSIONS.length; i++) {
-      var s = WORKDAY_SESSIONS[i];
-      if (s.startMin >= 0 && mins >= s.startMin && mins <= s.endMin) return s;
-    }
-    return WORKDAY_SESSIONS[WORKDAY_SESSIONS.length - 1];
-  }
-
-  function resolveUserRoleAndShift() {
-    var emailLower = String((state.user && state.user.email) || "").toLowerCase().trim();
-    var spvList =
-      state.settings && Array.isArray(state.settings.spvEmails)
-        ? state.settings.spvEmails.map(function (e) {
-            return String(e || "").toLowerCase().trim();
-          })
-        : [PRIMARY_SPV_EMAIL];
-    var isSpv =
-      emailLower === PRIMARY_SPV_EMAIL ||
-      (spvList.indexOf(emailLower) !== -1 &&
-        EXCLUDED_SPV_EMAILS.indexOf(emailLower) === -1 &&
-        LEADER_EMAILS.indexOf(emailLower) === -1);
-    var isLeader = !isSpv && LEADER_EMAILS.indexOf(emailLower) !== -1;
-
-    var profileRole = state.userProfile && state.userProfile.role ? state.userProfile.role : "";
-    var profileShift = state.userProfile && state.userProfile.shift ? state.userProfile.shift : "";
-
-    var role = isSpv ? "spv" : isLeader ? "leader" : profileRole === "spv" ? "staff" : profileRole || "staff";
-    var shift = isSpv
-      ? "Supervisor (SPV)"
-      : isLeader
-        ? "Leader"
-        : profileShift === "Supervisor (SPV)"
-          ? "Personil CS"
-          : profileShift || "";
-
-    return { role: role, shift: shift };
-  }
-
-  function parseJsonSafe(rawText, fallbackMsg) {
-    try {
-      return JSON.parse(rawText);
-    } catch (e) {
-      throw new Error(fallbackMsg);
-    }
-  }
-
-  function escapeHtml(s) {
-    return String(s || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
+  // ---------------------------------------------------------------------------
+  // Utilitas UI
+  // ---------------------------------------------------------------------------
   function showBanner(msg, isError) {
     if (!msg) {
       el.banner.hidden = true;
@@ -361,6 +318,9 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Firebase Init (project monitoring-db057 via window.WDH_FIREBASE_CONFIG)
+  // ---------------------------------------------------------------------------
   function initFirebase() {
     var cfg = window.WDH_FIREBASE_CONFIG;
     var hasValidCfg =
@@ -433,7 +393,6 @@
 
         var shortName = state.personName.split(" ")[0];
         setConnPill("● " + shortName, "ok");
-        refreshChips();
 
         if (!state.settings || !state.settings.gasUrl) {
           showBanner(
@@ -448,6 +407,9 @@
       });
   }
 
+  // ---------------------------------------------------------------------------
+  // Kamera & MediaStream
+  // ---------------------------------------------------------------------------
   function stopCameraStream() {
     state.cameraSessionId += 1;
     if (state.stream) {
@@ -516,6 +478,7 @@
     return navigator.mediaDevices
       .getUserMedia(constraints)
       .catch(function (err) {
+        // Fallback tanpa audio bila izin mikrofon ditolak / bermasalah
         if (constraints.audio) {
           console.warn("Mikrofon gagal diakses, mencoba video saja:", err);
           state.micEnabled = false;
@@ -560,6 +523,9 @@
       });
   }
 
+  // ---------------------------------------------------------------------------
+  // Loop Render Live Canvas + Watermark Identik
+  // ---------------------------------------------------------------------------
   function buildCurrentMeta(nowDate, includeSeconds) {
     return {
       waktuText: WM.formatWaktuWib(nowDate, includeSeconds),
@@ -581,7 +547,7 @@
       ctx.fillRect(0, 0, cw, ch);
     }
 
-    var showSeconds = state.isRecording ? Boolean(state.capturedIncludeSeconds) : Boolean(state.includeVideoSeconds);
+    var showSeconds = Boolean(state.includeVideoSeconds);
     var meta = buildCurrentMeta(new Date(), showSeconds);
     WM.draw(ctx, cw, ch, meta, state.logos);
   }
@@ -599,6 +565,7 @@
 
   function startRenderLoop() {
     stopRenderLoop();
+
     function tick() {
       if (state.mode !== "video") return;
       renderFrame();
@@ -607,23 +574,25 @@
     state.rafId = requestAnimationFrame(tick);
   }
 
-  function recordCapturedVerification(code, parts, mediaKind, includeSeconds, sessionObj) {
+  // ---------------------------------------------------------------------------
+  // Pencatatan Firestore: photo_verifications/{code}
+  // ---------------------------------------------------------------------------
+  function recordCapturedVerification(code, parts, mediaKind) {
     if (!state.fbReady || !state.db || !state.user) return Promise.resolve();
 
-    var useSec = mediaKind === "video" && Boolean(includeSeconds);
     var docData = {
       code: code,
       uid: state.user.uid,
       personName: state.personName,
       dateKey: parts.dateKey,
-      timeStr: useSec ? parts.timeHms : parts.timeHm,
-      waktuLabel: useSec ? parts.waktuVideo : parts.waktuPhoto,
+      timeStr: mediaKind === "video" ? parts.timeHms : parts.timeHm,
+      waktuLabel: mediaKind === "video" ? parts.waktuVideo : parts.waktuPhoto,
       area: state.area || "SEMUA AREA",
       mediaType: mediaKind,
       status: "captured",
       driveUrl: "",
       photoUrl: "",
-      sessionLabel: (sessionObj && sessionObj.label) || "",
+      sessionLabel: "",
       note: state.note || "",
       capturedAt: firebase.firestore.FieldValue.serverTimestamp(),
       archivedAt: null,
@@ -638,15 +607,9 @@
       });
   }
 
-  function removeCapturedVerification(code) {
-    if (!code || !state.fbReady || !state.db || !state.user) return Promise.resolve();
-    return state.db
-      .collection("photo_verifications")
-      .doc(code)
-      .delete()
-      .catch(function () {});
-  }
-
+  // ---------------------------------------------------------------------------
+  // Ambil FOTO lewat Kamera Bawaan HP (rasio asli penuh, tanpa crop/zoom)
+  // ---------------------------------------------------------------------------
   function openNativeCamera() {
     if (state.isProcessingNativePhoto || state.isRecording) return;
     stopRenderLoop();
@@ -735,13 +698,13 @@
           throw new Error("Dimensi foto tidak valid.");
         }
 
+        // Pertahankan rasio asli penuh kamera HP (tanpa crop/zoom & tanpa mirror paksa)
         var scale = Math.min(1, MAX_PHOTO_DIM / Math.max(srcW, srcH));
         var destW = Math.max(1, Math.round(srcW * scale));
         var destH = Math.max(1, Math.round(srcH * scale));
 
         var now = new Date();
         var parts = WM.getJakartaParts(now);
-        var sessionObj = getActiveSession(parts);
         var code = state.currentCode;
 
         var snapCanvas = document.createElement("canvas");
@@ -779,7 +742,6 @@
               resolve({
                 blob: blob,
                 parts: parts,
-                sessionObj: sessionObj,
                 code: code,
                 width: destW,
                 height: destH,
@@ -797,20 +759,17 @@
 
         state.capturedBlob = result.blob;
         state.capturedKind = "photo";
-        state.capturedIncludeSeconds = false;
-        state.capturedUploaded = false;
         state.capturedFileName = fileName;
         state.capturedMimeType = "image/jpeg";
         state.capturedWidth = result.width;
         state.capturedHeight = result.height;
         state.capturedCode = result.code;
         state.capturedParts = result.parts;
-        state.capturedSession = result.sessionObj;
         state.recordDurationSec = 0;
 
         el.loading.hidden = true;
         state.isProcessingNativePhoto = false;
-        recordCapturedVerification(result.code, result.parts, "photo", false, result.sessionObj);
+        recordCapturedVerification(result.code, result.parts, "photo");
         openPreviewModal();
       })
       .catch(function (err) {
@@ -825,6 +784,9 @@
       });
   }
 
+  // ---------------------------------------------------------------------------
+  // Rekam VIDEO (Canvas stream + Audio mikrofon)
+  // ---------------------------------------------------------------------------
   function pickSupportedVideoMime() {
     var candidates = [
       "video/webm;codecs=vp9,opus",
@@ -849,15 +811,10 @@
 
     var now = new Date();
     var parts = WM.getJakartaParts(now);
-    var sessionObj = getActiveSession(parts);
     var code = state.currentCode;
-    var useSec = Boolean(state.includeVideoSeconds);
 
     state.capturedCode = code;
     state.capturedParts = parts;
-    state.capturedSession = sessionObj;
-    state.capturedIncludeSeconds = useSec;
-    state.capturedUploaded = false;
     state.recordedChunks = [];
 
     var canvasStream = el.canvas.captureStream(TARGET_FPS);
@@ -909,6 +866,7 @@
       state.capturedWidth = el.canvas.width;
       state.capturedHeight = el.canvas.height;
 
+      // Bersihkan cloned audio tracks
       canvasStream.getTracks().forEach(function (t) {
         try {
           t.stop();
@@ -918,7 +876,8 @@
       openPreviewModal();
     };
 
-    recordCapturedVerification(code, parts, "video", useSec, sessionObj);
+    // Simpan status "captured" ke photo_verifications sejak rekaman dimulai
+    recordCapturedVerification(code, parts, "video");
 
     state.mediaRecorder.start(1000);
     state.isRecording = true;
@@ -967,6 +926,9 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Preview Modal, Unduh Lokal, & Upload Google Drive + Firestore
+  // ---------------------------------------------------------------------------
   function clearPreviewObjectUrl() {
     if (state.capturedObjectUrl) {
       URL.revokeObjectURL(state.capturedObjectUrl);
@@ -1009,7 +971,6 @@
     el.uploadStatus.classList.remove("error");
     el.btnUploadDrive.disabled = false;
     el.btnUploadDrive.textContent = "Kirim Laporan";
-    el.btnRetake.textContent = "Ulangi";
 
     if (isVideo && sizeMb > SOFT_MAX_VIDEO_MB) {
       showUploadStatus(
@@ -1021,6 +982,14 @@
     el.previewModal.hidden = false;
   }
 
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
   function showUploadStatus(msg, isError) {
     el.uploadStatus.hidden = false;
     el.uploadStatus.textContent = msg;
@@ -1028,14 +997,10 @@
   }
 
   function closePreviewAndPrepareNext() {
-    if (!state.capturedUploaded && state.capturedCode) {
-      removeCapturedVerification(state.capturedCode);
-    }
     el.previewModal.hidden = true;
     clearPreviewObjectUrl();
     state.capturedBlob = null;
-    state.capturedUploaded = false;
-    state.capturedSession = null;
+    // Generate kode keaslian baru untuk jepretan/rekaman berikutnya
     state.currentCode = WM.generateVerifyCode(new Date());
     refreshChips();
   }
@@ -1075,11 +1040,8 @@
 
     var noteFinal = (el.previewNote.value || "").trim();
     var isVideo = state.capturedKind === "video";
-    var useSec = isVideo && Boolean(state.capturedIncludeSeconds);
     var parts = state.capturedParts;
-    var sessionObj = state.capturedSession || getActiveSession(parts);
     var code = state.capturedCode;
-    var roleInfo = resolveUserRoleAndShift();
 
     el.btnUploadDrive.disabled = true;
     el.btnRetake.disabled = true;
@@ -1106,13 +1068,9 @@
       })
       .then(function (res) {
         if (!res.ok) throw new Error("Server Drive merespons HTTP " + res.status);
-        return res.text();
+        return res.json();
       })
-      .then(function (rawText) {
-        var json = parseJsonSafe(
-          rawText,
-          "Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'."
-        );
+      .then(function (json) {
         if (!json || json.status !== "success") {
           throw new Error((json && (json.message || json.error)) || "Gagal mengunggah ke Google Drive.");
         }
@@ -1152,27 +1110,21 @@
               sizeBytes: state.capturedBlob.size,
             };
 
-        var timeStr = useSec ? parts.timeHms : parts.timeHm;
-        var waktuLabel = useSec ? parts.waktuVideo : parts.waktuPhoto;
-
         var reportDoc = {
           uid: state.user.uid,
           personName: state.personName,
           email: state.user.email || "",
-          role: roleInfo.role,
-          shift: roleInfo.shift,
+          role: (state.userProfile && state.userProfile.role) || "staff",
+          shift: (state.userProfile && state.userProfile.shift) || "",
           zone: (state.userProfile && state.userProfile.zone) || "",
           area: state.area || "SEMUA AREA",
-          sessionId: sessionObj.id,
-          sessionLabel: sessionObj.label,
-          tasks: [],
-          note: noteFinal || "-",
+          note: noteFinal,
           dateKey: parts.dateKey,
-          timeStr: timeStr,
-          waktuLabel: waktuLabel,
+          timeStr: isVideo ? parts.timeHms : parts.timeHm,
+          waktuLabel: isVideo ? parts.waktuVideo : parts.waktuPhoto,
           source: "kamera-terpadu",
           verifyCode: code,
-          verifyCodes: [code],
+          verifyCodes: [code], // WAJIB agar cek.html menemukan laporan
           driveUrl: driveUrl,
           mediaType: isVideo ? "video" : "photo",
           type: isVideo ? "video" : "photo",
@@ -1191,13 +1143,9 @@
 
         var verifyUpdate = {
           status: "archived",
-          area: state.area || "SEMUA AREA",
-          sessionLabel: sessionObj.label,
-          timeStr: timeStr,
-          waktuLabel: waktuLabel,
           driveUrl: driveUrl,
           photoUrl: isVideo ? thumbUrl : mediaItem.photoUrl,
-          note: noteFinal || "-",
+          note: noteFinal,
           mediaType: isVideo ? "video" : "photo",
           archivedAt: firebase.firestore.FieldValue.serverTimestamp(),
         };
@@ -1208,7 +1156,6 @@
         ]);
       })
       .then(function () {
-        state.capturedUploaded = true;
         showUploadStatus(
           "Berhasil terkirim! Kode " + code + " sudah tersimpan di Drive, Dashboard Utama, dan cek.html.",
           false
@@ -1217,6 +1164,7 @@
         el.btnRetake.disabled = false;
         el.btnRetake.textContent = "Rekam / Foto Lagi";
 
+        // Beri waktu singkat lalu arahkan opsional kembali jika dibuka dari lapor.html
         setTimeout(function () {
           if (fromPage === "lapor" && state.area && state.area !== "SEMUA AREA") {
             el.btnRetake.textContent = "Tutup / Lagi";
@@ -1232,6 +1180,9 @@
       });
   }
 
+  // ---------------------------------------------------------------------------
+  // Event Listener UI
+  // ---------------------------------------------------------------------------
   el.btnBack.addEventListener("click", function () {
     if (state.isRecording) {
       if (!window.confirm("Rekaman sedang berjalan. Hentikan dan kembali?")) return;
@@ -1240,8 +1191,7 @@
     stopRenderLoop();
     stopCameraStream();
     if (fromPage === "lapor") {
-      var target =
-        "./lapor.html" + (state.area && state.area !== "SEMUA AREA" ? "?area=" + encodeURIComponent(state.area) : "");
+      var target = "./lapor.html" + (state.area && state.area !== "SEMUA AREA" ? "?area=" + encodeURIComponent(state.area) : "");
       window.location.href = target;
     } else if (window.history.length > 1 && document.referrer && document.referrer.indexOf(window.location.origin) === 0) {
       window.history.back();
@@ -1359,6 +1309,9 @@
     clearPreviewObjectUrl();
   });
 
+  // ---------------------------------------------------------------------------
+  // Inisialisasi
+  // ---------------------------------------------------------------------------
   restoreDraft();
   syncCanvasSize();
   setMode(state.mode, { skipCameraStart: true });

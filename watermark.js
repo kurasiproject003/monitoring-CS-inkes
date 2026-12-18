@@ -6,14 +6,13 @@
  * tanpa build step maupun ES module CORS issues.
  *
  * Tata letak:
- *  - Kanan Atas  : [Logo CS-InKes]  CS-INKES WDH / 100% Asli • Terverifikasi Sistem
+ *  - Kanan Atas  : CS-INKES WDH / 100% Asli • Terverifikasi Sistem (tanpa logo)
  *  - Tepi Kanan  : Teks vertikal -90°: "WDH-YYYYMMDD-XXXXXX  •  CS-INKES WDH 100% Asli"
- *  - Kiri Bawah  : Kartu identitas berbingkai kuning (#FFD600), garis merah marun (#800000),
- *                  dan overlay putih transparan:
- *                  Header kuning (#FFD600): [Logo InKes WDH] | InKes WDH / LAPORAN CS-INKES | [Logo K3]
- *                  Garis pemisah merah marun (#800000)
- *                  Body biru muda semi-transparan (#BAE6FD) + overlay putih tipis dengan teks hitam,
- *                  Kode Asli dalam kotak putih solid berbingkai marun tipis
+ *  - Kiri Bawah  : Kartu identitas:
+ *                  Header maroon (#800000): [Logo InKes WDH] | InKes WDH / LAPORAN CS-INKES | [Logo K3]
+ *                  Garis bingkai & pemisah kuning (#FFD600)
+ *                  Body biru halus transparan (rgba(186, 230, 253, 0.72)) dengan teks hitam,
+ *                  Kode Asli dalam kotak putih solid berbingkai kuning emas tipis
  */
 (function (root) {
   "use strict";
@@ -21,17 +20,15 @@
   var DEFAULT_ADDRESS =
     "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
-  // Pusat pengaturan warna papan keterangan & bingkai watermark
+  // Pusat pengaturan warna papan keterangan watermark
   var WM_THEME = {
-    greenDark: "#0b6b5d",
-    headerYellow: "#FFD600",
-    frameYellow: "#FFD600",
-    maroonLine: "#800000",
-    bodyLightBlue: "rgba(186, 230, 253, 0.78)",
-    whiteOverlayOuter: "rgba(255, 255, 255, 0.35)",
-    whiteOverlayBody: "rgba(255, 255, 255, 0.14)",
+    headerMaroon: "#800000",
+    yellowLine: "#FFD600",
+    yellowLineDark: "#eab308",
+    bodyLightBlue: "rgba(186, 230, 253, 0.72)",
     solidWhite: "#ffffff",
     bodyText: "#000000",
+    greenDark: "#0b6b5d",
   };
 
   // Aset lokal di root repositori monitoring-CS-inkes (same-origin, aman untuk canvas.toBlob & captureStream)
@@ -112,7 +109,7 @@
     var showBackdrop = opts.backdrop !== false;
     var padRatio = typeof opts.padRatio === "number" ? opts.padRatio : 0.12;
     var fallbackText = opts.fallbackText || "";
-    var fallbackColor = opts.fallbackColor || WM_THEME.greenDark;
+    var fallbackColor = opts.fallbackColor || WM_THEME.headerMaroon;
 
     ctx.save();
     if (showBackdrop) {
@@ -169,7 +166,8 @@
   }
 
   /**
-   * Muat ketiga logo SEKALI saat halaman kamera dibuka (jangan di dalam loop video).
+   * Muat logo InKes & K3 SEKALI saat halaman kamera dibuka (jangan di dalam loop video).
+   * Logo kanan atas (csInkes) tidak dimuat lagi karena sudah dihapus dari watermark.
    */
   function loadFirstLogo(candidates) {
     var list = Array.isArray(candidates) ? candidates : [candidates];
@@ -190,12 +188,11 @@
     return Promise.all([
       loadFirstLogo(p.inkes),
       loadFirstLogo(p.k3),
-      loadFirstLogo(p.csInkes),
     ]).then(function (results) {
       return {
         inkes: results[0],
         k3: results[1],
-        csInkes: results[2],
+        csInkes: null,
       };
     });
   }
@@ -348,8 +345,8 @@
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} width
    * @param {number} height
-   * @param {object} meta { waktuText, personilText, alamatText, kodeAsli, topRightLogoBackdrop }
-   * @param {object} logos { inkes, k3, csInkes }
+   * @param {object} meta { waktuText, personilText, alamatText, kodeAsli }
+   * @param {object} logos { inkes, k3 }
    */
   function draw(ctx, width, height, meta, logos) {
     meta = meta || {};
@@ -360,13 +357,12 @@
     var personilText = meta.personilText || "Personil • AREA";
     var alamatText = meta.alamatText || DEFAULT_ADDRESS;
     var kodeAsli = meta.kodeAsli || "WDH-00000000-XXXXXX";
-    var topRightBackdrop = meta.topRightLogoBackdrop !== false;
 
     ctx.save();
     ctx.textBaseline = "middle";
 
     // =========================================================================
-    // 1) POJOK KANAN ATAS: [Logo CS-InKes]  CS-INKES WDH / 100% Asli • Terverifikasi Sistem
+    // 1) POJOK KANAN ATAS: CS-INKES WDH / 100% Asli • Terverifikasi Sistem
     // =========================================================================
     var trRight = width - 22 * u;
     var trLine1Y = 34 * u;
@@ -380,13 +376,7 @@
     var wdhText = "WDH";
     var csText = "CS-INKES ";
     var wdhW = ctx.measureText(wdhText).width;
-    var line1W = ctx.measureText(csText + wdhText).width;
-
-    ctx.font = line2Font;
     var subText = "100% Asli • Terverifikasi Sistem";
-    var line2W = ctx.measureText(subText).width;
-
-    var textBlockW = Math.max(line1W, line2W);
 
     // Bayangan teks agar terbaca di latar gelap maupun terang
     ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
@@ -407,22 +397,7 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillText(subText, trRight, trLine2Y);
 
-    // Logo CS-InKes tepat di sebelah kiri blok tulisan CS-INKES
-    var csLogoR = 27 * u;
-    var csLogoGap = 14 * u;
-    var csLogoCx = trRight - textBlockW - csLogoGap - csLogoR;
-    var csLogoCy = (trLine1Y + trLine2Y) / 2;
-
-    drawCircleLogo(ctx, logos.csInkes, csLogoCx, csLogoCy, csLogoR, {
-      backdrop: topRightBackdrop,
-      padRatio: topRightBackdrop ? 0.10 : 0,
-      ringColor: topRightBackdrop ? "rgba(253, 224, 71, 0.85)" : null,
-      ringWidth: 2 * u,
-      fallbackText: "CS",
-      fallbackColor: WM_THEME.greenDark,
-    });
-
-    var trBottomY = Math.max(trLine2Y + 14 * u, csLogoCy + csLogoR);
+    var trBottomY = trLine2Y + 14 * u;
 
     // =========================================================================
     // 2) TEKS VERTIKAL TEPI KANAN
@@ -455,17 +430,14 @@
 
     // =========================================================================
     // 3) KARTU IDENTITAS POJOK KIRI BAWAH
-    //    Skema: Bingkai kuning (#FFD600) + garis merah marun (#800000) +
-    //           overlay putih transparan + header kuning + body biru muda (#BAE6FD)
+    //    Skema: Header maroon (#800000) + garis kuning (#FFD600) +
+    //           body biru halus transparan (rgba(186, 230, 253, 0.72))
     // =========================================================================
-    var frameW = 6 * u;
-    var whiteHaloW = 4 * u;
-    var outerPad = frameW + whiteHaloW + 2 * u;
-
-    var cardX = 16 * u + outerPad;
-    var cardW = Math.min(568 * u, width - cardX - 46 * u); // aman untuk tepi kanan & bingkai luar
+    var borderW = 4 * u;
+    var cardW = Math.min(580 * u, width - 58 * u); // aman dari teks vertikal tepi kanan
     var headerH = 104 * u;
     var radius = 18 * u;
+    var cardX = 18 * u;
     var padX = 20 * u;
     var padTop = 20 * u;
     var padBottom = 18 * u;
@@ -497,102 +469,55 @@
       padBottom;
 
     var cardH = headerH + bodyH;
-    var cardY = Math.max(outerPad + 12 * u, height - cardH - outerPad - 14 * u);
+    var cardY = Math.max(18 * u, height - cardH - 22 * u);
     var bodyY = cardY + headerH;
 
-    // 3a) Overlay putih transparan di sekeliling luar bingkai + bayangan lembut
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
-    ctx.shadowBlur = 14 * u;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 4 * u;
-    drawRoundedRect(
-      ctx,
-      cardX - frameW - whiteHaloW / 2,
-      cardY - frameW - whiteHaloW / 2,
-      cardW + (frameW + whiteHaloW / 2) * 2,
-      cardH + (frameW + whiteHaloW / 2) * 2,
-      radius + frameW + whiteHaloW / 2
-    );
-    ctx.strokeStyle = WM_THEME.whiteOverlayOuter;
-    ctx.lineWidth = whiteHaloW;
-    ctx.stroke();
-    ctx.restore();
-
-    // 3b) Header kuning (#FFD600)
+    // 3a) Header maroon (#800000)
     drawRoundedRect(ctx, cardX, cardY, cardW, headerH, { tl: radius, tr: radius });
-    ctx.fillStyle = WM_THEME.headerYellow;
+    ctx.fillStyle = WM_THEME.headerMaroon;
     ctx.fill();
 
-    // 3c) Body biru muda semi-transparan (#BAE6FD) + overlay putih tipis
+    // 3b) Body biru halus transparan
     drawRoundedRect(ctx, cardX, bodyY, cardW, bodyH, { br: radius, bl: radius });
     ctx.fillStyle = WM_THEME.bodyLightBlue;
     ctx.fill();
-    ctx.fillStyle = WM_THEME.whiteOverlayBody;
-    ctx.fill();
 
-    // 3d) Garis pemisah merah marun antara header & body
-    ctx.fillStyle = WM_THEME.maroonLine;
-    ctx.fillRect(cardX, bodyY - 1.5 * u, cardW, 3.5 * u);
+    // 3c) Garis pemisah kuning (#FFD600) di perbatasan header & body
+    ctx.fillStyle = WM_THEME.yellowLine;
+    ctx.fillRect(cardX, bodyY - 2 * u, cardW, 4 * u);
 
-    // 3e) Bingkai luar kuning (menggunakan stroke agar tidak menembus body transparan)
-    drawRoundedRect(
-      ctx,
-      cardX - frameW / 2,
-      cardY - frameW / 2,
-      cardW + frameW,
-      cardH + frameW,
-      radius + frameW / 2
-    );
-    ctx.strokeStyle = WM_THEME.frameYellow;
-    ctx.lineWidth = frameW;
-    ctx.stroke();
-
-    // 3f) Garis merah marun dalam (di batas kartu & bingkai kuning)
+    // 3d) Garis bingkai luar kuning (#FFD600) mengelilingi seluruh papan
     drawRoundedRect(ctx, cardX, cardY, cardW, cardH, radius);
-    ctx.strokeStyle = WM_THEME.maroonLine;
-    ctx.lineWidth = 2.5 * u;
+    ctx.strokeStyle = WM_THEME.yellowLine;
+    ctx.lineWidth = borderW;
     ctx.stroke();
 
-    // 3g) Garis merah marun luar (di batas bingkai kuning & overlay putih)
-    drawRoundedRect(
-      ctx,
-      cardX - frameW,
-      cardY - frameW,
-      cardW + frameW * 2,
-      cardH + frameW * 2,
-      radius + frameW
-    );
-    ctx.strokeStyle = WM_THEME.maroonLine;
-    ctx.lineWidth = 2 * u;
-    ctx.stroke();
-
-    // Logo kiri (InKes WDH) & logo kanan (K3) — tetap latar putih solid dengan ring marun tipis
+    // Logo kiri (InKes WDH) & logo kanan (K3) dengan ring kuning tipis
     var logoR = 35 * u;
     drawCircleLogo(ctx, logos.inkes, cardX + 54 * u, cardY + headerH / 2, logoR, {
       backdrop: true,
       padRatio: 0.12,
-      ringColor: WM_THEME.maroonLine,
+      ringColor: WM_THEME.yellowLine,
       ringWidth: 2 * u,
       fallbackText: "WDH",
-      fallbackColor: WM_THEME.greenDark,
+      fallbackColor: WM_THEME.headerMaroon,
     });
     drawCircleLogo(ctx, logos.k3, cardX + cardW - 54 * u, cardY + headerH / 2, logoR, {
       backdrop: true,
       padRatio: 0.12,
-      ringColor: WM_THEME.maroonLine,
+      ringColor: WM_THEME.yellowLine,
       ringWidth: 2 * u,
       fallbackText: "K3",
       fallbackColor: "#15803d",
     });
 
-    // Judul header tengah (kontras tinggi di atas kuning)
+    // Judul header tengah (putih & kuning kontras tajam di atas maroon)
     ctx.textAlign = "center";
-    ctx.fillStyle = WM_THEME.greenDark;
+    ctx.fillStyle = WM_THEME.solidWhite;
     ctx.font = "800 " + 29 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH * 0.42);
 
-    ctx.fillStyle = WM_THEME.maroonLine;
+    ctx.fillStyle = WM_THEME.yellowLine;
     ctx.font = "800 " + 15.5 * u + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.fillText("LAPORAN CS-INKES", cardX + cardW / 2, cardY + headerH * 0.72);
 
@@ -632,8 +557,8 @@
     drawRoundedRect(ctx, pillX, pillY, pillW, codePillH, 7 * u);
     ctx.fillStyle = WM_THEME.solidWhite;
     ctx.fill();
-    ctx.strokeStyle = WM_THEME.maroonLine;
-    ctx.lineWidth = 1.5 * u;
+    ctx.strokeStyle = WM_THEME.yellowLineDark;
+    ctx.lineWidth = 1.8 * u;
     ctx.stroke();
 
     ctx.fillStyle = WM_THEME.bodyText;

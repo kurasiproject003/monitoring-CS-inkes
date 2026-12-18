@@ -1,7 +1,7 @@
 // Service Worker — monitoring-CS-inkes
 // Gabungan caching offline + background upload QR & sinkronisasi Firestore REST API
 // Naikkan angka versi CACHE_NAME setiap kali ada update file agar cache lama terhapus otomatis
-const CACHE_NAME = "monitoring-cs-inkes-v20261218-2";
+const CACHE_NAME = "monitoring-cs-inkes-v20261218-4";
 
 // Aset inti frontend sesuai isi root repositori monitoring-CS-inkes
 const CORE_ASSETS = [

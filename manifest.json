@@ -1,0 +1,37 @@
+{
+  "name": "Monitoring CS In-House InKes WDH",
+  "short_name": "CS-InKes",
+  "description": "Sistem monitoring, absensi, dan pelaporan bukti foto/video CS In-House InKes WDH.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#38090f",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "./icon-192.png?v=20261221-3",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png?v=20261221-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-maskable-512.png?v=20261221-3",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./ironman-head.webp?v=20261221-3",
+      "sizes": "320x477",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ]
+}

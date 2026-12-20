@@ -1,4 +1,18 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261221-1";
+const CACHE_NAME = "monitoring-cs-inkes-v20261221-3";
+const ICON_ASSETS = [
+  "./manifest.json",
+  "./ironman-head.webp",
+  "./icon-192.png",
+  "./icon-512.png",
+  "./icon-maskable-512.png"
+];
+const ICON_FILENAMES = [
+  "/manifest.json",
+  "/ironman-head.webp",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png"
+];
 const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
 const FIRESTORE_BASE_URL =
   "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents";
@@ -6,7 +20,42 @@ const FIRESTORE_REPORTS_URL = `${FIRESTORE_BASE_URL}/reports`;
 const FIRESTORE_VERIFICATIONS_URL = `${FIRESTORE_BASE_URL}/photo_verifications`;
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.allSettled(
+          ICON_ASSETS.map((assetUrl) => cache.add(new Request(assetUrl, { cache: "reload" })))
+        )
+      )
+      .catch(() => {})
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch (_) {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+  const isIconOrManifest = ICON_FILENAMES.some((suffix) => url.pathname.endsWith(suffix));
+  if (!isIconOrManifest) return;
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req, { ignoreSearch: true }))
+  );
 });
 
 self.addEventListener("activate", (event) => {

@@ -494,6 +494,12 @@ body {
   color: #fee2e2;
 }
 
+.upload-status.warn {
+  background: rgba(146, 64, 14, 0.45);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
 .modal-actions {
   display: flex;
   justify-content: flex-end;

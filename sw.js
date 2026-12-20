@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261218-4";
+const CACHE_NAME = "monitoring-cs-inkes-v20261221-1";
 const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
 const FIRESTORE_BASE_URL =
   "https://firestore.googleapis.com/v1/projects/monitoring-db057/databases/(default)/documents";

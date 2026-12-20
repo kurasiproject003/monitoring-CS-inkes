@@ -257,8 +257,10 @@ async function getTimemarkLogos() {
   if (window.WdhWatermark && typeof window.WdhWatermark.loadLogos === "function") {
     const shared = await window.WdhWatermark.loadLogos();
     cachedTimemarkLogos = {
+      ...shared,
       inkes: shared.inkes || null,
       k3: shared.k3 || null,
+      helmet: shared.helmet || null,
       csInkes: null,
       logoLeft: shared.inkes || null,
       logoK3: shared.k3 || null
@@ -1257,26 +1259,34 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
-  // Kartu identitas kiri bawah
-  const cardW = Math.min(650 * u, canvasW - 64 * u);
-  const headerH = 102 * u;
-  const radius = 20 * u;
-  const cardX = 18 * u;
-  const padX = 20 * u;
-  const padTop = 18 * u;
-  const padBottom = 18 * u;
-  const lineH = 28 * u;
-  const rowGap = 10 * u;
-  const labelW = 116 * u;
-  const colonX = cardX + padX + labelW;
-  const valX = colonX + 18 * u;
-  const valMaxW = cardX + cardW - valX - 18 * u;
+  // Kartu identitas kiri bawah (skala seragam 1.00x, sinkron dengan watermark.js)
+  const targetScale = 1.00;
+  const baseCardW = 650;
+  const baseCardH = 318;
+  const maxScaleW = (canvasW - 64 * u) / (baseCardW * u);
+  const maxScaleH = (canvasH * 0.36 - 22 * u) / (baseCardH * u);
+  const cardScale = Math.min(targetScale, maxScaleW, Math.max(1.0, maxScaleH));
+  const cU = u * cardScale;
 
-  ctx.font = `700 ${20 * u}px sans-serif`;
+  const cardW = baseCardW * cU;
+  const headerH = 102 * cU;
+  const radius = 20 * cU;
+  const cardX = 18 * u;
+  const padX = 20 * cU;
+  const padTop = 18 * cU;
+  const padBottom = 18 * cU;
+  const lineH = 28 * cU;
+  const rowGap = 10 * cU;
+  const labelW = 116 * cU;
+  const colonX = cardX + padX + labelW;
+  const valX = colonX + 18 * cU;
+  const valMaxW = cardX + cardW - valX - 18 * cU;
+
+  ctx.font = `700 ${20 * cU}px sans-serif`;
   const waktuLines = wrapCanvasText(ctx, meta.waktu, valMaxW);
   const personilLines = wrapCanvasText(ctx, personilText, valMaxW);
   const alamatLines = wrapCanvasText(ctx, meta.alamat || CAMPUS_ADDRESS, valMaxW);
-  const codePillH = 38 * u;
+  const codePillH = 38 * cU;
   const bodyH =
     padTop +
     waktuLines.length * lineH +
@@ -1308,12 +1318,12 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
   ctx.fillStyle = "rgba(253, 224, 71, 0.78)";
-  ctx.fillRect(cardX, bodyY - 1.5 * u, cardW, 2.8 * u);
+  ctx.fillRect(cardX, bodyY - 1.5 * cU, cardW, 2.8 * cU);
   ctx.restore();
 
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, radius);
   ctx.strokeStyle = "rgba(253, 224, 71, 0.78)";
-  ctx.lineWidth = 2.4 * u;
+  ctx.lineWidth = 2.4 * cU;
   ctx.stroke();
 
   const drawLogoCircle = (img, cx, cy, r, fallbackFn) => {
@@ -1323,7 +1333,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
     ctx.fill();
     ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
-    ctx.lineWidth = 1.8 * u;
+    ctx.lineWidth = 1.8 * cU;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -1340,21 +1350,21 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     ctx.restore();
   };
 
-  drawLogoCircle(logos.logoLeft || logos.inkes, cardX + 54 * u, cardY + headerH / 2, 33 * u, null);
-  drawLogoCircle(logos.logoK3 || logos.k3, cardX + cardW - 54 * u, cardY + headerH / 2, 33 * u, (cx, cy, r) =>
+  drawLogoCircle(logos.logoLeft || logos.inkes, cardX + 54 * cU, cardY + headerH / 2, 33 * cU, null);
+  drawLogoCircle(logos.logoK3 || logos.k3, cardX + cardW - 54 * cU, cardY + headerH / 2, 33 * cU, (cx, cy, r) =>
     drawFallbackK3Logo(ctx, cx, cy, r * 0.85)
   );
 
   ctx.textAlign = "center";
   ctx.fillStyle = "#ffffff";
-  ctx.font = `800 ${28.5 * u}px sans-serif`;
+  ctx.font = `800 ${28.5 * cU}px sans-serif`;
   ctx.fillText("InKes WDH", cardX + cardW / 2, cardY + headerH * 0.41);
   ctx.fillStyle = "#fde047";
-  ctx.font = `700 ${15.5 * u}px sans-serif`;
+  ctx.font = `700 ${15.5 * cU}px sans-serif`;
   ctx.fillText("LAPORAN CS-INKES", cardX + cardW / 2, cardY + headerH * 0.71);
 
   ctx.textAlign = "left";
-  ctx.font = `700 ${20 * u}px sans-serif`;
+  ctx.font = `700 ${20 * cU}px sans-serif`;
   let curY = bodyY + padTop + lineH / 2;
   const rows = [
     ["Waktu", waktuLines],
@@ -1368,23 +1378,23 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
     lns.forEach((ln, idx) => ctx.fillText(ln, valX, curY + idx * lineH));
     curY += lns.length * lineH + rowGap;
     ctx.fillStyle = "rgba(15, 23, 42, 0.10)";
-    ctx.fillRect(cardX + padX, curY - rowGap / 2 - 0.5 * u, cardW - padX * 2, 1 * u);
+    ctx.fillRect(cardX + padX, curY - rowGap / 2 - 0.5 * cU, cardW - padX * 2, 1 * cU);
   });
 
   const pillCenterY = bodyY + bodyH - padBottom - codePillH / 2;
   ctx.fillStyle = "#0f172a";
   ctx.fillText("Kode Asli", cardX + padX, pillCenterY);
   ctx.fillText(":", colonX, pillCenterY);
-  ctx.font = `800 ${20 * u}px monospace`;
-  const pillW = Math.min(valMaxW + 8 * u, ctx.measureText(authCode).width + 22 * u);
-  drawRoundRectPath(ctx, valX - 4 * u, pillCenterY - codePillH / 2, pillW, codePillH, 8 * u);
+  ctx.font = `800 ${20 * cU}px monospace`;
+  const pillW = Math.min(valMaxW + 8 * cU, ctx.measureText(authCode).width + 22 * cU);
+  drawRoundRectPath(ctx, valX - 4 * cU, pillCenterY - codePillH / 2, pillW, codePillH, 8 * cU);
   ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
   ctx.fill();
   ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
-  ctx.lineWidth = 1.5 * u;
+  ctx.lineWidth = 1.5 * cU;
   ctx.stroke();
   ctx.fillStyle = "#0f172a";
-  ctx.fillText(authCode, valX + 7 * u, pillCenterY);
+  ctx.fillText(authCode, valX + 7 * cU, pillCenterY);
   ctx.restore();
 }
 

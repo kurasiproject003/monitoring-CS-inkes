@@ -714,6 +714,57 @@
       font-weight: 600;
     }
     .footer-nav-link:hover { color: #0f766e; }
+
+    .wm-tpl-panel {
+      margin-top: 12px;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+    }
+    .wm-tpl-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #1e293b;
+      margin-bottom: 8px;
+    }
+    .wm-tpl-seg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .wm-tpl-btn {
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      background: #ffffff;
+      color: #475569;
+      padding: 8px 6px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wm-tpl-btn.active {
+      border-color: #0f766e;
+      background: #f0fdfa;
+      color: #0f766e;
+    }
+    .wm-tpl-alpha-row {
+      margin-top: 9px;
+      font-size: 0.74rem;
+      color: #475569;
+    }
+    .wm-tpl-alpha-head {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 3px;
+    }
+    .wm-tpl-alpha-row input[type="range"] {
+      width: 100%;
+      accent-color: #0f766e;
+    }
   </style>
 </head>
 <body>
@@ -907,6 +958,24 @@
       </div>
 
       <button type="button" id="btnQrCamera" class="btn-video-qr">📷 Ambil Foto</button>
+
+      <div class="wm-tpl-panel" id="wmTplPanel">
+        <div class="wm-tpl-head">
+          <span>Template Watermark</span>
+          <span id="wmTplBadge" style="font-weight:600; color:#0f766e;">Armor Futuristik</span>
+        </div>
+        <div class="wm-tpl-seg" role="group" aria-label="Pilih Template Watermark">
+          <button type="button" class="wm-tpl-btn active" data-lapor-wm="armor">Armor Futuristik</button>
+          <button type="button" class="wm-tpl-btn" data-lapor-wm="classic">Lama Soft</button>
+        </div>
+        <div class="wm-tpl-alpha-row" id="laporWmAlphaRow">
+          <div class="wm-tpl-alpha-head">
+            <label for="laporWmAlphaRange">Transparansi Kepala Iron Man</label>
+            <strong id="laporWmAlphaVal">28%</strong>
+          </div>
+          <input type="range" id="laporWmAlphaRange" min="0" max="0.60" step="0.02" value="0.28" />
+        </div>
+      </div>
 
       <!-- Status Upload Google Drive (Tahap 3) -->
       <div id="qrDriveStatusBannerStep3" class="drive-status-banner hidden">
@@ -1158,7 +1227,50 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261218-4"></script>
-  <script type="module" src="lapor.js?v=20261218-4"></script>
+  <script src="./watermark.js?v=20261221-1"></script>
+  <script type="module" src="lapor.js?v=20261221-1"></script>
+  <script>
+    (function () {
+      try {
+        var WM = window.WdhWatermark;
+        if (!WM) return;
+        var btns = document.querySelectorAll("[data-lapor-wm]");
+        var badge = document.getElementById("wmTplBadge");
+        var alphaRow = document.getElementById("laporWmAlphaRow");
+        var alphaRange = document.getElementById("laporWmAlphaRange");
+        var alphaVal = document.getElementById("laporWmAlphaVal");
+
+        function render() {
+          var tpl = typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor";
+          var alpha = typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.28;
+          for (var i = 0; i < btns.length; i++) {
+            btns[i].classList.toggle("active", btns[i].getAttribute("data-lapor-wm") === tpl);
+          }
+          if (badge) badge.textContent = tpl === "armor" ? "Armor Futuristik" : "Lama Soft";
+          if (alphaRow) alphaRow.style.display = tpl === "armor" ? "block" : "none";
+          if (alphaRange) alphaRange.value = String(alpha);
+          if (alphaVal) alphaVal.textContent = Math.round(alpha * 100) + "%";
+        }
+
+        for (var i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            if (typeof WM.setTemplate === "function") WM.setTemplate(this.getAttribute("data-lapor-wm"));
+            render();
+          });
+        }
+        if (alphaRange) {
+          alphaRange.addEventListener("input", function () {
+            var v = parseFloat(this.value || "0");
+            if (typeof WM.setHelmetAlpha === "function") WM.setHelmetAlpha(v);
+            if (alphaVal) alphaVal.textContent = Math.round(v * 100) + "%";
+          });
+        }
+
+        window.addEventListener("storage", render);
+        window.addEventListener("pageshow", render);
+        render();
+      } catch (e) {}
+    })();
+  </script>
 </body>
 </html>

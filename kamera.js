@@ -17,7 +17,7 @@
  *      * reports/{docId} (dengan verifyCodes: [code] + videos[] / photos[])
  *  - Google Apps Script Bridge:
  *      POST gasUrl (Content-Type: text/plain;charset=utf-8) dengan fileName berekstensi
- *      .webm / .mp4 / .jpg & mimeType sesuai agar aman di Code_GAS_Drive.txt.
+ *      .mp4 (utama, kompatibel WA) / .webm (fallback) / .jpg & mimeType sesuai agar aman di Code_GAS_Drive.txt.
  */
 (function () {
   "use strict";
@@ -39,6 +39,7 @@
   var SOFT_MAX_VIDEO_MB = 20;
   var TARGET_FPS = 30;
   var VIDEO_BITRATE = 1500000; // ~1.5 Mbps -> ~11 MB / 60 detik (jernih & ringan untuk HP/GAS)
+  var AUDIO_BITRATE = 96000;   // ~96 kbps AAC/Opus agar suara jernih & kompatibel WhatsApp
 
   // Ambil parameter URL
   var params = new URLSearchParams(window.location.search);
@@ -64,13 +65,14 @@
     isProcessingNativePhoto: false,
     recordStartMs: 0,
     recordDurationSec: 0,
-    logos: { inkes: null, k3: null, csInkes: null },
+    logos: { inkes: null, k3: null, helmet: null, csInkes: null },
     logosPromise: null,
     stream: null,
     cameraSessionId: 0,
     mediaRecorder: null,
     recordedChunks: [],
     activeMimeType: "video/webm",
+    activeFullMimeType: "video/webm",
     rafId: null,
     fallbackTimer: null,
     recTimerId: null,
@@ -787,27 +789,119 @@
   // ---------------------------------------------------------------------------
   // Rekam VIDEO (Canvas stream + Audio mikrofon)
   // ---------------------------------------------------------------------------
-  function pickSupportedVideoMime(hasAudio) {
-    var candidates = hasAudio
+  function getVideoMimeCandidates(hasAudio) {
+    // Prioritaskan MP4 (H.264/avc1 + AAC/mp4a) agar video bisa langsung dikirim & diputar di WhatsApp.
+    // Level 3.1 (0x1F) diprioritaskan karena resolusi video potret 720x1280 / lanskap 1280x720.
+    return hasAudio
       ? [
+          "video/mp4;codecs=avc1.42E01F,mp4a.40.2",
+          "video/mp4;codecs=avc1.42001F,mp4a.40.2",
+          "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+          "video/mp4;codecs=avc1.42001E,mp4a.40.2",
+          "video/mp4;codecs=avc1.4d002a,mp4a.40.2",
+          "video/mp4;codecs=avc1.640028,mp4a.40.2",
+          "video/mp4;codecs=avc1,mp4a.40.2",
+          "video/mp4;codecs=h264,aac",
+          "video/mp4;codecs=avc1,mp4a",
+          "video/mp4",
           "video/webm;codecs=vp8,opus",
           "video/webm;codecs=vp9,opus",
           "video/webm",
-          "video/mp4",
         ]
       : [
+          "video/mp4;codecs=avc1.42E01F",
+          "video/mp4;codecs=avc1.42001F",
+          "video/mp4;codecs=avc1.42E01E",
+          "video/mp4;codecs=avc1.42001E",
+          "video/mp4;codecs=avc1.4d002a",
+          "video/mp4;codecs=avc1.640028",
+          "video/mp4;codecs=avc1",
+          "video/mp4;codecs=h264",
+          "video/mp4",
           "video/webm;codecs=vp8",
           "video/webm;codecs=vp9",
           "video/webm",
-          "video/mp4",
         ];
-    if (typeof MediaRecorder === "undefined") return "";
-    for (var i = 0; i < candidates.length; i++) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(candidates[i])) {
-        return candidates[i];
+  }
+
+  function createBestMediaRecorder(canvasStream, hasAudio) {
+    var candidates = getVideoMimeCandidates(hasAudio);
+    var supported = [];
+    if (typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function") {
+      for (var i = 0; i < candidates.length; i++) {
+        try {
+          if (MediaRecorder.isTypeSupported(candidates[i])) {
+            supported.push(candidates[i]);
+          }
+        } catch (e) {}
       }
     }
-    return "";
+
+    for (var j = 0; j < supported.length; j++) {
+      var cand = supported[j];
+      var optAttempts = hasAudio
+        ? [
+            { mimeType: cand, videoBitsPerSecond: VIDEO_BITRATE, audioBitsPerSecond: AUDIO_BITRATE },
+            { mimeType: cand, videoBitsPerSecond: VIDEO_BITRATE },
+            { mimeType: cand },
+          ]
+        : [
+            { mimeType: cand, videoBitsPerSecond: VIDEO_BITRATE },
+            { mimeType: cand },
+          ];
+      for (var k = 0; k < optAttempts.length; k++) {
+        try {
+          var rec = new MediaRecorder(canvasStream, optAttempts[k]);
+          return { recorder: rec, chosenMime: cand };
+        } catch (err) {}
+      }
+    }
+
+    // Fallback terakhir bila isTypeSupported tidak tersedia / semua kandidat gagal
+    var fallbackRec = new MediaRecorder(canvasStream);
+    return { recorder: fallbackRec, chosenMime: fallbackRec.mimeType || "video/webm" };
+  }
+
+  function detectContainerMimeFromBytes(buf, fallbackMime) {
+    if (buf && buf.byteLength >= 8) {
+      var bytes = new Uint8Array(buf);
+      // MP4 ISO BMFF signature: bytes 4..7 == "ftyp"
+      if (bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+        return "video/mp4";
+      }
+      // WebM / EBML signature: bytes 0..3 == 1A 45 DF A3
+      if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) {
+        return "video/webm";
+      }
+    }
+    return fallbackMime || "video/webm";
+  }
+
+  function extractCodecSummary(fullMime) {
+    var m = String(fullMime || "").match(/codecs\s*=\s*"?([^";]+)"?/i);
+    return m ? m[1].trim() : "";
+  }
+
+  function resolveRecordedVideoMime(rawBlob, fallbackFullMime) {
+    return new Promise(function (resolve) {
+      var fallbackBase = String(fallbackFullMime || "video/webm").split(";")[0].trim().toLowerCase() || "video/webm";
+      if (!rawBlob || typeof FileReader === "undefined") {
+        resolve(fallbackBase);
+        return;
+      }
+      try {
+        var reader = new FileReader();
+        reader.onload = function () {
+          resolve(detectContainerMimeFromBytes(reader.result, fallbackBase));
+        };
+        reader.onerror = function () {
+          resolve(fallbackBase);
+        };
+        reader.readAsArrayBuffer(rawBlob.slice(0, 16));
+      } catch (e) {
+        resolve(fallbackBase);
+      }
+    });
   }
 
   function startVideoRecording() {
@@ -824,6 +918,7 @@
     state.capturedParts = parts;
     state.recordedChunks = [];
 
+    renderFrame();
     var canvasStream = el.canvas.captureStream(TARGET_FPS);
     var hasAudio = false;
     if (state.micEnabled && state.stream) {
@@ -836,22 +931,20 @@
       });
     }
 
-    var mimeType = pickSupportedVideoMime(hasAudio);
-    state.activeMimeType = mimeType ? mimeType.split(";")[0] : "video/webm";
-
-    var options = { videoBitsPerSecond: VIDEO_BITRATE };
-    if (mimeType) options.mimeType = mimeType;
-
     try {
-      state.mediaRecorder = new MediaRecorder(canvasStream, options);
+      var recInfo = createBestMediaRecorder(canvasStream, hasAudio);
+      state.mediaRecorder = recInfo.recorder;
+      var actualFullMime = (recInfo.recorder.mimeType || recInfo.chosenMime || "video/webm").toLowerCase();
+      state.activeFullMimeType = actualFullMime;
+      state.activeMimeType = actualFullMime.split(";")[0].trim() || "video/webm";
     } catch (err) {
-      try {
-        state.mediaRecorder = new MediaRecorder(canvasStream);
-        state.activeMimeType = (state.mediaRecorder.mimeType || "video/webm").split(";")[0];
-      } catch (err2) {
-        showBanner("Gagal memulai perekaman video: " + (err2.message || err2), true);
-        return;
-      }
+      canvasStream.getTracks().forEach(function (t) {
+        try {
+          t.stop();
+        } catch (e) {}
+      });
+      showBanner("Gagal memulai perekaman video: " + (err.message || err), true);
+      return;
     }
 
     state.mediaRecorder.ondataavailable = function (ev) {
@@ -876,33 +969,45 @@
         } catch (e) {}
       });
 
-      var blobType = state.activeMimeType || "video/webm";
-      var blob = new Blob(state.recordedChunks, { type: blobType });
-      if (!blob || blob.size === 0) {
+      var rawBlob = new Blob(state.recordedChunks, { type: state.activeMimeType || "video/webm" });
+      if (!rawBlob || rawBlob.size === 0) {
         showBanner("Hasil rekaman video kosong. Pastikan izin kamera aktif lalu rekam minimal 2 detik.", true);
         return;
       }
 
-      var ext = blobType.indexOf("mp4") !== -1 ? "mp4" : "webm";
-      var safePerson = sanitizeFilePart(state.personName, "Personil");
-      var safeArea = sanitizeFilePart(state.area, "Area");
-      var fileName = state.capturedParts.fileTime + "_" + safePerson + "_" + safeArea + "." + ext;
+      var fullMimeHint = state.activeFullMimeType || state.activeMimeType || "video/webm";
+      resolveRecordedVideoMime(rawBlob, fullMimeHint).then(function (verifiedBaseMime) {
+        var blob = rawBlob.type === verifiedBaseMime ? rawBlob : new Blob(state.recordedChunks, { type: verifiedBaseMime });
+        var ext = verifiedBaseMime.indexOf("mp4") !== -1 ? "mp4" : "webm";
+        var safePerson = sanitizeFilePart(state.personName, "Personil");
+        var safeArea = sanitizeFilePart(state.area, "Area");
+        var fileName = state.capturedParts.fileTime + "_" + safePerson + "_" + safeArea + "." + ext;
 
-      state.capturedBlob = blob;
-      state.capturedKind = "video";
-      state.capturedFileName = fileName;
-      state.capturedMimeType = blobType;
-      state.capturedWidth = el.canvas.width;
-      state.capturedHeight = el.canvas.height;
+        state.activeMimeType = verifiedBaseMime;
+        if (state.activeFullMimeType.indexOf(verifiedBaseMime) !== 0) {
+          state.activeFullMimeType = verifiedBaseMime;
+        }
+        state.capturedBlob = blob;
+        state.capturedKind = "video";
+        state.capturedFileName = fileName;
+        state.capturedMimeType = verifiedBaseMime;
+        state.capturedWidth = el.canvas.width;
+        state.capturedHeight = el.canvas.height;
 
-      openPreviewModal();
+        openPreviewModal();
+      });
     };
 
     // Simpan status "captured" ke photo_verifications sejak rekaman dimulai
     recordCapturedVerification(code, parts, "video");
 
+    var isMp4Start = (state.activeMimeType || "").indexOf("mp4") !== -1;
     try {
-      state.mediaRecorder.start(1000);
+      if (isMp4Start) {
+        state.mediaRecorder.start();
+      } else {
+        state.mediaRecorder.start(1000);
+      }
     } catch (startErr) {
       canvasStream.getTracks().forEach(function (t) {
         try {
@@ -953,7 +1058,12 @@
 
     if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
       try {
-        if (state.mediaRecorder.state === "recording" && typeof state.mediaRecorder.requestData === "function") {
+        var isMp4Stop = (state.activeMimeType || "").indexOf("mp4") !== -1;
+        if (
+          !isMp4Stop &&
+          state.mediaRecorder.state === "recording" &&
+          typeof state.mediaRecorder.requestData === "function"
+        ) {
           state.mediaRecorder.requestData();
         }
         state.mediaRecorder.stop();
@@ -997,13 +1107,24 @@
         ? "Resolusi: " + state.capturedWidth + "×" + state.capturedHeight + " • "
         : "";
 
+    var fmtLine = "";
+    var isMp4Video = isVideo && String(state.capturedMimeType || "").indexOf("mp4") !== -1;
+    var codecSummary = isVideo ? extractCodecSummary(state.activeFullMimeType) : "";
+    if (isVideo) {
+      fmtLine =
+        "Format: " +
+        (isMp4Video ? "MP4" : "WEBM") +
+        (codecSummary ? " (" + escapeHtml(codecSummary) + ")" : "") +
+        " • ";
+    }
+
     el.previewMeta.innerHTML =
       "<strong>" + escapeHtml(state.personName) + "</strong> • " + escapeHtml(state.area) + "<br>" +
-      durLine + resLine + "Ukuran: " + sizeText + " • File: " + escapeHtml(state.capturedFileName);
+      durLine + resLine + fmtLine + "Ukuran: " + sizeText + " • File: " + escapeHtml(state.capturedFileName);
 
     el.previewNote.value = state.note || "";
     el.uploadStatus.hidden = true;
-    el.uploadStatus.classList.remove("error");
+    el.uploadStatus.classList.remove("error", "warn");
     el.btnUploadDrive.disabled = false;
     el.btnUploadDrive.textContent = "Kirim Laporan";
 
@@ -1011,6 +1132,16 @@
       showUploadStatus(
         "Ukuran video (" + sizeMb.toFixed(1) + " MB) cukup besar untuk upload Apps Script. Jika gagal terkirim, gunakan 'Simpan HP' lalu unggah manual ke Drive.",
         true
+      );
+    } else if (isVideo && !isMp4Video) {
+      showUploadStatus(
+        "Catatan WA: Browser HP ini masih merekam .webm (galeri WhatsApp menolak .webm). Untuk kirim ke WA sekarang, lampirkan lewat ikon klip → Dokumen, atau buka lewat Google Chrome terbaru agar otomatis merekam .mp4.",
+        "warn"
+      );
+    } else if (isVideo && isMp4Video && /(vp8|vp9|av01|opus)/i.test(codecSummary)) {
+      showUploadStatus(
+        "Catatan WA: Browser ini merekam MP4 dengan codec " + codecSummary + ". Jika WhatsApp tetap menolak video ini, coba matikan mikrofon saat merekam atau kirim lewat Dokumen di WA.",
+        "warn"
       );
     }
 
@@ -1025,10 +1156,11 @@
       .replace(/"/g, "&quot;");
   }
 
-  function showUploadStatus(msg, isError) {
+  function showUploadStatus(msg, mode) {
     el.uploadStatus.hidden = false;
     el.uploadStatus.textContent = msg;
-    el.uploadStatus.classList.toggle("error", Boolean(isError));
+    el.uploadStatus.classList.toggle("error", mode === true || mode === "error");
+    el.uploadStatus.classList.toggle("warn", mode === "warn");
   }
 
   function closePreviewAndPrepareNext() {
@@ -1343,6 +1475,92 @@
     stopCameraStream();
     clearPreviewObjectUrl();
   });
+
+  // ---------------------------------------------------------------------------
+  // Kontrol Dual Template Watermark (sinkron dengan lapor.html via localStorage)
+  // ---------------------------------------------------------------------------
+  var wmTemplateSelect = document.getElementById("wmTemplateSelect");
+  var wmArmorControls = document.getElementById("wmArmorControls");
+  var wmHelmetAlphaRange = document.getElementById("wmHelmetAlphaRange");
+  var wmHelmetAlphaVal = document.getElementById("wmHelmetAlphaVal");
+  var wmCardScaleRange = document.getElementById("wmCardScaleRange");
+  var wmCardScaleVal = document.getElementById("wmCardScaleVal");
+  var btnResetCardScale = document.getElementById("btnResetCardScale");
+  var wmQuickBtns = document.querySelectorAll("[data-wm-quick]");
+
+  function readWmState() {
+    return {
+      template: typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor",
+      alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.28,
+      scale: typeof WM.getCardScale === "function" ? WM.getCardScale() : 1.00,
+    };
+  }
+
+  function syncWmControlsUI() {
+    var cur = readWmState();
+    for (var i = 0; i < wmQuickBtns.length; i++) {
+      var b = wmQuickBtns[i];
+      b.classList.toggle("active", b.getAttribute("data-wm-quick") === cur.template);
+    }
+    if (wmTemplateSelect) wmTemplateSelect.value = cur.template;
+    if (wmArmorControls) wmArmorControls.style.display = cur.template === "armor" ? "block" : "none";
+    if (wmHelmetAlphaRange) wmHelmetAlphaRange.value = String(cur.alpha);
+    if (wmHelmetAlphaVal) wmHelmetAlphaVal.textContent = Math.round(cur.alpha * 100) + "%";
+    if (wmCardScaleRange) wmCardScaleRange.value = Number(cur.scale).toFixed(2);
+    if (wmCardScaleVal) wmCardScaleVal.textContent = Number(cur.scale).toFixed(2) + "×";
+    if (state.mode === "video" && state.stream) renderFrame();
+  }
+
+  for (var qi = 0; qi < wmQuickBtns.length; qi++) {
+    wmQuickBtns[qi].addEventListener("click", function () {
+      var tpl = this.getAttribute("data-wm-quick");
+      if (typeof WM.setTemplate === "function") WM.setTemplate(tpl);
+      syncWmControlsUI();
+    });
+  }
+
+  if (wmTemplateSelect) {
+    wmTemplateSelect.addEventListener("change", function () {
+      if (wmArmorControls) {
+        wmArmorControls.style.display = this.value === "armor" ? "block" : "none";
+      }
+    });
+  }
+  if (wmHelmetAlphaRange && wmHelmetAlphaVal) {
+    wmHelmetAlphaRange.addEventListener("input", function () {
+      wmHelmetAlphaVal.textContent = Math.round(parseFloat(this.value || "0") * 100) + "%";
+    });
+  }
+  if (wmCardScaleRange && wmCardScaleVal) {
+    wmCardScaleRange.addEventListener("input", function () {
+      wmCardScaleVal.textContent = parseFloat(this.value || "1.00").toFixed(2) + "×";
+    });
+  }
+  if (btnResetCardScale && wmCardScaleRange && wmCardScaleVal) {
+    btnResetCardScale.addEventListener("click", function () {
+      wmCardScaleRange.value = "1.00";
+      wmCardScaleVal.textContent = "1.00×";
+    });
+  }
+
+  el.btnEditArea.addEventListener("click", syncWmControlsUI);
+  el.btnNoteToggle.addEventListener("click", syncWmControlsUI);
+  el.btnMetaSave.addEventListener("click", function () {
+    if (wmTemplateSelect && typeof WM.setTemplate === "function") {
+      WM.setTemplate(wmTemplateSelect.value);
+    }
+    if (wmHelmetAlphaRange && typeof WM.setHelmetAlpha === "function") {
+      WM.setHelmetAlpha(parseFloat(wmHelmetAlphaRange.value));
+    }
+    if (wmCardScaleRange && typeof WM.setCardScale === "function") {
+      WM.setCardScale(parseFloat(wmCardScaleRange.value));
+    }
+    syncWmControlsUI();
+  });
+
+  window.addEventListener("storage", syncWmControlsUI);
+  window.addEventListener("pageshow", syncWmControlsUI);
+  syncWmControlsUI();
 
   // ---------------------------------------------------------------------------
   // Inisialisasi

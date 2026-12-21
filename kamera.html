@@ -200,6 +200,36 @@
       margin-left: 6px;
     }
 
+    .wm-title-group {
+      margin-top: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .wm-title-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .wm-title-chip {
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      padding: 4px 9px;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .wm-title-chip.active {
+      border-color: #facc15;
+      background: rgba(153, 27, 27, 0.85);
+      color: #fde047;
+    }
+
     @media (max-height: 640px) {
       .wm-quick-switch {
         margin-bottom: 10px;
@@ -334,10 +364,28 @@
         <div class="wm-settings-box">
           <label class="field-label" for="wmTemplateSelect" style="margin-top:0;">Template Watermark</label>
           <select id="wmTemplateSelect" class="field-input">
-            <option value="armor_clean">Armor Polos — LAPORAN KERJA (Tanpa Logo)</option>
+            <option value="armor_clean">Armor Polos — Judul Bisa Diedit (Tanpa Logo)</option>
             <option value="armor">Armor InKes WDH (Logo InKes + K3)</option>
             <option value="classic">Lama — Soft Maroon–Biru Muda</option>
           </select>
+
+          <div id="wmHeaderTitleGroup" class="wm-title-group">
+            <div class="wm-range-head" style="margin-top:8px;">
+              <label for="wmHeaderTitleInput">Judul Header Timestamp</label>
+              <span>
+                <strong id="wmHeaderTitlePreview" style="color:#fde047;">LAPORAN KERJA</strong>
+                <button type="button" class="wm-reset-link" id="btnResetHeaderTitle">Reset</button>
+              </span>
+            </div>
+            <input type="text" id="wmHeaderTitleInput" class="field-input" maxlength="40" placeholder="Default: LAPORAN KERJA" autocomplete="off" />
+            <div class="wm-title-chips" role="group" aria-label="Pilihan cepat judul header">
+              <button type="button" class="wm-title-chip" data-wm-title-preset="LAPORAN KERJA">LAPORAN KERJA</button>
+              <button type="button" class="wm-title-chip" data-wm-title-preset="EVENT">EVENT</button>
+              <button type="button" class="wm-title-chip" data-wm-title-preset="INSPEKSI">INSPEKSI</button>
+              <button type="button" class="wm-title-chip" data-wm-title-preset="MAINTENANCE">MAINTENANCE</button>
+            </div>
+            <p class="wm-mini-note">Khusus template Armor Polos. Kosongkan untuk default <b>LAPORAN KERJA</b>; ukuran font otomatis menyesuaikan.</p>
+          </div>
 
           <div id="wmArmorControls">
             <div class="wm-range-head">
@@ -417,8 +465,8 @@
   <script src="./firebase-config.js?v=20261221-1"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
-  <script src="./watermark.js?v=20261221-8"></script>
-  <script src="./kamera.js?v=20261221-8"></script>
+  <script src="./watermark.js?v=20261221-9"></script>
+  <script src="./kamera.js?v=20261221-9"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

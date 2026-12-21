@@ -1480,6 +1480,12 @@
   // Kontrol Triple Template Watermark (sinkron dengan lapor.html via localStorage)
   // ---------------------------------------------------------------------------
   var wmTemplateSelect = document.getElementById("wmTemplateSelect");
+  var wmHeaderTitleGroup = document.getElementById("wmHeaderTitleGroup");
+  var wmHeaderTitleInput = document.getElementById("wmHeaderTitleInput");
+  var wmHeaderTitlePreview = document.getElementById("wmHeaderTitlePreview");
+  var btnResetHeaderTitle = document.getElementById("btnResetHeaderTitle");
+  var wmTitlePresetBtns = document.querySelectorAll("[data-wm-title-preset]");
+  var wmDefaultHeaderTitle = WM.DEFAULT_HEADER_TITLE || "LAPORAN KERJA";
   var wmArmorControls = document.getElementById("wmArmorControls");
   var wmHelmetAlphaRange = document.getElementById("wmHelmetAlphaRange");
   var wmHelmetAlphaVal = document.getElementById("wmHelmetAlphaVal");
@@ -1496,7 +1502,20 @@
       alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.25,
       panelAlpha: typeof WM.getPanelAlpha === "function" ? WM.getPanelAlpha() : 0.72,
       scale: typeof WM.getCardScale === "function" ? WM.getCardScale() : 1.00,
+      headerTitle: typeof WM.getHeaderTitle === "function" ? WM.getHeaderTitle() : wmDefaultHeaderTitle,
     };
+  }
+
+  function refreshHeaderTitleUI(rawText) {
+    var clean = String(rawText == null ? "" : rawText).replace(/\s+/g, " ").trim().slice(0, 40);
+    var effective = clean || wmDefaultHeaderTitle;
+    if (wmHeaderTitlePreview) wmHeaderTitlePreview.textContent = effective;
+    for (var pi = 0; pi < wmTitlePresetBtns.length; pi++) {
+      wmTitlePresetBtns[pi].classList.toggle(
+        "active",
+        wmTitlePresetBtns[pi].getAttribute("data-wm-title-preset") === effective
+      );
+    }
   }
 
   function syncWmControlsUI() {
@@ -1506,6 +1525,13 @@
       b.classList.toggle("active", b.getAttribute("data-wm-quick") === cur.template);
     }
     if (wmTemplateSelect) wmTemplateSelect.value = cur.template;
+    if (wmHeaderTitleGroup) {
+      wmHeaderTitleGroup.style.display = cur.template === "armor_clean" ? "block" : "none";
+    }
+    if (wmHeaderTitleInput && document.activeElement !== wmHeaderTitleInput) {
+      wmHeaderTitleInput.value = cur.headerTitle === wmDefaultHeaderTitle ? "" : cur.headerTitle;
+    }
+    refreshHeaderTitleUI(cur.headerTitle);
     if (wmArmorControls) {
       var isArmorCur = typeof WM.isArmorTemplate === "function"
         ? WM.isArmorTemplate(cur.template)
@@ -1533,12 +1559,35 @@
 
   if (wmTemplateSelect) {
     wmTemplateSelect.addEventListener("change", function () {
+      if (wmHeaderTitleGroup) {
+        wmHeaderTitleGroup.style.display = this.value === "armor_clean" ? "block" : "none";
+      }
       if (wmArmorControls) {
         var isArmorSel = typeof WM.isArmorTemplate === "function"
           ? WM.isArmorTemplate(this.value)
           : (this.value === "armor" || this.value === "armor_clean");
         wmArmorControls.style.display = isArmorSel ? "block" : "none";
       }
+    });
+  }
+  if (wmHeaderTitleInput) {
+    wmHeaderTitleInput.addEventListener("input", function () {
+      refreshHeaderTitleUI(this.value);
+    });
+  }
+  if (btnResetHeaderTitle && wmHeaderTitleInput) {
+    btnResetHeaderTitle.addEventListener("click", function () {
+      wmHeaderTitleInput.value = "";
+      refreshHeaderTitleUI(wmDefaultHeaderTitle);
+    });
+  }
+  for (var tp = 0; tp < wmTitlePresetBtns.length; tp++) {
+    wmTitlePresetBtns[tp].addEventListener("click", function () {
+      var preset = this.getAttribute("data-wm-title-preset") || "";
+      if (wmHeaderTitleInput) {
+        wmHeaderTitleInput.value = preset === wmDefaultHeaderTitle ? "" : preset;
+      }
+      refreshHeaderTitleUI(preset);
     });
   }
   if (wmHelmetAlphaRange && wmHelmetAlphaVal) {
@@ -1568,6 +1617,9 @@
   el.btnMetaSave.addEventListener("click", function () {
     if (wmTemplateSelect && typeof WM.setTemplate === "function") {
       WM.setTemplate(wmTemplateSelect.value);
+    }
+    if (wmHeaderTitleInput && typeof WM.setHeaderTitle === "function") {
+      WM.setHeaderTitle(wmHeaderTitleInput.value);
     }
     if (wmHelmetAlphaRange && typeof WM.setHelmetAlpha === "function") {
       WM.setHelmetAlpha(1 - (parseFloat(wmHelmetAlphaRange.value || "0") / 100));

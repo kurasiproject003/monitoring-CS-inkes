@@ -832,6 +832,21 @@
       color: #475569;
       margin-top: 4px;
     }
+    .wm-toggle-row {
+      display: flex;
+      gap: 14px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .wm-toggle-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -1070,6 +1085,10 @@
           <div class="wm-tpl-alpha-row" id="laporWmLocationRow">
             <div class="wm-tpl-alpha-head">
               <label for="laporGmapsInput">Koordinat / Link Google Maps</label>
+            </div>
+            <div class="wm-toggle-row">
+              <label class="wm-toggle-lbl"><input type="checkbox" id="laporWmShowAddress" checked /> Tampilkan Alamat</label>
+              <label class="wm-toggle-lbl"><input type="checkbox" id="laporWmShowCoords" checked /> Tampilkan Koordinat</label>
             </div>
             <input type="text" id="laporGmapsInput" placeholder="Paste link GMaps atau -6.3437, 106.7381" />
             <div class="wm-loc-actions">
@@ -1331,7 +1350,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261221-14"></script>
+  <script src="./watermark.js?v=20261221-15"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1422,15 +1441,30 @@
           });
         }
 
-        // --- Helper GPS Auto-Refresh & Parser Link Google Maps ---
+        // --- Helper GPS Auto-Refresh, Toggle Alamat/Koordinat & Parser Link Google Maps ---
         (function () {
           var gmapsInput = document.getElementById("laporGmapsInput");
           var btnGps = document.getElementById("laporBtnGpsRefresh");
           var btnApply = document.getElementById("laporBtnGmapsApply");
           var locStatus = document.getElementById("laporLocStatus");
+          var chkAddr = document.getElementById("laporWmShowAddress");
+          var chkCoords = document.getElementById("laporWmShowCoords");
 
           function setStatus(msg) {
             if (locStatus) locStatus.textContent = msg;
+          }
+
+          if (chkAddr && typeof WM.getShowAddress === "function") {
+            chkAddr.checked = WM.getShowAddress();
+            chkAddr.addEventListener("change", function () {
+              if (typeof WM.setShowAddress === "function") WM.setShowAddress(this.checked);
+            });
+          }
+          if (chkCoords && typeof WM.getShowCoords === "function") {
+            chkCoords.checked = WM.getShowCoords();
+            chkCoords.addEventListener("change", function () {
+              if (typeof WM.setShowCoords === "function") WM.setShowCoords(this.checked);
+            });
           }
 
           function toDMS(deg, isLat) {
@@ -1455,20 +1489,19 @@
           }
 
           function reverseGeocode(lat, lng) {
-            setStatus("Mengambil alamat dari " + toDMS(lat, true) + ", " + toDMS(lng, false) + "...");
+            var dmsStr = toDMS(lat, true) + ", " + toDMS(lng, false);
+            if (typeof WM.setCustomCoords === "function") WM.setCustomCoords(dmsStr);
+            setStatus("Mengambil alamat dari " + dmsStr + "...");
             var url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng);
             fetch(url)
               .then(function (r) { return r.json(); })
               .then(function (data) {
                 var addr = (data && data.display_name) ? data.display_name : (lat.toFixed(6) + ", " + lng.toFixed(6));
-                try {
-                  localStorage.setItem("wdh_wm_custom_coords_v1", toDMS(lat, true) + ", " + toDMS(lng, false));
-                  localStorage.setItem("wdh_wm_custom_address_v1", addr);
-                } catch (e) {}
-                setStatus("✓ " + addr);
+                if (typeof WM.setCustomAddress === "function") WM.setCustomAddress(addr);
+                setStatus("✓ " + dmsStr + " | " + addr);
               })
               .catch(function () {
-                setStatus("Koordinat tersimpan (" + lat.toFixed(5) + ", " + lng.toFixed(5) + "). Gagal memuat nama jalan.");
+                setStatus("Koordinat tersimpan (" + dmsStr + "). Gagal memuat nama jalan.");
               });
           }
 

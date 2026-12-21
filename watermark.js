@@ -1,11 +1,16 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261221-14
+ * Versi: v20261221-15
  *
- * Pembaruan v20261221-14:
- *  - Mempertahankan template armor, bingkai, warna, batas v20261221-12,
- *    dan font condensed/clean v20261221-13.
- *  - Menaikkan cacheKey ke v9.
+ * Pembaruan v20261221-15:
+ *  - Membaca koordinat & alamat kustom dari localStorage
+ *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
+ *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
+ *    (getShowAddress/setShowAddress, getShowCoords/setShowCoords).
+ *  - Menampilkan baris 'Koordinat' di kartu watermark (classic & armor)
+ *    saat toggle ON dan nilai koordinat terisi.
+ *  - Mempertahankan template armor, batas v20261221-12, font v20261221-13.
+ *  - Menaikkan cacheKey ke v10.
  *
  * Pembaruan v20261221-10:
  *  - Menambahkan kembali fitur edit teks header manual (getHeaderTitle / setHeaderTitle
@@ -247,6 +252,60 @@
     frameCache.key = "";
     return clean;
   }
+
+  var STORAGE_KEY_SHOW_ADDR = "wdh_wm_show_address_v1";
+  var STORAGE_KEY_SHOW_COORDS = "wdh_wm_show_coords_v1";
+  var STORAGE_KEY_CUSTOM_ADDR = "wdh_wm_custom_address_v1";
+  var STORAGE_KEY_CUSTOM_COORDS = "wdh_wm_custom_coords_v1";
+
+  function getShowAddress() {
+    var saved = readStorage(STORAGE_KEY_SHOW_ADDR, "1");
+    return String(saved) !== "0" && String(saved) !== "false";
+  }
+
+  function setShowAddress(val) {
+    var on = !!val;
+    writeStorage(STORAGE_KEY_SHOW_ADDR, on ? "1" : "0");
+    frameCache.key = "";
+    return on;
+  }
+
+  function getShowCoords() {
+    var saved = readStorage(STORAGE_KEY_SHOW_COORDS, "1");
+    return String(saved) !== "0" && String(saved) !== "false";
+  }
+
+  function setShowCoords(val) {
+    var on = !!val;
+    writeStorage(STORAGE_KEY_SHOW_COORDS, on ? "1" : "0");
+    frameCache.key = "";
+    return on;
+  }
+
+  function getCustomAddress() {
+    var saved = readStorage(STORAGE_KEY_CUSTOM_ADDR, "");
+    return String(saved == null ? "" : saved).trim();
+  }
+
+  function setCustomAddress(addr) {
+    var clean = String(addr == null ? "" : addr).trim();
+    writeStorage(STORAGE_KEY_CUSTOM_ADDR, clean);
+    frameCache.key = "";
+    return clean;
+  }
+
+  function getCustomCoords() {
+    var saved = readStorage(STORAGE_KEY_CUSTOM_COORDS, "");
+    return String(saved == null ? "" : saved).trim();
+  }
+
+  function setCustomCoords(coords) {
+    var clean = String(coords == null ? "" : coords).trim();
+    writeStorage(STORAGE_KEY_CUSTOM_COORDS, clean);
+    frameCache.key = "";
+    return clean;
+  }
+
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
@@ -778,15 +837,16 @@
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
-    var alamatLines = wrapTextLines(ctx, meta.alamatText, valMaxW);
+    var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
+    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
 
     var bodyH =
       padTop +
       waktuLines.length * lineH +
       rowGap +
       personilLines.length * lineH +
-      rowGap +
-      alamatLines.length * lineH +
+      (alamatLines.length ? (rowGap + alamatLines.length * lineH) : 0) +
+      (coordsLines.length ? (rowGap + coordsLines.length * lineH) : 0) +
       rowGap +
       codePillH +
       padBottom;
@@ -818,6 +878,7 @@
       waktuLines: waktuLines,
       personilLines: personilLines,
       alamatLines: alamatLines,
+      coordsLines: coordsLines,
     };
   }
 
@@ -910,7 +971,8 @@
 
     row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
-    row("Alamat", m.alamatLines);
+    if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);
+    if (m.coordsLines && m.coordsLines.length) row("Koordinat", m.coordsLines);
 
     var pillCenterY = m.bodyY + m.bodyH - m.padBottom - m.codePillH / 2;
     ctx.fillStyle = t.bodyText;
@@ -944,7 +1006,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v9",
+      "v10",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1245,7 +1307,8 @@
 
     row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
-    row("Alamat", m.alamatLines);
+    if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);
+    if (m.coordsLines && m.coordsLines.length) row("Koordinat", m.coordsLines);
 
     // Baris Kode Asli — background putih solid + siku cyan menyala [ ... ]
     var pillCenterY = m.bodyY + m.bodyH - m.padBottom - m.codePillH / 2;
@@ -1308,9 +1371,12 @@
     var resolvedMeta = {
       waktuText: meta.waktuText || formatWaktuWib(new Date(), false),
       personilText: meta.personilText || "Personil • AREA",
-      alamatText: meta.alamatText || DEFAULT_ADDRESS,
+      alamatText: getCustomAddress() || meta.alamatText || DEFAULT_ADDRESS,
       kodeAsli: meta.kodeAsli || "WDH-00000000-XXXXXX",
       headerTitle: meta.headerTitle || getHeaderTitle(),
+      showAddress: (typeof meta.showAddress === "boolean") ? meta.showAddress : getShowAddress(),
+      showCoords: (typeof meta.showCoords === "boolean") ? meta.showCoords : getShowCoords(),
+      coordsText: (meta.coordsText != null && String(meta.coordsText).trim()) ? String(meta.coordsText).trim() : getCustomCoords(),
     };
 
     drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName);
@@ -1339,6 +1405,14 @@
     setCardScale: setCardScale,
     getHeaderTitle: getHeaderTitle,
     setHeaderTitle: setHeaderTitle,
+    getShowAddress: getShowAddress,
+    setShowAddress: setShowAddress,
+    getShowCoords: getShowCoords,
+    setShowCoords: setShowCoords,
+    getCustomAddress: getCustomAddress,
+    setCustomAddress: setCustomAddress,
+    getCustomCoords: getCustomCoords,
+    setCustomCoords: setCustomCoords,
     loadLogos: loadLogos,
     getJakartaParts: getJakartaParts,
     formatWaktuWib: formatWaktuWib,

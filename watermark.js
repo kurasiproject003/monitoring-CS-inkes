@@ -1,22 +1,24 @@
 /**
- * watermark.js — Dual Template Renderer (Identik untuk FOTO & VIDEO)
- * CS In-House Institut Kesehatan Widya Dharma Husada (InKes WDH)
- * Versi: v20261221-2
+ * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
+ * Versi: v20261221-5
  *
- * Pembaruan v20261221-2:
- *  - Lebar kartu tetap ramping (696 u = ~64.4% di potret 9:16).
- *  - Tinggi kartu dinaikkan menjadi ~488 u (~25.4% tinggi foto potret, +37%).
- *  - Header, logo InKes/K3 + HUD ring, seluruh teks isi, kotak Kode Asli,
- *    dan helm Iron Man ikut diperbesar proporsional mengisi ruang baru.
+ * Pembaruan v20261221-5:
+ *  - Menambahkan template "armor_clean" (tema Iron Man tanpa nama Institut,
+ *    tanpa logo InKes/K3, header tunggal "LAPORAN KERJA", serta stamp kanan
+ *    atas & tepi kanan tanpa teks "CS-INKES WDH").
+ *  - STORAGE_KEY_TPL dinaikkan ke v2 agar "armor_clean" langsung aktif
+ *    sebagai default; pengguna tetap bisa beralih ke "armor" / "classic".
+ *  - cacheKey offscreen canvas dinaikkan ke v3 dengan menyertakan tplName.
  *
  * Template tersedia:
- *  - "classic" : Desain lama (Soft Translucent Maroon–Kuning–Biru Muda)
- *  - "armor"   : Desain baru (Panel Armor Emas–Maroon–Cyan + WebP / vektor helm)
+ *  - "armor_clean" : Armor Polos Iron Man (Header "LAPORAN KERJA")
+ *  - "armor"       : Armor Futuristik InKes WDH (Logo InKes + K3)
+ *  - "classic"     : Desain lama (Soft Translucent Maroon–Kuning–Biru Muda)
  */
 (function (root) {
   "use strict";
 
-  var STORAGE_KEY_TPL = "wdh_wm_template_v1";
+  var STORAGE_KEY_TPL = "wdh_wm_template_v2";
   var STORAGE_KEY_ALPHA = "wdh_wm_helmet_alpha_v1";
   // Dinaikkan ke v2 agar skala lama (1.47) di localStorage tidak menimpa ukuran baru
   var STORAGE_KEY_SCALE = "wdh_wm_card_scale_v2";
@@ -25,12 +27,12 @@
     "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
   var DEFAULT_CONFIG = {
-    template: "armor",   // "armor" | "classic"
-    cardScale: 1.00,     // 1.00x = lebar ~64.4%, tinggi ~25.4% di potret 9:16
-    stampScale: 1.24,    // skala stempel kanan atas
-    vertScale: 1.12,     // skala teks vertikal tepi kanan
+    template: "armor_clean", // "armor_clean" | "armor" | "classic"
+    cardScale: 1.00,         // 1.00x = lebar ~64.4% di potret 9:16
+    stampScale: 1.24,        // skala stempel kanan atas
+    vertScale: 1.12,         // skala teks vertikal tepi kanan
     maxLandscapeRatio: 0.44,
-    helmetAlpha: 0.28,   // transparansi helm (0.0 - 0.6)
+    helmetAlpha: 0.28,       // transparansi helm (0.0 - 0.6)
   };
 
   var TEMPLATES = {
@@ -50,7 +52,27 @@
     },
     armor: {
       id: "armor",
-      label: "Baru (Armor Futuristik)",
+      label: "Armor InKes WDH",
+      goldOuter: "#facc15",
+      goldMid: "#d97706",
+      goldDeep: "#92400e",
+      goldGlow: "rgba(251, 191, 36, 0.70)",
+      armorRedLight: "rgba(176, 24, 34, 0.92)",
+      armorRedDark: "rgba(92, 12, 22, 0.90)",
+      bodyBgTop: "rgba(104, 18, 26, 0.82)",
+      bodyBgBottom: "rgba(56, 9, 15, 0.87)",
+      cyan: "#38bdf8",
+      cyanBright: "#7dd3fc",
+      cyanGlow: "rgba(56, 189, 248, 0.80)",
+      labelGold: "#fcd34d",
+      valueWhite: "#f8fafc",
+      codeBoxBg: "rgba(15, 23, 42, 0.58)",
+      divider: "rgba(251, 191, 36, 0.42)",
+    },
+    armor_clean: {
+      id: "armor_clean",
+      label: "Armor Polos (LAPORAN KERJA)",
+      cleanHeader: true,
       goldOuter: "#facc15",
       goldMid: "#d97706",
       goldDeep: "#92400e",
@@ -99,6 +121,10 @@
   // Cache offscreen canvas agar perekaman video HP tetap ringan
   var frameCache = { key: "", canvas: null, pad: 0 };
 
+  function isArmorTemplate(name) {
+    return name === "armor" || name === "armor_clean";
+  }
+
   function readStorage(key, fallback) {
     try {
       var val = root.localStorage ? root.localStorage.getItem(key) : null;
@@ -116,7 +142,7 @@
 
   function getTemplate() {
     var saved = readStorage(STORAGE_KEY_TPL, DEFAULT_CONFIG.template);
-    return TEMPLATES[saved] ? saved : "classic";
+    return TEMPLATES[saved] ? saved : DEFAULT_CONFIG.template;
   }
 
   function setTemplate(name) {
@@ -552,14 +578,15 @@
   // STAMP KANAN ATAS & TEKS VERTIKAL TEPI KANAN
   // =========================================================================
   function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName) {
-    var isArmor = tplName === "armor";
+    var isArmor = isArmorTemplate(tplName);
+    var isClean = tplName === "armor_clean";
     var sU = u * DEFAULT_CONFIG.stampScale;
     var vU = u * DEFAULT_CONFIG.vertScale;
 
     // 1) Stempel kanan atas
     var trRight = width - 22 * u;
     var trLine1Y = 26 * sU;
-    var trLine2Y = trLine1Y + 23 * sU;
+    var trLine2Y = isClean ? 24 * sU : trLine1Y + 23 * sU;
     var line1Font = "800 " + 28 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     var line2Font = "700 " + 13.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
 
@@ -570,12 +597,14 @@
     ctx.shadowBlur = 7 * u;
     ctx.shadowOffsetY = 2 * u;
 
-    ctx.font = line1Font;
-    var wdhW = ctx.measureText("WDH").width;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillText("WDH", trRight, trLine1Y);
-    ctx.fillStyle = isArmor ? "#facc15" : "#fde047";
-    ctx.fillText("CS-INKES ", trRight - wdhW, trLine1Y);
+    if (!isClean) {
+      ctx.font = line1Font;
+      var wdhW = ctx.measureText("WDH").width;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText("WDH", trRight, trLine1Y);
+      ctx.fillStyle = isArmor ? "#facc15" : "#fde047";
+      ctx.fillText("CS-INKES ", trRight - wdhW, trLine1Y);
+    }
 
     ctx.font = line2Font;
     var subText = isArmor ? "100% ASLI • TERVERIFIKASI SISTEM" : "100% Asli • Terverifikasi Sistem";
@@ -603,9 +632,11 @@
     var trBottomY = trLine2Y + 22 * sU;
 
     // 2) Teks vertikal tepi kanan
-    var vertText = isArmor
-      ? kodeAsli + "  •  CS-INKES WDH 100% ASLI"
-      : kodeAsli + "  •  CS-INKES WDH 100% Asli";
+    var vertText = isClean
+      ? kodeAsli + "  •  100% ASLI"
+      : isArmor
+        ? kodeAsli + "  •  CS-INKES WDH 100% ASLI"
+        : kodeAsli + "  •  CS-INKES WDH 100% Asli";
     var vertFont = "700 " + 15.5 * vU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.save();
     ctx.font = vertFont;
@@ -648,24 +679,23 @@
   }
 
   // =========================================================================
-  // UKURAN KARTU: LEBAR TETAP (696 u = ~64.4%), TINGGI ~488 u (~25.4% foto 9:16)
-  // Header, logo, font isi, dan kotak kode ikut membesar proporsional.
+  // UKURAN KARTU: LEBAR TETAP (696 u = ~64.4%)
+  // armor_clean memakai header ramping 112 u (~454 u total tinggi kartu)
   // =========================================================================
-  function computeCardMetrics(ctx, width, height, u, meta) {
+  function computeCardMetrics(ctx, width, height, u, meta, tplName) {
+    var isClean = tplName === "armor_clean";
     var baseScale = getCardScale();
     var isWideOrSquare = width >= height * 0.95;
-    var estBaseCardH = 488 * u;
+    var estBaseCardH = (isClean ? 454 : 488) * u;
     var effScale = isWideOrSquare
       ? Math.min(baseScale, (height * DEFAULT_CONFIG.maxLandscapeRatio) / estBaseCardH)
       : baseScale;
 
     var cU = u * effScale;
     var maxCardW = width - 34 * u;
-    // Lebar kartu dijaga sama persis: 696 u (~64.4% di potret 9:16)
     var cardW = Math.min(696 * cU, maxCardW);
 
-    // Tinggi header & isi dinaikkan ~1.37x dari versi 356 u menjadi ~488 u
-    var headerH = 146 * cU;
+    var headerH = (isClean ? 112 : 146) * cU;
     var padX = 22 * cU;
     var padTop = 24 * cU;
     var padBottom = 24 * cU;
@@ -677,7 +707,6 @@
     var valX = colonX + 16 * cU;
     var valMaxW = cardW - valX - 18 * cU;
 
-    // Ukuran font diperbesar dari 20.5 u -> 24.5 u (Alamat otomatis 3 baris rapi)
     var bodyFont = "700 " + 24.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
@@ -766,7 +795,6 @@
     ctx.lineWidth = 2.6 * cU;
     ctx.stroke();
 
-    // Logo ikut membesar selaras tinggi header 146 u
     var logoR = 45 * cU;
     drawCircleLogo(ctx, logos.inkes, m.cardX + 68 * cU, m.cardY + m.headerH / 2, logoR, {
       ringColor: t.yellowLineSoft,
@@ -840,20 +868,22 @@
   }
 
   // =========================================================================
-  // TEMPLATE BARU: ARMOR (Emas–Maroon–Cyan + WebP / Vektor Helm Bawaan)
+  // TEMPLATE ARMOR & ARMOR_CLEAN (Emas–Maroon–Cyan + WebP / Vektor Helm)
   // =========================================================================
-  function getOrBuildArmorStaticLayer(m, logos) {
+  function getOrBuildArmorStaticLayer(m, logos, tplName) {
+    var isClean = tplName === "armor_clean";
     var alpha = getHelmetAlpha();
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var cacheKey = [
-      "v2",
+      "v3",
+      tplName,
       Math.round(m.cardW),
       Math.round(m.cardH),
       Math.round(m.headerH),
       Math.round(m.cU * 100),
       alpha.toFixed(2),
-      logos.inkes ? 1 : 0,
-      logos.k3 ? 1 : 0,
+      isClean ? 0 : (logos.inkes ? 1 : 0),
+      isClean ? 0 : (logos.k3 ? 1 : 0),
       hasHelmetImg ? 2 : 1,
     ].join("|");
 
@@ -861,7 +891,7 @@
       return frameCache;
     }
 
-    var t = TEMPLATES.armor;
+    var t = isClean ? TEMPLATES.armor_clean : TEMPLATES.armor;
     var cU = m.cU;
     var pad = Math.ceil(16 * cU);
     var off = document.createElement("canvas");
@@ -910,7 +940,7 @@
     octx.fillStyle = bodyGrad;
     octx.fillRect(x, bodyY, w, h - hdrH);
 
-    // Overlay kepala Iron Man (otomatis membesar mengikuti 92% tinggi body baru)
+    // Overlay kepala Iron Man (mengikuti 92% tinggi body)
     if (alpha > 0) {
       var bodyInnerH = h - hdrH;
       var targetH = bodyInnerH * 0.92;
@@ -945,15 +975,24 @@
     octx.fillRect(x, bodyY - 1.4 * cU, w, 2.8 * cU);
 
     // Pelat header tengah dengan bevel emas & siku cyan
-    var plateW = Math.min(w * 0.56, 390 * cU);
-    var plateH = hdrH * 0.72;
+    var plateW = isClean ? w - 72 * cU : Math.min(w * 0.56, 390 * cU);
+    var plateH = isClean ? hdrH * 0.68 : hdrH * 0.72;
     var plateX = x + (w - plateW) / 2;
     var plateY = y + (hdrH - plateH) / 2;
-    drawChamferRect(octx, plateX, plateY, plateW, plateH, 12 * cU);
-    octx.fillStyle = "rgba(122, 16, 26, 0.88)";
+    var plateCut = isClean ? 11 * cU : 12 * cU;
+
+    drawChamferRect(octx, plateX, plateY, plateW, plateH, plateCut);
+    if (isClean) {
+      var plateGrad = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
+      plateGrad.addColorStop(0, "rgba(155, 20, 30, 0.90)");
+      plateGrad.addColorStop(1, "rgba(105, 14, 22, 0.92)");
+      octx.fillStyle = plateGrad;
+    } else {
+      octx.fillStyle = "rgba(122, 16, 26, 0.88)";
+    }
     octx.fill();
-    octx.strokeStyle = "rgba(251, 191, 36, 0.48)";
-    octx.lineWidth = 1.6 * cU;
+    octx.strokeStyle = isClean ? "rgba(251, 191, 36, 0.55)" : "rgba(251, 191, 36, 0.48)";
+    octx.lineWidth = (isClean ? 1.8 : 1.6) * cU;
     octx.stroke();
 
     // Siku cyan kiri & kanan pelat header
@@ -962,17 +1001,21 @@
     octx.shadowColor = t.cyanGlow;
     octx.shadowBlur = 7 * cU;
     octx.lineWidth = 2.4 * cU;
+    var bOff1 = isClean ? 7 * cU : 8 * cU;
+    var bOff2 = isClean ? 17 * cU : 18 * cU;
+    var bTop = isClean ? 12 * cU : 14 * cU;
+    var bMid = isClean ? 20 * cU : 22 * cU;
     octx.beginPath();
-    octx.moveTo(plateX - 8 * cU, plateY + 14 * cU);
-    octx.lineTo(plateX - 18 * cU, plateY + 22 * cU);
-    octx.lineTo(plateX - 18 * cU, plateY + plateH - 22 * cU);
-    octx.lineTo(plateX - 8 * cU, plateY + plateH - 14 * cU);
+    octx.moveTo(plateX - bOff1, plateY + bTop);
+    octx.lineTo(plateX - bOff2, plateY + bMid);
+    octx.lineTo(plateX - bOff2, plateY + plateH - bMid);
+    octx.lineTo(plateX - bOff1, plateY + plateH - bTop);
     octx.stroke();
     octx.beginPath();
-    octx.moveTo(plateX + plateW + 8 * cU, plateY + 14 * cU);
-    octx.lineTo(plateX + plateW + 18 * cU, plateY + 22 * cU);
-    octx.lineTo(plateX + plateW + 18 * cU, plateY + plateH - 22 * cU);
-    octx.lineTo(plateX + plateW + 8 * cU, plateY + plateH - 14 * cU);
+    octx.moveTo(plateX + plateW + bOff1, plateY + bTop);
+    octx.lineTo(plateX + plateW + bOff2, plateY + bMid);
+    octx.lineTo(plateX + plateW + bOff2, plateY + plateH - bMid);
+    octx.lineTo(plateX + plateW + bOff1, plateY + plateH - bTop);
     octx.stroke();
     octx.restore();
 
@@ -1004,60 +1047,78 @@
     octx.stroke();
     octx.restore();
 
-    // 5) Logo kiri (InKes) & kanan (K3) + ring segmen cyan (ikut membesar)
-    var outerRingR = 49 * cU;
-    var logoR = 34 * cU;
-    var leftCx = x + 70 * cU;
-    var rightCx = x + w - 70 * cU;
-    var logoCy = y + hdrH / 2;
+    // 5) Logo kiri (InKes) & kanan (K3) + ring segmen cyan (hanya pada template "armor")
+    if (!isClean) {
+      var outerRingR = 49 * cU;
+      var logoR = 34 * cU;
+      var leftCx = x + 70 * cU;
+      var rightCx = x + w - 70 * cU;
+      var logoCy = y + hdrH / 2;
 
-    drawHudRing(octx, leftCx, logoCy, outerRingR, cU, t);
-    drawCircleLogo(octx, logos.inkes, leftCx, logoCy, logoR, {
-      ringColor: "#ffffff",
-      ringWidth: 1.6 * cU,
-      fallbackText: "WDH",
-      fallbackColor: "#800020",
-    });
+      drawHudRing(octx, leftCx, logoCy, outerRingR, cU, t);
+      drawCircleLogo(octx, logos.inkes, leftCx, logoCy, logoR, {
+        ringColor: "#ffffff",
+        ringWidth: 1.6 * cU,
+        fallbackText: "WDH",
+        fallbackColor: "#800020",
+      });
 
-    drawHudRing(octx, rightCx, logoCy, outerRingR, cU, t);
-    drawCircleLogo(octx, logos.k3, rightCx, logoCy, logoR, {
-      ringColor: "#ffffff",
-      ringWidth: 1.6 * cU,
-      fallbackText: "K3",
-      fallbackColor: "#15803d",
-    });
+      drawHudRing(octx, rightCx, logoCy, outerRingR, cU, t);
+      drawCircleLogo(octx, logos.k3, rightCx, logoCy, logoR, {
+        ringColor: "#ffffff",
+        ringWidth: 1.6 * cU,
+        fallbackText: "K3",
+        fallbackColor: "#15803d",
+      });
+    }
 
-    // 6) Judul header tengah ("InKes" putih, "WDH" emas) ikut membesar
+    // 6) Judul header tengah
     octx.save();
     octx.textBaseline = "middle";
-    var titleFont = "800 " + 38.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    octx.font = titleFont;
-    var partA = "InKes ";
-    var partB = "WDH";
-    var totalW = octx.measureText(partA + partB).width;
-    var startX = x + (w - totalW) / 2;
-    octx.textAlign = "left";
-    octx.shadowColor = "rgba(0, 0, 0, 0.48)";
-    octx.shadowBlur = 5 * cU;
-    octx.fillStyle = "#ffffff";
-    octx.fillText(partA, startX, y + hdrH * 0.40);
-    octx.fillStyle = t.goldOuter;
-    octx.fillText(partB, startX + octx.measureText(partA).width, y + hdrH * 0.40);
+    if (isClean) {
+      var cleanFont = "800 " + 40.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      octx.font = cleanFont;
+      var cA = "LAPORAN ";
+      var cB = "KERJA";
+      var cTotalW = octx.measureText(cA + cB).width;
+      var cStartX = x + (w - cTotalW) / 2;
+      octx.textAlign = "left";
+      octx.shadowColor = "rgba(0, 0, 0, 0.50)";
+      octx.shadowBlur = 5 * cU;
+      octx.fillStyle = "#ffffff";
+      octx.fillText(cA, cStartX, y + hdrH / 2);
+      octx.fillStyle = t.goldOuter;
+      octx.fillText(cB, cStartX + octx.measureText(cA).width, y + hdrH / 2);
+    } else {
+      var titleFont = "800 " + 38.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      octx.font = titleFont;
+      var partA = "InKes ";
+      var partB = "WDH";
+      var totalW = octx.measureText(partA + partB).width;
+      var startX = x + (w - totalW) / 2;
+      octx.textAlign = "left";
+      octx.shadowColor = "rgba(0, 0, 0, 0.48)";
+      octx.shadowBlur = 5 * cU;
+      octx.fillStyle = "#ffffff";
+      octx.fillText(partA, startX, y + hdrH * 0.40);
+      octx.fillStyle = t.goldOuter;
+      octx.fillText(partB, startX + octx.measureText(partA).width, y + hdrH * 0.40);
 
-    octx.textAlign = "center";
-    octx.font = "700 " + 18.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    octx.fillStyle = "rgba(255, 255, 255, 0.92)";
-    octx.fillText("LAPORAN CS-INKES", x + w / 2, y + hdrH * 0.70);
+      octx.textAlign = "center";
+      octx.font = "700 " + 18.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      octx.fillStyle = "rgba(255, 255, 255, 0.92)";
+      octx.fillText("LAPORAN CS-INKES", x + w / 2, y + hdrH * 0.70);
+    }
     octx.restore();
 
     frameCache = { key: cacheKey, canvas: off, pad: pad };
     return frameCache;
   }
 
-  function drawArmorCard(ctx, m, meta, logos) {
-    var t = TEMPLATES.armor;
+  function drawArmorCard(ctx, m, meta, logos, tplName) {
+    var t = tplName === "armor_clean" ? TEMPLATES.armor_clean : TEMPLATES.armor;
     var cU = m.cU;
-    var layer = getOrBuildArmorStaticLayer(m, logos);
+    var layer = getOrBuildArmorStaticLayer(m, logos, tplName);
 
     ctx.drawImage(layer.canvas, m.cardX - layer.pad, m.cardY - layer.pad);
 
@@ -1147,9 +1208,9 @@
 
     drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName);
 
-    var metrics = computeCardMetrics(ctx, width, height, u, resolvedMeta);
-    if (tplName === "armor") {
-      drawArmorCard(ctx, metrics, resolvedMeta, logos);
+    var metrics = computeCardMetrics(ctx, width, height, u, resolvedMeta, tplName);
+    if (isArmorTemplate(tplName)) {
+      drawArmorCard(ctx, metrics, resolvedMeta, logos, tplName);
     } else {
       drawClassicCard(ctx, metrics, resolvedMeta, logos);
     }
@@ -1160,6 +1221,7 @@
     DEFAULT_LOGO_PATHS: DEFAULT_LOGO_PATHS,
     THEME: TEMPLATES.classic,
     TEMPLATES: TEMPLATES,
+    isArmorTemplate: isArmorTemplate,
     getTemplate: getTemplate,
     setTemplate: setTemplate,
     getHelmetAlpha: getHelmetAlpha,

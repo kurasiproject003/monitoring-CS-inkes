@@ -1,6 +1,13 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261221-10
+ * Versi: v20261221-12
+ *
+ * Pembaruan v20261221-12:
+ *  - Mengunci batas kanan kartu (maxCardW = width - 92 * u, cardW max 860 * cU)
+ *    agar tidak melewati tanda batas kanan & tidak menabrak teks vertikal.
+ *  - Memperbesar sedikit teks isi (bodyFont 32.0 → 34.5, codeFont 30.0 → 32.0)
+ *    dengan wrapping otomatis ke baris bawah jika teks (mis. 'Banten') tidak muat.
+ *  - Menaikkan cacheKey ke v7.
  *
  * Pembaruan v20261221-10:
  *  - Menambahkan kembali fitur edit teks header manual (getHeaderTitle / setHeaderTitle
@@ -753,23 +760,24 @@
       : baseScale;
 
     var cU = u * effScale;
-    var maxCardW = width - 62 * u;
-    var cardW = Math.min(920 * cU, maxCardW);
+    // Kunci batas kanan & lebar kartu sesuai tanda batas merah agar aman dari teks vertikal
+    var maxCardW = width - 92 * u;
+    var cardW = Math.min(860 * cU, maxCardW);
 
     var headerH = (isClean ? 112 : 146) * cU;
     var padX = 24 * cU;
     var padTop = 26 * cU;
     var padBottom = 26 * cU;
-    var lineH = 48 * cU;
+    var lineH = 52 * cU;
     var rowGap = 16 * cU;
-    var codePillH = 64 * cU;
-    var labelW = 182 * cU;
+    var codePillH = 68 * cU;
+    var labelW = 186 * cU;
     var colonX = padX + labelW;
     var valX = colonX + 18 * cU;
-    var valMaxW = cardW - valX - 22 * cU;
+    var valMaxW = cardW - valX - 24 * cU;
 
-    var bodyFont = "700 " + 32.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    var codeFont = "800 " + 30.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    var bodyFont = "700 " + 34.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+    var codeFont = "800 " + 32.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
@@ -939,7 +947,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v6",
+      "v7",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

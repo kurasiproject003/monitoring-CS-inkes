@@ -145,9 +145,8 @@
       flex: 1;
       border: 1px solid transparent;
       border-radius: 9px;
-      padding: 8px 4px;
-      font-size: 11px;
-      line-height: 1.2;
+      padding: 8px 6px;
+      font-size: 11.5px;
       font-weight: 800;
       color: #cbd5e1;
       background: transparent;
@@ -200,36 +199,6 @@
       margin-left: 6px;
     }
 
-    .wm-title-group {
-      margin-top: 6px;
-      padding-bottom: 4px;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
-    }
-
-    .wm-title-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 6px;
-    }
-
-    .wm-title-chip {
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-radius: 999px;
-      background: rgba(15, 23, 42, 0.55);
-      color: #e2e8f0;
-      padding: 4px 9px;
-      font-size: 10.5px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .wm-title-chip.active {
-      border-color: #facc15;
-      background: rgba(153, 27, 27, 0.85);
-      color: #fde047;
-    }
-
     @media (max-height: 640px) {
       .wm-quick-switch {
         margin-bottom: 10px;
@@ -260,8 +229,7 @@
         <h2>Mode Foto Siap</h2>
         <p>Menggunakan rasio penuh asli sensor kamera HP (tanpa crop/zoom), lengkap dengan fokus &amp; HDR bawaan. Watermark InKes WDH dipasang otomatis setelah foto diambil.</p>
         <div class="wm-quick-switch" role="group" aria-label="Pilih Template Watermark">
-          <button type="button" class="wm-quick-btn active" data-wm-quick="armor_clean">Armor Polos</button>
-          <button type="button" class="wm-quick-btn" data-wm-quick="armor">Armor InKes</button>
+          <button type="button" class="wm-quick-btn active" data-wm-quick="armor">Armor Futuristik</button>
           <button type="button" class="wm-quick-btn" data-wm-quick="classic">Lama Soft</button>
         </div>
         <button type="button" class="btn-native-launch" id="btnNativePhotoLaunch">
@@ -364,49 +332,16 @@
         <div class="wm-settings-box">
           <label class="field-label" for="wmTemplateSelect" style="margin-top:0;">Template Watermark</label>
           <select id="wmTemplateSelect" class="field-input">
-            <option value="armor_clean">Armor Polos — Judul Bisa Diedit (Tanpa Logo)</option>
-            <option value="armor">Armor InKes WDH (Logo InKes + K3)</option>
+            <option value="armor">Baru — Armor Futuristik (Emas–Maroon–Cyan)</option>
             <option value="classic">Lama — Soft Maroon–Biru Muda</option>
           </select>
-
-          <div id="wmHeaderTitleGroup" class="wm-title-group">
-            <div class="wm-range-head" style="margin-top:8px;">
-              <label for="wmHeaderTitleInput">Judul Header Timestamp</label>
-              <span>
-                <strong id="wmHeaderTitlePreview" style="color:#fde047;">LAPORAN KERJA</strong>
-                <button type="button" class="wm-reset-link" id="btnResetHeaderTitle">Reset</button>
-              </span>
-            </div>
-            <input type="text" id="wmHeaderTitleInput" class="field-input" maxlength="40" placeholder="Default: LAPORAN KERJA" autocomplete="off" />
-            <div class="wm-title-chips" role="group" aria-label="Pilihan cepat judul header">
-              <button type="button" class="wm-title-chip" data-wm-title-preset="LAPORAN KERJA">LAPORAN KERJA</button>
-              <button type="button" class="wm-title-chip" data-wm-title-preset="EVENT">EVENT</button>
-              <button type="button" class="wm-title-chip" data-wm-title-preset="INSPEKSI">INSPEKSI</button>
-              <button type="button" class="wm-title-chip" data-wm-title-preset="MAINTENANCE">MAINTENANCE</button>
-            </div>
-            <p class="wm-mini-note">Khusus template Armor Polos. Kosongkan untuk default <b>LAPORAN KERJA</b>; ukuran font otomatis menyesuaikan.</p>
-          </div>
 
           <div id="wmArmorControls">
             <div class="wm-range-head">
               <label for="wmHelmetAlphaRange">Transparansi Kepala Iron Man</label>
-              <strong id="wmHelmetAlphaVal">75%</strong>
+              <strong id="wmHelmetAlphaVal">28%</strong>
             </div>
-            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="75" />
-            <div style="display:flex; justify-content:space-between; font-size:11px; opacity:0.78; margin-top:2px;">
-              <span>0% (Solid)</span>
-              <span>100% (Hilang)</span>
-            </div>
-
-            <div class="wm-range-head" style="margin-top:8px;">
-              <label for="wmPanelAlphaRange">Transparansi Latar Kartu</label>
-              <strong id="wmPanelAlphaVal">28%</strong>
-            </div>
-            <input type="range" id="wmPanelAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="28" />
-            <div style="display:flex; justify-content:space-between; font-size:11px; opacity:0.78; margin-top:2px;">
-              <span>0% (Solid)</span>
-              <span>100% (Tembus)</span>
-            </div>
+            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="0.60" step="0.02" value="0.28" />
             <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo.</p>
           </div>
 
@@ -465,8 +400,8 @@
   <script src="./firebase-config.js?v=20261221-1"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
-  <script src="./watermark.js?v=20261221-9"></script>
-  <script src="./kamera.js?v=20261221-9"></script>
+  <script src="./watermark.js?v=20261221-1"></script>
+  <script src="./kamera.js?v=20261221-1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

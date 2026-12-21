@@ -98,7 +98,7 @@
     },
     armor_clean: {
       id: "armor_clean",
-      label: "Armor Polos (LAPORAN KERJA)",
+      label: "Armor Polos (Header Editable)",
       cleanHeader: true,
       goldOuter: "#facc15",
       goldMid: "#d97706",

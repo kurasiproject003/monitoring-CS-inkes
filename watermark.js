@@ -3,12 +3,11 @@
  * Versi: v20261221-9
  *
  * Pembaruan v20261221-9:
- *  - Menambahkan fitur edit manual judul header template "armor_clean"
- *    (default "LAPORAN KERJA", dapat diganti misalnya "EVENT", dsb.) via
- *    STORAGE_KEY_HEADER_TITLE (localStorage), lengkap dengan auto-fit ukuran
- *    font di dalam pelat header dan pembagian warna putih–emas otomatis.
- *  - Menyertakan effectiveTitle pada cacheKey offscreen canvas (v5) serta API
- *    getHeaderTitle, setHeaderTitle, resetHeaderTitle, DEFAULT_HEADER_TITLE.
+ *  - Memperbesar teks isi panel timestamp (Waktu, Personil, Alamat, Kode Asli)
+ *    sekitar +30% (bodyFont 24.5 → 32.0, codeFont 23.0 → 30.0) beserta
+ *    pelebaran panel (cardW 696 → 920) dan jarak baris/label proporsional
+ *    di seluruh template (armor_clean, armor, classic).
+ *  - Menyatukan codeFont dari computeCardMetrics & menaikkan cacheKey ke v5.
  *
  * Pembaruan v20261221-8:
  *  - Menambah kontrol transparansi latar kartu (panelAlpha) terpisah dari helm
@@ -40,23 +39,18 @@
   var STORAGE_KEY_PANEL_ALPHA = "wdh_wm_panel_alpha_v1";
   // Dinaikkan ke v2 agar skala lama (1.47) di localStorage tidak menimpa ukuran baru
   var STORAGE_KEY_SCALE = "wdh_wm_card_scale_v2";
-  var STORAGE_KEY_HEADER_TITLE = "wdh_wm_header_title_v1";
-
-  var DEFAULT_HEADER_TITLE = "LAPORAN KERJA";
-  var MAX_HEADER_TITLE_LEN = 40;
 
   var DEFAULT_ADDRESS =
     "Jl. Pajajaran No.1, Pamulang Bar., Kec. Pamulang, Kota Tangerang Selatan, Banten 15417";
 
   var DEFAULT_CONFIG = {
     template: "armor_clean", // "armor_clean" | "armor" | "classic"
-    cardScale: 1.00,         // 1.00x = lebar ~64.4% di potret 9:16
+    cardScale: 1.00,         // 1.00x = lebar ~85.2% di potret 9:16
     stampScale: 1.24,        // skala stempel kanan atas
     vertScale: 1.12,         // skala teks vertikal tepi kanan
     maxLandscapeRatio: 0.44,
     helmetAlpha: 0.25,       // opasitas helm (0.25 = 75% transparan)
     panelAlpha: 0.72,        // opasitas latar kartu (0.72 = 28% transparan)
-    headerTitle: DEFAULT_HEADER_TITLE,
   };
 
   var TEMPLATES = {
@@ -96,7 +90,7 @@
     },
     armor_clean: {
       id: "armor_clean",
-      label: "Armor Polos (Judul Header Custom)",
+      label: "Armor Polos (LAPORAN KERJA)",
       cleanHeader: true,
       goldOuter: "#facc15",
       goldMid: "#d97706",
@@ -166,12 +160,6 @@
     } catch (_) {}
   }
 
-  function removeStorage(key) {
-    try {
-      if (root.localStorage) root.localStorage.removeItem(key);
-    } catch (_) {}
-  }
-
   function getTemplate() {
     var saved = readStorage(STORAGE_KEY_TPL, DEFAULT_CONFIG.template);
     return TEMPLATES[saved] ? saved : DEFAULT_CONFIG.template;
@@ -232,34 +220,6 @@
     writeStorage(STORAGE_KEY_SCALE, clamped);
     frameCache.key = "";
     return clamped;
-  }
-
-  function normalizeHeaderTitle(text) {
-    return String(text == null ? "" : text)
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, MAX_HEADER_TITLE_LEN);
-  }
-
-  function getHeaderTitle() {
-    var saved = normalizeHeaderTitle(readStorage(STORAGE_KEY_HEADER_TITLE, ""));
-    return saved || DEFAULT_HEADER_TITLE;
-  }
-
-  function setHeaderTitle(text) {
-    var clean = normalizeHeaderTitle(text);
-    if (!clean || clean === DEFAULT_HEADER_TITLE) {
-      removeStorage(STORAGE_KEY_HEADER_TITLE);
-      frameCache.key = "";
-      return DEFAULT_HEADER_TITLE;
-    }
-    writeStorage(STORAGE_KEY_HEADER_TITLE, clean);
-    frameCache.key = "";
-    return clean;
-  }
-
-  function resetHeaderTitle() {
-    return setHeaderTitle("");
   }
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
@@ -759,35 +719,36 @@
   }
 
   // =========================================================================
-  // UKURAN KARTU: LEBAR TETAP (696 u = ~64.4%)
-  // armor_clean memakai header ramping 112 u (~454 u total tinggi kartu)
+  // UKURAN KARTU: LEBAR TETAP (920 u = ~85.2% potret 9:16, teks isi +30%)
+  // armor_clean memakai header ramping 112 u (~524 u total tinggi kartu)
   // =========================================================================
   function computeCardMetrics(ctx, width, height, u, meta, tplName) {
     var isClean = tplName === "armor_clean";
     var baseScale = getCardScale();
     var isWideOrSquare = width >= height * 0.95;
-    var estBaseCardH = (isClean ? 454 : 488) * u;
+    var estBaseCardH = (isClean ? 524 : 558) * u;
     var effScale = isWideOrSquare
       ? Math.min(baseScale, (height * DEFAULT_CONFIG.maxLandscapeRatio) / estBaseCardH)
       : baseScale;
 
     var cU = u * effScale;
-    var maxCardW = width - 34 * u;
-    var cardW = Math.min(696 * cU, maxCardW);
+    var maxCardW = width - 62 * u;
+    var cardW = Math.min(920 * cU, maxCardW);
 
     var headerH = (isClean ? 112 : 146) * cU;
-    var padX = 22 * cU;
-    var padTop = 24 * cU;
-    var padBottom = 24 * cU;
-    var lineH = 39 * cU;
-    var rowGap = 15 * cU;
-    var codePillH = 54 * cU;
-    var labelW = 134 * cU;
+    var padX = 24 * cU;
+    var padTop = 26 * cU;
+    var padBottom = 26 * cU;
+    var lineH = 48 * cU;
+    var rowGap = 16 * cU;
+    var codePillH = 64 * cU;
+    var labelW = 182 * cU;
     var colonX = padX + labelW;
-    var valX = colonX + 16 * cU;
-    var valMaxW = cardW - valX - 18 * cU;
+    var valX = colonX + 18 * cU;
+    var valMaxW = cardW - valX - 22 * cU;
 
-    var bodyFont = "700 " + 24.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+    var bodyFont = "700 " + 32.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+    var codeFont = "800 " + 30.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
@@ -827,6 +788,7 @@
       valX: valX,
       valMaxW: valMaxW,
       bodyFont: bodyFont,
+      codeFont: codeFont,
       waktuLines: waktuLines,
       personilLines: personilLines,
       alamatLines: alamatLines,
@@ -929,34 +891,30 @@
     ctx.fillText("Kode Asli", m.cardX + m.padX, pillCenterY);
     ctx.fillText(":", m.cardX + m.colonX, pillCenterY);
 
-    var codeFont = "800 " + 23.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.font = codeFont;
-    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 28 * cU);
+    ctx.font = m.codeFont;
+    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 30 * cU);
     var pillX = m.cardX + m.valX - 4 * cU;
     var pillY = pillCenterY - m.codePillH / 2;
 
-    drawRoundedRect(ctx, pillX, pillY, pillW, m.codePillH, 9 * cU);
+    drawRoundedRect(ctx, pillX, pillY, pillW, m.codePillH, 10 * cU);
     ctx.fillStyle = t.pillWhite;
     ctx.fill();
     ctx.strokeStyle = t.yellowLineSoft;
-    ctx.lineWidth = 1.6 * cU;
+    ctx.lineWidth = 1.8 * cU;
     ctx.stroke();
 
     ctx.fillStyle = t.bodyText;
-    ctx.fillText(meta.kodeAsli, pillX + 14 * cU, pillCenterY);
+    ctx.fillText(meta.kodeAsli, pillX + 15 * cU, pillCenterY);
     ctx.restore();
   }
 
   // =========================================================================
   // TEMPLATE ARMOR & ARMOR_CLEAN (Emas–Maroon–Cyan + WebP / Vektor Helm)
   // =========================================================================
-  function getOrBuildArmorStaticLayer(m, logos, tplName, headerTitleOverride) {
+  function getOrBuildArmorStaticLayer(m, logos, tplName) {
     var isClean = tplName === "armor_clean";
     var alpha = getHelmetAlpha();
     var panelAlpha = getPanelAlpha();
-    var effectiveTitle = isClean
-      ? (normalizeHeaderTitle(headerTitleOverride) || getHeaderTitle())
-      : "";
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var cacheKey = [
       "v5",
@@ -967,7 +925,6 @@
       Math.round(m.cU * 100),
       alpha.toFixed(2),
       panelAlpha.toFixed(2),
-      encodeURIComponent(effectiveTitle),
       isClean ? 0 : (logos.inkes ? 1 : 0),
       isClean ? 0 : (logos.k3 ? 1 : 0),
       hasHelmetImg ? 2 : 1,
@@ -1172,31 +1129,19 @@
     octx.save();
     octx.textBaseline = "middle";
     if (isClean) {
-      var cleanTitle = effectiveTitle || DEFAULT_HEADER_TITLE;
-      var baseCleanSize = 40.0 * cU;
-      var minCleanSize = 14.0 * cU;
-      var maxCleanTextW = plateW - 36 * cU;
-      var cleanFontSize = baseCleanSize;
-      octx.font = "800 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-      var rawCleanW = octx.measureText(cleanTitle).width;
-      if (rawCleanW > maxCleanTextW && rawCleanW > 0) {
-        cleanFontSize = Math.max(minCleanSize, baseCleanSize * (maxCleanTextW / rawCleanW));
-        octx.font = "800 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-      }
-      var lastSpaceIdx = cleanTitle.lastIndexOf(" ");
-      var cA = lastSpaceIdx > 0 ? cleanTitle.slice(0, lastSpaceIdx + 1) : "";
-      var cB = lastSpaceIdx > 0 ? cleanTitle.slice(lastSpaceIdx + 1) : cleanTitle;
+      var cleanFont = "800 " + 40.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      octx.font = cleanFont;
+      var cA = "LAPORAN ";
+      var cB = "KERJA";
       var cTotalW = octx.measureText(cA + cB).width;
       var cStartX = x + (w - cTotalW) / 2;
       octx.textAlign = "left";
       octx.shadowColor = "rgba(0, 0, 0, 0.50)";
       octx.shadowBlur = 5 * cU;
-      if (cA) {
-        octx.fillStyle = "#ffffff";
-        octx.fillText(cA, cStartX, y + hdrH / 2);
-      }
+      octx.fillStyle = "#ffffff";
+      octx.fillText(cA, cStartX, y + hdrH / 2);
       octx.fillStyle = t.goldOuter;
-      octx.fillText(cB, cStartX + (cA ? octx.measureText(cA).width : 0), y + hdrH / 2);
+      octx.fillText(cB, cStartX + octx.measureText(cA).width, y + hdrH / 2);
     } else {
       var titleFont = "800 " + 38.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
       octx.font = titleFont;
@@ -1226,7 +1171,7 @@
   function drawArmorCard(ctx, m, meta, logos, tplName) {
     var t = tplName === "armor_clean" ? TEMPLATES.armor_clean : TEMPLATES.armor;
     var cU = m.cU;
-    var layer = getOrBuildArmorStaticLayer(m, logos, tplName, meta.headerTitle);
+    var layer = getOrBuildArmorStaticLayer(m, logos, tplName);
 
     ctx.drawImage(layer.canvas, m.cardX - layer.pad, m.cardY - layer.pad);
 
@@ -1239,9 +1184,9 @@
     function drawReadableText(txt, tx, ty, fillColor) {
       ctx.save();
       ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
-      ctx.shadowBlur = 4.2 * cU;
+      ctx.shadowBlur = 4.6 * cU;
       ctx.strokeStyle = "rgba(18, 4, 8, 0.80)";
-      ctx.lineWidth = 3.2 * cU;
+      ctx.lineWidth = 3.6 * cU;
       ctx.strokeText(txt, tx, ty);
       ctx.fillStyle = fillColor;
       ctx.fillText(txt, tx, ty);
@@ -1268,9 +1213,8 @@
     drawReadableText("Kode Asli", m.cardX + m.padX, pillCenterY, t.labelGold);
     drawReadableText(":", m.cardX + m.colonX, pillCenterY, t.labelGold);
 
-    var codeFont = "800 " + 23.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
-    ctx.font = codeFont;
-    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 30 * cU);
+    ctx.font = m.codeFont;
+    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 32 * cU);
     var pillX = m.cardX + m.valX - 4 * cU;
     var pillY = pillCenterY - m.codePillH / 2;
 
@@ -1288,7 +1232,7 @@
     ctx.shadowColor = t.cyanGlow;
     ctx.shadowBlur = 7 * cU;
     ctx.lineWidth = 2.6 * cU;
-    var brk = 11 * cU;
+    var brk = 13 * cU;
     ctx.beginPath();
     ctx.moveTo(pillX + brk, pillY);
     ctx.lineTo(pillX, pillY);
@@ -1309,7 +1253,7 @@
     ctx.shadowBlur = 0;
     ctx.shadowColor = "transparent";
     ctx.fillStyle = t.codeText || "#0f172a";
-    ctx.fillText(meta.kodeAsli, pillX + 15 * cU, pillCenterY);
+    ctx.fillText(meta.kodeAsli, pillX + 16 * cU, pillCenterY);
     ctx.restore();
 
     ctx.restore();
@@ -1327,7 +1271,6 @@
       personilText: meta.personilText || "Personil • AREA",
       alamatText: meta.alamatText || DEFAULT_ADDRESS,
       kodeAsli: meta.kodeAsli || "WDH-00000000-XXXXXX",
-      headerTitle: meta.headerTitle != null ? normalizeHeaderTitle(meta.headerTitle) : "",
     };
 
     drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName);
@@ -1342,8 +1285,6 @@
 
   var api = {
     DEFAULT_ADDRESS: DEFAULT_ADDRESS,
-    DEFAULT_HEADER_TITLE: DEFAULT_HEADER_TITLE,
-    MAX_HEADER_TITLE_LEN: MAX_HEADER_TITLE_LEN,
     DEFAULT_LOGO_PATHS: DEFAULT_LOGO_PATHS,
     THEME: TEMPLATES.classic,
     TEMPLATES: TEMPLATES,
@@ -1356,9 +1297,6 @@
     setPanelAlpha: setPanelAlpha,
     getCardScale: getCardScale,
     setCardScale: setCardScale,
-    getHeaderTitle: getHeaderTitle,
-    setHeaderTitle: setHeaderTitle,
-    resetHeaderTitle: resetHeaderTitle,
     loadLogos: loadLogos,
     getJakartaParts: getJakartaParts,
     formatWaktuWib: formatWaktuWib,

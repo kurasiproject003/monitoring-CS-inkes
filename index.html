@@ -444,6 +444,27 @@
           </div>
 
           <div class="form-group" style="margin-top:12px;">
+            <label for="watermarkOpacityRange" style="display:flex; justify-content:space-between; align-items:center;">
+              <span>Transparansi Template Watermark</span>
+              <strong id="watermarkOpacityValue">78%</strong>
+            </label>
+            <input
+              type="range"
+              id="watermarkOpacityRange"
+              min="0"
+              max="100"
+              step="1"
+              value="78"
+              style="width:100%; cursor:pointer;"
+              aria-label="Transparansi template watermark 0 sampai 100 persen"
+            />
+            <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:#64748b; margin-top:2px;">
+              <span>0% (Transparan)</span>
+              <span>100% (Solid Penuh)</span>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-top:12px;">
             <label>Bukti Laporan (Foto Utama / File ZIP)</label>
             <div class="upload-box" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
@@ -693,6 +714,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261218c"></script>
+  <script type="module" src="app.js?v=20261221-7"></script>
 </body>
 </html>

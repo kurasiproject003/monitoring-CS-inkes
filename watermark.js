@@ -1,6 +1,10 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261221-5
+ * Versi: v20261221-7
+ *
+ * Pembaruan v20261221-7:
+ *  - Membuka batas transparansi helm Iron Man dari 60% (0.6) ke 100% (1.0)
+ *    di getHelmetAlpha(), setHelmetAlpha(), dan fallback vektor helm.
  *
  * Pembaruan v20261221-5:
  *  - Menambahkan template "armor_clean" (tema Iron Man tanpa nama Institut,
@@ -32,7 +36,7 @@
     stampScale: 1.24,        // skala stempel kanan atas
     vertScale: 1.12,         // skala teks vertikal tepi kanan
     maxLandscapeRatio: 0.44,
-    helmetAlpha: 0.28,       // transparansi helm (0.0 - 0.6)
+    helmetAlpha: 0.28,       // transparansi helm (0.0 - 1.0)
   };
 
   var TEMPLATES = {
@@ -155,13 +159,13 @@
   function getHelmetAlpha() {
     var raw = parseFloat(readStorage(STORAGE_KEY_ALPHA, DEFAULT_CONFIG.helmetAlpha));
     if (isNaN(raw)) return DEFAULT_CONFIG.helmetAlpha;
-    return Math.max(0, Math.min(0.6, raw));
+    return Math.max(0, Math.min(1, raw));
   }
 
   function setHelmetAlpha(alpha) {
     var num = parseFloat(alpha);
     if (isNaN(num)) return getHelmetAlpha();
-    var clamped = Math.max(0, Math.min(0.6, num));
+    var clamped = Math.max(0, Math.min(1, num));
     writeStorage(STORAGE_KEY_ALPHA, clamped);
     frameCache.key = "";
     return clamped;
@@ -306,7 +310,7 @@
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(s, s);
-    ctx.globalAlpha = Math.min(0.85, alpha * 1.35);
+    ctx.globalAlpha = Math.min(1, alpha * 1.35);
 
     ctx.save();
     var flare = ctx.createRadialGradient(84, -8, 6, 84, -8, 72);

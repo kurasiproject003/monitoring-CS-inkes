@@ -1737,6 +1737,61 @@ function wrapCanvasText(ctx, text, maxWidth) {
   return lines;
 }
 
+
+// =========================================================================
+// KONTROL TRANSPARANSI TEMPLATE WATERMARK (0% - 100%, BISA GESER KE 100%)
+// =========================================================================
+const WATERMARK_OPACITY_KEY = "wdh_watermark_opacity_pct";
+
+function clampWatermarkOpacityPct(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return 78;
+  return Math.max(0, Math.min(100, Math.round(n)));
+}
+
+function getWatermarkOpacityPct() {
+  try {
+    const saved = localStorage.getItem(WATERMARK_OPACITY_KEY);
+    if (saved !== null) return clampWatermarkOpacityPct(saved);
+  } catch (_) {}
+  const el = document.getElementById("watermarkOpacityRange");
+  return el ? clampWatermarkOpacityPct(el.value) : 78;
+}
+
+function getWatermarkOpacityAlpha(pct = getWatermarkOpacityPct()) {
+  return clampWatermarkOpacityPct(pct) / 100;
+}
+
+function initWatermarkOpacityControl() {
+  const range = document.getElementById("watermarkOpacityRange");
+  const label = document.getElementById("watermarkOpacityValue");
+  if (!range) return;
+
+  const initialPct = getWatermarkOpacityPct();
+  range.min = "0";
+  range.max = "100";
+  range.step = "1";
+  range.value = String(initialPct);
+  if (label) label.textContent = `${initialPct}%`;
+
+  const sync = () => {
+    const pct = clampWatermarkOpacityPct(range.value);
+    if (label) label.textContent = `${pct}%`;
+    try {
+      localStorage.setItem(WATERMARK_OPACITY_KEY, String(pct));
+    } catch (_) {}
+  };
+
+  range.addEventListener("input", sync);
+  range.addEventListener("change", sync);
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initWatermarkOpacityControl);
+} else {
+  initWatermarkOpacityControl();
+}
+
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const { logoLeft, logoK3, logoCs } = await getTimemarkLogos();
   const baseDim = Math.min(canvasW, canvasH);
@@ -1868,9 +1923,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   drawRoundRectPath(ctx, cardX, cardY, cardW, cardH, cornerRadius);
   ctx.clip();
 
+  const tplAlpha = getWatermarkOpacityAlpha();
   const hdrGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + headerH);
-  hdrGrad.addColorStop(0, "rgba(13, 110, 102, 0.78)");
-  hdrGrad.addColorStop(1, "rgba(17, 94, 89, 0.82)");
+  hdrGrad.addColorStop(0, `rgba(13, 110, 102, ${tplAlpha.toFixed(2)})`);
+  hdrGrad.addColorStop(1, `rgba(17, 94, 89, ${Math.min(1, tplAlpha * 1.05).toFixed(2)})`);
   ctx.fillStyle = hdrGrad;
   ctx.fillRect(cardX, cardY, cardW, headerH);
 
@@ -1879,7 +1935,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.fillRect(cardX, cardY + headerH - accentH, cardW, accentH);
 
   const bodyY = cardY + headerH;
-  ctx.fillStyle = "rgba(186, 230, 253, 0.78)";
+  ctx.fillStyle = `rgba(186, 230, 253, ${tplAlpha.toFixed(2)})`;
   ctx.fillRect(cardX, bodyY, cardW, bodyH);
 
   const logoBoxSize = Math.round(headerH * 0.70);

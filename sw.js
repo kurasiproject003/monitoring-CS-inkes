@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261221-5";
+const CACHE_NAME = "monitoring-cs-inkes-v20261221-7";
 const ICON_ASSETS = [
   "./manifest.json",
   "./ironman-head.webp",

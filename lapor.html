@@ -778,6 +778,35 @@
       color: #64748b;
       margin-top: 2px;
     }
+
+    .wm-tpl-details {
+      margin-top: 9px;
+      border-top: 1px dashed #cbd5e1;
+      padding-top: 7px;
+    }
+    .wm-tpl-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #0f766e;
+      cursor: pointer;
+      list-style: none;
+      padding: 4px 2px;
+      user-select: none;
+    }
+    .wm-tpl-summary::-webkit-details-marker {
+      display: none;
+    }
+    .wm-tpl-summary::after {
+      content: "▾";
+      font-size: 0.9rem;
+      transition: transform 0.18s ease;
+    }
+    .wm-tpl-details[open] .wm-tpl-summary::after {
+      transform: rotate(180deg);
+    }
   </style>
 </head>
 <body>
@@ -982,35 +1011,38 @@
           <button type="button" class="wm-tpl-btn" data-lapor-wm="armor">Armor InKes</button>
           <button type="button" class="wm-tpl-btn" data-lapor-wm="classic">Lama Soft</button>
         </div>
-        <div class="wm-tpl-alpha-row" id="laporWmAlphaRow">
-          <div class="wm-tpl-alpha-head">
-            <label for="laporWmAlphaRange">Transparansi Kepala Iron Man</label>
-            <strong id="laporWmAlphaVal">75%</strong>
+        <details class="wm-tpl-details" id="laporWmAdvancedDetails">
+          <summary class="wm-tpl-summary">⚙️ Atur Transparansi &amp; Judul Header</summary>
+          <div class="wm-tpl-alpha-row" id="laporWmAlphaRow">
+            <div class="wm-tpl-alpha-head">
+              <label for="laporWmAlphaRange">Transparansi Kepala Iron Man</label>
+              <strong id="laporWmAlphaVal">75%</strong>
+            </div>
+            <input type="range" id="laporWmAlphaRange" min="0" max="100" step="2" value="75" />
+            <div class="wm-tpl-alpha-ends">
+              <span>0% (Solid)</span>
+              <span>100% (Hilang)</span>
+            </div>
           </div>
-          <input type="range" id="laporWmAlphaRange" min="0" max="100" step="2" value="75" />
-          <div class="wm-tpl-alpha-ends">
-            <span>0% (Solid)</span>
-            <span>100% (Hilang)</span>
+          <div class="wm-tpl-alpha-row" id="laporWmPanelAlphaRow">
+            <div class="wm-tpl-alpha-head">
+              <label for="laporWmPanelAlphaRange">Transparansi Latar Kartu</label>
+              <strong id="laporWmPanelAlphaVal">28%</strong>
+            </div>
+            <input type="range" id="laporWmPanelAlphaRange" min="0" max="100" step="2" value="28" />
+            <div class="wm-tpl-alpha-ends">
+              <span>0% (Solid)</span>
+              <span>100% (Tembus)</span>
+            </div>
           </div>
-        </div>
-        <div class="wm-tpl-alpha-row" id="laporWmPanelAlphaRow">
-          <div class="wm-tpl-alpha-head">
-            <label for="laporWmPanelAlphaRange">Transparansi Latar Kartu</label>
-            <strong id="laporWmPanelAlphaVal">28%</strong>
+          <div class="wm-tpl-alpha-row" id="laporWmHeaderRow">
+            <div class="wm-tpl-alpha-head">
+              <label for="laporWmHeaderInput">Judul Header Kartu</label>
+              <button type="button" id="laporWmHeaderReset" class="btn-link-sm">Reset</button>
+            </div>
+            <input type="text" id="laporWmHeaderInput" maxlength="40" placeholder="LAPORAN HARIAN" />
           </div>
-          <input type="range" id="laporWmPanelAlphaRange" min="0" max="100" step="2" value="28" />
-          <div class="wm-tpl-alpha-ends">
-            <span>0% (Solid)</span>
-            <span>100% (Tembus)</span>
-          </div>
-        </div>
-        <div class="wm-tpl-alpha-row" id="laporWmHeaderRow">
-          <div class="wm-tpl-alpha-head">
-            <label for="laporWmHeaderInput">Judul Header Kartu</label>
-            <button type="button" id="laporWmHeaderReset" class="btn-link-sm">Reset</button>
-          </div>
-          <input type="text" id="laporWmHeaderInput" maxlength="40" placeholder="LAPORAN HARIAN" />
-        </div>
+        </details>
       </div>
 
       <!-- Status Upload Google Drive (Tahap 3) -->

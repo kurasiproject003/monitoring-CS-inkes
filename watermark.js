@@ -1,13 +1,11 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261221-12
+ * Versi: v20261221-14
  *
- * Pembaruan v20261221-12:
- *  - Mengunci batas kanan kartu (maxCardW = width - 92 * u, cardW max 860 * cU)
- *    agar tidak melewati tanda batas kanan & tidak menabrak teks vertikal.
- *  - Memperbesar sedikit teks isi (bodyFont 32.0 → 34.5, codeFont 30.0 → 32.0)
- *    dengan wrapping otomatis ke baris bawah jika teks (mis. 'Banten') tidak muat.
- *  - Menaikkan cacheKey ke v7.
+ * Pembaruan v20261221-14:
+ *  - Mempertahankan template armor, bingkai, warna, batas v20261221-12,
+ *    dan font condensed/clean v20261221-13.
+ *  - Menaikkan cacheKey ke v9.
  *
  * Pembaruan v20261221-10:
  *  - Menambahkan kembali fitur edit teks header manual (getHeaderTitle / setHeaderTitle
@@ -760,7 +758,6 @@
       : baseScale;
 
     var cU = u * effScale;
-    // Kunci batas kanan & lebar kartu sesuai tanda batas merah agar aman dari teks vertikal
     var maxCardW = width - 92 * u;
     var cardW = Math.min(860 * cU, maxCardW);
 
@@ -776,8 +773,8 @@
     var valX = colonX + 18 * cU;
     var valMaxW = cardW - valX - 24 * cU;
 
-    var bodyFont = "700 " + 34.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    var codeFont = "800 " + 32.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    var bodyFont = "700 " + 34.5 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
+    var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
@@ -886,7 +883,7 @@
     ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
     ctx.shadowBlur = 4 * cU;
     ctx.fillStyle = t.solidWhite;
-    ctx.font = "800 " + 38.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+    ctx.font = "800 " + 38.0 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
     ctx.fillText("InKes WDH", m.cardX + m.cardW / 2, m.cardY + m.headerH * 0.40);
     ctx.fillStyle = "#fde047";
     ctx.font = "700 " + 18.5 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
@@ -947,7 +944,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v7",
+      "v9",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1185,7 +1182,7 @@
       octx.fillStyle = t.goldOuter;
       octx.fillText(cB, cStartX + octx.measureText(cA).width, y + hdrH / 2);
     } else {
-      var titleFont = "800 " + 38.0 * cU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      var titleFont = "800 " + 38.0 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
       octx.font = titleFont;
       var partA = "InKes ";
       var partB = "WDH";

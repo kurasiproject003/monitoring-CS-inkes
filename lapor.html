@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Laporan Cepat QR — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700;800&family=Roboto:wght@500;700&display=swap" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261221-4" />
   <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261221-4" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261221-4" />
@@ -807,6 +808,30 @@
     .wm-tpl-details[open] .wm-tpl-summary::after {
       transform: rotate(180deg);
     }
+    .wm-loc-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+    .wm-loc-btn {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      border: 1px solid #0f766e;
+      background: #f0fdfa;
+      color: #0f766e;
+      cursor: pointer;
+    }
+    .wm-loc-btn:active {
+      transform: scale(0.97);
+    }
+    .wm-loc-status {
+      font-size: 0.7rem;
+      color: #475569;
+      margin-top: 4px;
+    }
   </style>
 </head>
 <body>
@@ -1012,7 +1037,7 @@
           <button type="button" class="wm-tpl-btn" data-lapor-wm="classic">Lama Soft</button>
         </div>
         <details class="wm-tpl-details" id="laporWmAdvancedDetails">
-          <summary class="wm-tpl-summary">⚙️ Atur Transparansi &amp; Judul Header</summary>
+          <summary class="wm-tpl-summary">⚙️ Atur Transparansi, Judul &amp; Lokasi GMaps</summary>
           <div class="wm-tpl-alpha-row" id="laporWmAlphaRow">
             <div class="wm-tpl-alpha-head">
               <label for="laporWmAlphaRange">Transparansi Kepala Iron Man</label>
@@ -1041,6 +1066,17 @@
               <button type="button" id="laporWmHeaderReset" class="btn-link-sm">Reset</button>
             </div>
             <input type="text" id="laporWmHeaderInput" maxlength="40" placeholder="LAPORAN HARIAN" />
+          </div>
+          <div class="wm-tpl-alpha-row" id="laporWmLocationRow">
+            <div class="wm-tpl-alpha-head">
+              <label for="laporGmapsInput">Koordinat / Link Google Maps</label>
+            </div>
+            <input type="text" id="laporGmapsInput" placeholder="Paste link GMaps atau -6.3437, 106.7381" />
+            <div class="wm-loc-actions">
+              <button type="button" id="laporBtnGpsRefresh" class="wm-loc-btn">📍 Refresh GPS</button>
+              <button type="button" id="laporBtnGmapsApply" class="wm-loc-btn">🔎 Ambil Alamat</button>
+            </div>
+            <div id="laporLocStatus" class="wm-loc-status">Lokasi siap diperbarui otomatis (GPS) atau manual via link GMaps.</div>
           </div>
         </details>
       </div>
@@ -1295,7 +1331,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261221-12"></script>
+  <script src="./watermark.js?v=20261221-14"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1385,6 +1421,90 @@
             render();
           });
         }
+
+        // --- Helper GPS Auto-Refresh & Parser Link Google Maps ---
+        (function () {
+          var gmapsInput = document.getElementById("laporGmapsInput");
+          var btnGps = document.getElementById("laporBtnGpsRefresh");
+          var btnApply = document.getElementById("laporBtnGmapsApply");
+          var locStatus = document.getElementById("laporLocStatus");
+
+          function setStatus(msg) {
+            if (locStatus) locStatus.textContent = msg;
+          }
+
+          function toDMS(deg, isLat) {
+            var dir = isLat ? (deg >= 0 ? "N" : "S") : (deg >= 0 ? "E" : "W");
+            var abs = Math.abs(deg);
+            var d = Math.floor(abs);
+            var m = ((abs - d) * 60).toFixed(4).replace(".", ",");
+            return d + "°" + m + "'" + dir;
+          }
+
+          function parseCoords(text) {
+            if (!text) return null;
+            var s = String(text).trim();
+            var m = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
+              || s.match(/[?&](?:q|ll|destination)=(-?\d+\.\d+),\s*(-?\d+\.\d+)/)
+              || s.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+            if (!m) return null;
+            var lat = parseFloat(m[1]);
+            var lng = parseFloat(m[2]);
+            if (isNaN(lat) || isNaN(lng)) return null;
+            return { lat: lat, lng: lng };
+          }
+
+          function reverseGeocode(lat, lng) {
+            setStatus("Mengambil alamat dari " + toDMS(lat, true) + ", " + toDMS(lng, false) + "...");
+            var url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng);
+            fetch(url)
+              .then(function (r) { return r.json(); })
+              .then(function (data) {
+                var addr = (data && data.display_name) ? data.display_name : (lat.toFixed(6) + ", " + lng.toFixed(6));
+                try {
+                  localStorage.setItem("wdh_wm_custom_coords_v1", toDMS(lat, true) + ", " + toDMS(lng, false));
+                  localStorage.setItem("wdh_wm_custom_address_v1", addr);
+                } catch (e) {}
+                setStatus("✓ " + addr);
+              })
+              .catch(function () {
+                setStatus("Koordinat tersimpan (" + lat.toFixed(5) + ", " + lng.toFixed(5) + "). Gagal memuat nama jalan.");
+              });
+          }
+
+          if (btnGps) {
+            btnGps.addEventListener("click", function () {
+              if (!navigator.geolocation) {
+                setStatus("Browser tidak mendukung GPS.");
+                return;
+              }
+              setStatus("Mencari sinyal GPS...");
+              navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                  var lat = pos.coords.latitude;
+                  var lng = pos.coords.longitude;
+                  if (gmapsInput) gmapsInput.value = lat.toFixed(6) + ", " + lng.toFixed(6);
+                  reverseGeocode(lat, lng);
+                },
+                function () {
+                  setStatus("Izin GPS ditolak atau sinyal lemah.");
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+              );
+            });
+          }
+
+          if (btnApply) {
+            btnApply.addEventListener("click", function () {
+              var coords = parseCoords(gmapsInput ? gmapsInput.value : "");
+              if (!coords) {
+                setStatus("Format tidak dikenali. Tempel link Google Maps atau 'lat, lng'.");
+                return;
+              }
+              reverseGeocode(coords.lat, coords.lng);
+            });
+          }
+        })();
         window.addEventListener("storage", render);
         window.addEventListener("pageshow", render);
         render();

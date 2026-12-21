@@ -1483,6 +1483,8 @@
   var wmArmorControls = document.getElementById("wmArmorControls");
   var wmHelmetAlphaRange = document.getElementById("wmHelmetAlphaRange");
   var wmHelmetAlphaVal = document.getElementById("wmHelmetAlphaVal");
+  var wmPanelAlphaRange = document.getElementById("wmPanelAlphaRange");
+  var wmPanelAlphaVal = document.getElementById("wmPanelAlphaVal");
   var wmCardScaleRange = document.getElementById("wmCardScaleRange");
   var wmCardScaleVal = document.getElementById("wmCardScaleVal");
   var btnResetCardScale = document.getElementById("btnResetCardScale");
@@ -1491,7 +1493,8 @@
   function readWmState() {
     return {
       template: typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor_clean",
-      alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.28,
+      alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.25,
+      panelAlpha: typeof WM.getPanelAlpha === "function" ? WM.getPanelAlpha() : 0.72,
       scale: typeof WM.getCardScale === "function" ? WM.getCardScale() : 1.00,
     };
   }
@@ -1509,8 +1512,12 @@
         : (cur.template === "armor" || cur.template === "armor_clean");
       wmArmorControls.style.display = isArmorCur ? "block" : "none";
     }
-    if (wmHelmetAlphaRange) wmHelmetAlphaRange.value = String(cur.alpha);
-    if (wmHelmetAlphaVal) wmHelmetAlphaVal.textContent = Math.round(cur.alpha * 100) + "%";
+    var helmetTransPct = Math.round((1 - Math.max(0, Math.min(1, cur.alpha))) * 100);
+    var panelTransPct = Math.round((1 - Math.max(0, Math.min(1, cur.panelAlpha))) * 100);
+    if (wmHelmetAlphaRange) wmHelmetAlphaRange.value = String(helmetTransPct);
+    if (wmHelmetAlphaVal) wmHelmetAlphaVal.textContent = helmetTransPct + "%";
+    if (wmPanelAlphaRange) wmPanelAlphaRange.value = String(panelTransPct);
+    if (wmPanelAlphaVal) wmPanelAlphaVal.textContent = panelTransPct + "%";
     if (wmCardScaleRange) wmCardScaleRange.value = Number(cur.scale).toFixed(2);
     if (wmCardScaleVal) wmCardScaleVal.textContent = Number(cur.scale).toFixed(2) + "×";
     if (state.mode === "video" && state.stream) renderFrame();
@@ -1536,7 +1543,12 @@
   }
   if (wmHelmetAlphaRange && wmHelmetAlphaVal) {
     wmHelmetAlphaRange.addEventListener("input", function () {
-      wmHelmetAlphaVal.textContent = Math.round(parseFloat(this.value || "0") * 100) + "%";
+      wmHelmetAlphaVal.textContent = Math.round(parseFloat(this.value || "0")) + "%";
+    });
+  }
+  if (wmPanelAlphaRange && wmPanelAlphaVal) {
+    wmPanelAlphaRange.addEventListener("input", function () {
+      wmPanelAlphaVal.textContent = Math.round(parseFloat(this.value || "0")) + "%";
     });
   }
   if (wmCardScaleRange && wmCardScaleVal) {
@@ -1558,7 +1570,10 @@
       WM.setTemplate(wmTemplateSelect.value);
     }
     if (wmHelmetAlphaRange && typeof WM.setHelmetAlpha === "function") {
-      WM.setHelmetAlpha(parseFloat(wmHelmetAlphaRange.value));
+      WM.setHelmetAlpha(1 - (parseFloat(wmHelmetAlphaRange.value || "0") / 100));
+    }
+    if (wmPanelAlphaRange && typeof WM.setPanelAlpha === "function") {
+      WM.setPanelAlpha(1 - (parseFloat(wmPanelAlphaRange.value || "0") / 100));
     }
     if (wmCardScaleRange && typeof WM.setCardScale === "function") {
       WM.setCardScale(parseFloat(wmCardScaleRange.value));

@@ -1,10 +1,14 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261221-7
+ * Versi: v20261221-8
  *
- * Pembaruan v20261221-7:
- *  - Membuka batas transparansi helm Iron Man dari 60% (0.6) ke 100% (1.0)
- *    di getHelmetAlpha(), setHelmetAlpha(), dan fallback vektor helm.
+ * Pembaruan v20261221-8:
+ *  - Menambah kontrol transparansi latar kartu (panelAlpha) terpisah dari helm
+ *    beserta scrim gelap pelindung baca & outline tipis teks keterangan.
+ *  - Menaikkan STORAGE_KEY_ALPHA ke v2 agar nilai solid 1.0 lama tidak menimpa
+ *    default baru (helmetAlpha: 0.25 = 75% transparan, panelAlpha: 0.72 = 28% transparan).
+ *  - Memberi background putih solid (#ffffff) dan teks gelap (#0f172a) pada
+ *    kotak Kode Asli untuk seluruh template (armor_clean, armor, classic).
  *
  * Pembaruan v20261221-5:
  *  - Menambahkan template "armor_clean" (tema Iron Man tanpa nama Institut,
@@ -23,7 +27,9 @@
   "use strict";
 
   var STORAGE_KEY_TPL = "wdh_wm_template_v2";
-  var STORAGE_KEY_ALPHA = "wdh_wm_helmet_alpha_v1";
+  // Dinaikkan ke v2 agar nilai solid 1.0 lama di browser tidak menimpa default baru
+  var STORAGE_KEY_ALPHA = "wdh_wm_helmet_alpha_v2";
+  var STORAGE_KEY_PANEL_ALPHA = "wdh_wm_panel_alpha_v1";
   // Dinaikkan ke v2 agar skala lama (1.47) di localStorage tidak menimpa ukuran baru
   var STORAGE_KEY_SCALE = "wdh_wm_card_scale_v2";
 
@@ -36,7 +42,8 @@
     stampScale: 1.24,        // skala stempel kanan atas
     vertScale: 1.12,         // skala teks vertikal tepi kanan
     maxLandscapeRatio: 0.44,
-    helmetAlpha: 0.28,       // transparansi helm (0.0 - 1.0)
+    helmetAlpha: 0.25,       // opasitas helm (0.25 = 75% transparan)
+    panelAlpha: 0.72,        // opasitas latar kartu (0.72 = 28% transparan)
   };
 
   var TEMPLATES = {
@@ -50,7 +57,7 @@
       bodyLightBlue: "rgba(186, 230, 253, 0.56)",
       bodyTintBottom: "rgba(224, 242, 254, 0.48)",
       solidWhite: "#ffffff",
-      pillWhite: "rgba(255, 255, 255, 0.88)",
+      pillWhite: "#ffffff",
       bodyText: "#0f172a",
       rowDivider: "rgba(15, 23, 42, 0.10)",
     },
@@ -70,7 +77,8 @@
       cyanGlow: "rgba(56, 189, 248, 0.80)",
       labelGold: "#fcd34d",
       valueWhite: "#f8fafc",
-      codeBoxBg: "rgba(15, 23, 42, 0.58)",
+      codeBoxBg: "#ffffff",
+      codeText: "#0f172a",
       divider: "rgba(251, 191, 36, 0.42)",
     },
     armor_clean: {
@@ -90,7 +98,8 @@
       cyanGlow: "rgba(56, 189, 248, 0.80)",
       labelGold: "#fcd34d",
       valueWhite: "#f8fafc",
-      codeBoxBg: "rgba(15, 23, 42, 0.58)",
+      codeBoxBg: "#ffffff",
+      codeText: "#0f172a",
       divider: "rgba(251, 191, 36, 0.42)",
     },
   };
@@ -167,6 +176,26 @@
     if (isNaN(num)) return getHelmetAlpha();
     var clamped = Math.max(0, Math.min(1, num));
     writeStorage(STORAGE_KEY_ALPHA, clamped);
+    frameCache.key = "";
+    return clamped;
+  }
+
+  function rgbaStr(r, g, b, a) {
+    var clamped = Math.max(0, Math.min(1, a));
+    return "rgba(" + r + ", " + g + ", " + b + ", " + clamped.toFixed(2) + ")";
+  }
+
+  function getPanelAlpha() {
+    var raw = parseFloat(readStorage(STORAGE_KEY_PANEL_ALPHA, DEFAULT_CONFIG.panelAlpha));
+    if (isNaN(raw)) return DEFAULT_CONFIG.panelAlpha;
+    return Math.max(0, Math.min(1, raw));
+  }
+
+  function setPanelAlpha(alpha) {
+    var num = parseFloat(alpha);
+    if (isNaN(num)) return getPanelAlpha();
+    var clamped = Math.max(0, Math.min(1, num));
+    writeStorage(STORAGE_KEY_PANEL_ALPHA, clamped);
     frameCache.key = "";
     return clamped;
   }
@@ -877,15 +906,17 @@
   function getOrBuildArmorStaticLayer(m, logos, tplName) {
     var isClean = tplName === "armor_clean";
     var alpha = getHelmetAlpha();
+    var panelAlpha = getPanelAlpha();
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var cacheKey = [
-      "v3",
+      "v4",
       tplName,
       Math.round(m.cardW),
       Math.round(m.cardH),
       Math.round(m.headerH),
       Math.round(m.cU * 100),
       alpha.toFixed(2),
+      panelAlpha.toFixed(2),
       isClean ? 0 : (logos.inkes ? 1 : 0),
       isClean ? 0 : (logos.k3 ? 1 : 0),
       hasHelmetImg ? 2 : 1,
@@ -930,23 +961,23 @@
     drawChamferRect(octx, x + 2 * cU, y + 2 * cU, w - 4 * cU, h - 4 * cU, cut - 1.5 * cU);
     octx.clip();
 
-    // Header gradient maroon metalik
+    // Header gradient maroon metalik (mengikuti transparansi latar kartu)
     var hdrGrad = octx.createLinearGradient(x, y, x, bodyY);
-    hdrGrad.addColorStop(0, t.armorRedLight);
-    hdrGrad.addColorStop(1, t.armorRedDark);
+    hdrGrad.addColorStop(0, rgbaStr(176, 24, 34, panelAlpha));
+    hdrGrad.addColorStop(1, rgbaStr(92, 12, 22, panelAlpha * 0.96));
     octx.fillStyle = hdrGrad;
     octx.fillRect(x, y, w, hdrH);
 
-    // Body gradient maroon gelap semi-transparan
+    // Body gradient maroon gelap (mengikuti transparansi latar kartu)
+    var bodyInnerH = h - hdrH;
     var bodyGrad = octx.createLinearGradient(x, bodyY, x + w, y + h);
-    bodyGrad.addColorStop(0, t.bodyBgTop);
-    bodyGrad.addColorStop(1, t.bodyBgBottom);
+    bodyGrad.addColorStop(0, rgbaStr(92, 14, 22, panelAlpha * 0.96));
+    bodyGrad.addColorStop(1, rgbaStr(42, 7, 13, panelAlpha));
     octx.fillStyle = bodyGrad;
-    octx.fillRect(x, bodyY, w, h - hdrH);
+    octx.fillRect(x, bodyY, w, bodyInnerH);
 
     // Overlay kepala Iron Man (mengikuti 92% tinggi body)
     if (alpha > 0) {
-      var bodyInnerH = h - hdrH;
       var targetH = bodyInnerH * 0.92;
       if (hasHelmetImg) {
         octx.save();
@@ -968,6 +999,15 @@
           t
         );
       }
+
+      // Lapisan gelap pelindung baca (scrim) agar teks keterangan tetap jelas terbaca
+      var scrimStrength = Math.min(0.68, 0.24 + alpha * 0.40);
+      var scrimGrad = octx.createLinearGradient(x, bodyY, x + w, bodyY);
+      scrimGrad.addColorStop(0.0, rgbaStr(24, 4, 9, scrimStrength * 0.92));
+      scrimGrad.addColorStop(0.60, rgbaStr(24, 4, 9, scrimStrength * 0.78));
+      scrimGrad.addColorStop(1.0, rgbaStr(24, 4, 9, scrimStrength * 0.28));
+      octx.fillStyle = scrimGrad;
+      octx.fillRect(x, bodyY, w, bodyInnerH);
     }
 
     // Garis pemisah metalik tipis di bawah header
@@ -986,13 +1026,14 @@
     var plateCut = isClean ? 11 * cU : 12 * cU;
 
     drawChamferRect(octx, plateX, plateY, plateW, plateH, plateCut);
+    var plateAlpha = panelAlpha > 0 ? Math.min(1, panelAlpha + 0.08) : 0;
     if (isClean) {
       var plateGrad = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
-      plateGrad.addColorStop(0, "rgba(155, 20, 30, 0.90)");
-      plateGrad.addColorStop(1, "rgba(105, 14, 22, 0.92)");
+      plateGrad.addColorStop(0, rgbaStr(155, 20, 30, plateAlpha));
+      plateGrad.addColorStop(1, rgbaStr(105, 14, 22, plateAlpha));
       octx.fillStyle = plateGrad;
     } else {
-      octx.fillStyle = "rgba(122, 16, 26, 0.88)";
+      octx.fillStyle = rgbaStr(122, 16, 26, plateAlpha);
     }
     octx.fill();
     octx.strokeStyle = isClean ? "rgba(251, 191, 36, 0.55)" : "rgba(251, 191, 36, 0.48)";
@@ -1130,18 +1171,27 @@
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.font = m.bodyFont;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.72)";
-    ctx.shadowBlur = 3.5 * cU;
+    ctx.lineJoin = "round";
+
+    function drawReadableText(txt, tx, ty, fillColor) {
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+      ctx.shadowBlur = 4.2 * cU;
+      ctx.strokeStyle = "rgba(18, 4, 8, 0.80)";
+      ctx.lineWidth = 3.2 * cU;
+      ctx.strokeText(txt, tx, ty);
+      ctx.fillStyle = fillColor;
+      ctx.fillText(txt, tx, ty);
+      ctx.restore();
+    }
 
     var curY = m.bodyY + m.padTop + m.lineH / 2;
 
     function row(label, lines) {
-      ctx.fillStyle = t.labelGold;
-      ctx.fillText(label, m.cardX + m.padX, curY);
-      ctx.fillText(":", m.cardX + m.colonX, curY);
-      ctx.fillStyle = t.valueWhite;
+      drawReadableText(label, m.cardX + m.padX, curY, t.labelGold);
+      drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold);
       for (var i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+        drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, t.valueWhite);
       }
       curY += lines.length * m.lineH + m.rowGap;
     }
@@ -1150,11 +1200,10 @@
     row("Personil", m.personilLines);
     row("Alamat", m.alamatLines);
 
-    // Baris Kode Asli — kotak gelap transparan + siku cyan menyala [ ... ]
+    // Baris Kode Asli — background putih solid + siku cyan menyala [ ... ]
     var pillCenterY = m.bodyY + m.bodyH - m.padBottom - m.codePillH / 2;
-    ctx.fillStyle = t.labelGold;
-    ctx.fillText("Kode Asli", m.cardX + m.padX, pillCenterY);
-    ctx.fillText(":", m.cardX + m.colonX, pillCenterY);
+    drawReadableText("Kode Asli", m.cardX + m.padX, pillCenterY, t.labelGold);
+    drawReadableText(":", m.cardX + m.colonX, pillCenterY, t.labelGold);
 
     var codeFont = "800 " + 23.0 * cU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
     ctx.font = codeFont;
@@ -1164,10 +1213,11 @@
 
     ctx.save();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = t.codeBoxBg;
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = t.codeBoxBg || "#ffffff";
     ctx.fillRect(pillX, pillY, pillW, m.codePillH);
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
-    ctx.lineWidth = 1.2 * cU;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.55)";
+    ctx.lineWidth = 1.4 * cU;
     ctx.strokeRect(pillX, pillY, pillW, m.codePillH);
 
     // Siku cyan menyala [ ]
@@ -1191,8 +1241,14 @@
     ctx.stroke();
     ctx.restore();
 
-    ctx.fillStyle = "#ffffff";
+    // Teks kode unik gelap pekat tanpa shadow agar tajam di atas putih solid
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = "transparent";
+    ctx.fillStyle = t.codeText || "#0f172a";
     ctx.fillText(meta.kodeAsli, pillX + 15 * cU, pillCenterY);
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -1230,6 +1286,8 @@
     setTemplate: setTemplate,
     getHelmetAlpha: getHelmetAlpha,
     setHelmetAlpha: setHelmetAlpha,
+    getPanelAlpha: getPanelAlpha,
+    setPanelAlpha: setPanelAlpha,
     getCardScale: getCardScale,
     setCardScale: setCardScale,
     loadLogos: loadLogos,

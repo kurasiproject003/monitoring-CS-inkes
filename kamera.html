@@ -145,8 +145,9 @@
       flex: 1;
       border: 1px solid transparent;
       border-radius: 9px;
-      padding: 8px 6px;
-      font-size: 11.5px;
+      padding: 8px 4px;
+      font-size: 11px;
+      line-height: 1.2;
       font-weight: 800;
       color: #cbd5e1;
       background: transparent;
@@ -229,7 +230,8 @@
         <h2>Mode Foto Siap</h2>
         <p>Menggunakan rasio penuh asli sensor kamera HP (tanpa crop/zoom), lengkap dengan fokus &amp; HDR bawaan. Watermark InKes WDH dipasang otomatis setelah foto diambil.</p>
         <div class="wm-quick-switch" role="group" aria-label="Pilih Template Watermark">
-          <button type="button" class="wm-quick-btn active" data-wm-quick="armor">Armor Futuristik</button>
+          <button type="button" class="wm-quick-btn active" data-wm-quick="armor_clean">Armor Polos</button>
+          <button type="button" class="wm-quick-btn" data-wm-quick="armor">Armor InKes</button>
           <button type="button" class="wm-quick-btn" data-wm-quick="classic">Lama Soft</button>
         </div>
         <button type="button" class="btn-native-launch" id="btnNativePhotoLaunch">
@@ -332,7 +334,8 @@
         <div class="wm-settings-box">
           <label class="field-label" for="wmTemplateSelect" style="margin-top:0;">Template Watermark</label>
           <select id="wmTemplateSelect" class="field-input">
-            <option value="armor">Baru — Armor Futuristik (Emas–Maroon–Cyan)</option>
+            <option value="armor_clean">Armor Polos — LAPORAN KERJA (Tanpa Logo)</option>
+            <option value="armor">Armor InKes WDH (Logo InKes + K3)</option>
             <option value="classic">Lama — Soft Maroon–Biru Muda</option>
           </select>
 
@@ -400,8 +403,8 @@
   <script src="./firebase-config.js?v=20261221-1"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
-  <script src="./watermark.js?v=20261221-1"></script>
-  <script src="./kamera.js?v=20261221-1"></script>
+  <script src="./watermark.js?v=20261221-5"></script>
+  <script src="./kamera.js?v=20261221-5"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

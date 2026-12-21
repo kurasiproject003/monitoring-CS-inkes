@@ -1477,7 +1477,7 @@
   });
 
   // ---------------------------------------------------------------------------
-  // Kontrol Dual Template Watermark (sinkron dengan lapor.html via localStorage)
+  // Kontrol Triple Template Watermark (sinkron dengan lapor.html via localStorage)
   // ---------------------------------------------------------------------------
   var wmTemplateSelect = document.getElementById("wmTemplateSelect");
   var wmArmorControls = document.getElementById("wmArmorControls");
@@ -1490,7 +1490,7 @@
 
   function readWmState() {
     return {
-      template: typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor",
+      template: typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor_clean",
       alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.28,
       scale: typeof WM.getCardScale === "function" ? WM.getCardScale() : 1.00,
     };
@@ -1503,7 +1503,12 @@
       b.classList.toggle("active", b.getAttribute("data-wm-quick") === cur.template);
     }
     if (wmTemplateSelect) wmTemplateSelect.value = cur.template;
-    if (wmArmorControls) wmArmorControls.style.display = cur.template === "armor" ? "block" : "none";
+    if (wmArmorControls) {
+      var isArmorCur = typeof WM.isArmorTemplate === "function"
+        ? WM.isArmorTemplate(cur.template)
+        : (cur.template === "armor" || cur.template === "armor_clean");
+      wmArmorControls.style.display = isArmorCur ? "block" : "none";
+    }
     if (wmHelmetAlphaRange) wmHelmetAlphaRange.value = String(cur.alpha);
     if (wmHelmetAlphaVal) wmHelmetAlphaVal.textContent = Math.round(cur.alpha * 100) + "%";
     if (wmCardScaleRange) wmCardScaleRange.value = Number(cur.scale).toFixed(2);
@@ -1522,7 +1527,10 @@
   if (wmTemplateSelect) {
     wmTemplateSelect.addEventListener("change", function () {
       if (wmArmorControls) {
-        wmArmorControls.style.display = this.value === "armor" ? "block" : "none";
+        var isArmorSel = typeof WM.isArmorTemplate === "function"
+          ? WM.isArmorTemplate(this.value)
+          : (this.value === "armor" || this.value === "armor_clean");
+        wmArmorControls.style.display = isArmorSel ? "block" : "none";
       }
     });
   }

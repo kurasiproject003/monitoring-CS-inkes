@@ -738,7 +738,7 @@
     }
     .wm-tpl-seg {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
     .wm-tpl-btn {
@@ -746,8 +746,9 @@
       border-radius: 10px;
       background: #ffffff;
       color: #475569;
-      padding: 8px 6px;
-      font-size: 0.76rem;
+      padding: 8px 4px;
+      font-size: 0.72rem;
+      line-height: 1.2;
       font-weight: 700;
       cursor: pointer;
     }
@@ -967,10 +968,11 @@
       <div class="wm-tpl-panel" id="wmTplPanel">
         <div class="wm-tpl-head">
           <span>Template Watermark</span>
-          <span id="wmTplBadge" style="font-weight:600; color:#0f766e;">Armor Futuristik</span>
+          <span id="wmTplBadge" style="font-weight:600; color:#0f766e;">Armor Polos</span>
         </div>
         <div class="wm-tpl-seg" role="group" aria-label="Pilih Template Watermark">
-          <button type="button" class="wm-tpl-btn active" data-lapor-wm="armor">Armor Futuristik</button>
+          <button type="button" class="wm-tpl-btn active" data-lapor-wm="armor_clean">Armor Polos</button>
+          <button type="button" class="wm-tpl-btn" data-lapor-wm="armor">Armor InKes</button>
           <button type="button" class="wm-tpl-btn" data-lapor-wm="classic">Lama Soft</button>
         </div>
         <div class="wm-tpl-alpha-row" id="laporWmAlphaRow">
@@ -1232,7 +1234,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261221-1"></script>
+  <script src="./watermark.js?v=20261221-5"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1246,13 +1248,21 @@
         var alphaVal = document.getElementById("laporWmAlphaVal");
 
         function render() {
-          var tpl = typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor";
+          var tpl = typeof WM.getTemplate === "function" ? WM.getTemplate() : "armor_clean";
           var alpha = typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.28;
           for (var i = 0; i < btns.length; i++) {
             btns[i].classList.toggle("active", btns[i].getAttribute("data-lapor-wm") === tpl);
           }
-          if (badge) badge.textContent = tpl === "armor" ? "Armor Futuristik" : "Lama Soft";
-          if (alphaRow) alphaRow.style.display = tpl === "armor" ? "block" : "none";
+          var labelMap = {
+            armor_clean: "Armor Polos",
+            armor: "Armor InKes WDH",
+            classic: "Lama Soft"
+          };
+          var isArmor = typeof WM.isArmorTemplate === "function"
+            ? WM.isArmorTemplate(tpl)
+            : (tpl === "armor" || tpl === "armor_clean");
+          if (badge) badge.textContent = labelMap[tpl] || "Armor Polos";
+          if (alphaRow) alphaRow.style.display = isArmor ? "block" : "none";
           if (alphaRange) alphaRange.value = String(alpha);
           if (alphaVal) alphaVal.textContent = Math.round(alpha * 100) + "%";
         }

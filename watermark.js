@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-19
+ * Versi: v20261222-20
  *
- * Pembaruan v20261222-19:
+ * Pembaruan v20261222-20:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -1006,7 +1006,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v19",
+      "v20",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

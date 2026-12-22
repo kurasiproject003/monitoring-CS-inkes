@@ -1362,7 +1362,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261222-19"></script>
+  <script src="./watermark.js?v=20261222-20"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1561,9 +1561,11 @@
 (function () {
   var sel = document.getElementById("qrTemplateSelect");
   var note = document.getElementById("qrOptionalNote");
+  var btnSubmit = document.getElementById("btnQrSubmit");
   if (!sel || !note) return;
-  sel.addEventListener("change", function () {
-    var val = this.value;
+
+  function syncSelectedTemplate() {
+    var val = (sel.value || "").trim();
     if (!val) return;
     var cur = (note.value || "").trim();
     if (!cur) {
@@ -1573,7 +1575,30 @@
     }
     note.dispatchEvent(new Event("input", { bubbles: true }));
     note.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  // 1) Sinkron saat dropdown berubah
+  sel.addEventListener("change", syncSelectedTemplate);
+
+  // 2) Sinkron otomatis saat halaman/Tahap 4 dibuka atau dikembalikan browser (cache/autofill)
+  if (sel.value && !(note.value || "").trim()) {
+    syncSelectedTemplate();
+  }
+  window.addEventListener("pageshow", function () {
+    if (sel.value && !(note.value || "").trim()) {
+      syncSelectedTemplate();
+    }
   });
+
+  // 3) Safety net: saat klik "Upload ke Drive & Kirim", pastikan nilai dropdown
+  //    sudah tersinkron ke #qrOptionalNote sebelum handler submit bawaan berjalan
+  if (btnSubmit) {
+    btnSubmit.addEventListener("click", function () {
+      if (sel.value && !(note.value || "").trim()) {
+        syncSelectedTemplate();
+      }
+    }, true);
+  }
 })();
 </script>
 

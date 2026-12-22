@@ -1,93 +1,88 @@
-# Panduan & Monitoring Kerja Rutin — CS In-House InKes WDH
+# Monitoring CS InKes (`monitoring-cs-inkes`)
 
-Sistem monitoring operasional harian berbasis web (**GitHub Pages + Firebase + Google Apps Script**) untuk unit **CS In-House Institut Kesehatan Widya Dharma Husada (InKes WDH)**. Aplikasi ini dirancang untuk mempermudah absensi masuk harian, pengingat jadwal kerja rutin *real-time*, pelaporan bukti foto lapangan (baik melalui dasbor web maupun **Scan QR Code**), serta pemantauan kinerja personil oleh Supervisor (SPV).
-
----
-
-## Fitur Utama
-
-### 1. Autentikasi Google Sekali (*Persistent Login*) & Kontrol Hak Akses
-* **Login Sekali di HP:** Sesi akun Google tersimpan otomatis di browser perangkat, sehingga personil tidak perlu login ulang setiap kali membuka aplikasi atau memindai QR Code.
-* **Pembatasan Peran Otomatis (Personil vs SPV):**
-  * **Akun Personil:** Hanya mengakses dasbor kerja pribadi, absensi masuk, pengiriman laporan foto/ZIP, dan riwayat laporan harian sendiri.
-  * **Akun SPV / Koordinator:** Memiliki akses penuh ke **Dashboard Monitoring Tim**, **Generator Poster QR Laporan**, serta **Pengaturan Sistem** (integrasi Google Drive & manajemen daftar email SPV).
-
-### 2. Absensi Masuk & Pengingat Jadwal Rutin *Real-Time*
-* **Deteksi Sesi Otomatis:** Menyesuaikan panduan checklist pekerjaan secara *real-time* berdasarkan jam operasional (*Opening Pagi*, *Pagi Lanjutan*, *Siang Rutin*, *Malam Cek AC*, *Closing Operasional*, serta *Laporan Khusus / Temuan Sarpras*).
-* **Notifikasi Suara & Popup Sistem:** Menggunakan *Service Worker* (`sw.js`) dan *Web Audio Chime* untuk memberikan pengingat saat pergantian sesi jadwal kerja.
-
-### 3. Antarmuka Laporan Cepat via Scan QR (`lapor.html`)
-* **Tampilan Ringan Khusus HP:** Saat personil memindai (*scan*) QR Code, layar langsung menampilkan formulir ringkas tanpa menu yang rumit.
-* **Registrasi Biodata Otomatis:** Personil baru yang pertama kali scan akan diminta melengkapi biodata singkat (Nama Panggilan Kerja, Shift, Zona Tugas, dan No. WhatsApp) satu kali saja.
-* **Sinkronisasi Waktu & Watermark Otomatis:** Jam, hari, tanggal, bulan, dan tahun terkunci otomatis mengikuti waktu *real-time* dan dicetak sebagai *watermark* pada setiap foto bukti.
-* **Upload Foto Satuan & Multi-Upload:** Mendukung pengambilan foto langsung dari kamera HP maupun pemilihan banyak foto sekaligus dari galeri dengan kompresi otomatis.
-* **Template Keterangan Tinggal Klik:** Personil cukup mengetuk pilihan template pekerjaan yang tersedia dan dapat menambahkan catatan opsional bila diperlukan.
-
-### 4. Generator & Cetak Poster QR Code (Khusus SPV)
-* SPV dapat membuat dan mengunduh poster QR Code siap cetak (format `.png`) langsung dari dashboard dalam dua mode:
-  * **1 QR Umum:** Berlaku untuk semua personil dan seluruh area gedung.
-  * **QR Khusus Titik Lokasi / Lantai:** Otomatis mengisi nama lokasi/lantai saat QR dipindai di titik tertentu (misalnya *Toilet Lt.3* atau *Koridor Lt.2*).
-
-### 5. Dashboard Monitoring SPV & Arsip Google Drive
-* **Ringkasan KPI Harian:** Menampilkan jumlah total personil, jumlah sudah absen masuk, belum absen, dan total laporan foto masuk pada tanggal yang dipilih.
-* **Detail Lini Masa & Zoom Foto:** Klik kartu nama personil untuk melihat jam absen masuk, riwayat foto kerja dengan fitur *Zoom In / Zoom Out*, serta tombol pengingat cepat via WhatsApp.
-* **Arsip Otomatis Terstruktur:** Setiap foto atau file ZIP yang dikirim otomatis tersimpan ke Google Drive dengan susunan folder `Bulan Tahun / Hari, Tanggal / Nama Personil`.
+Aplikasi web monitoring lapangan, inspeksi fasilitas, kamera *timestamp watermark*, dan verifikasi laporan untuk tim *Cleaning Service* / *Building Coordinator* di **Institut Widya Dharma Husada (InKes)**, Tangerang Selatan. Aplikasi ini berjalan ringan di browser mobile (PWA / GitHub Pages) dengan dukungan **Firebase (`monitoring-db057`)**, **Google Apps Script**, dan **Google Drive**.
 
 ---
 
-## Struktur File Repositori
+## Ringkasan Fitur & Menu Navigasi
 
-| Nama File | Fungsi Utama |
+### 1. Navigasi Antar-Halaman (Multi-View / PWA)
+* **Beranda (`index.html`)**: Halaman masuk utama untuk mengarahkan operator ke alur pelaporan, kamera lapangan, maupun verifikasi kode.
+* **Laporan (`lapor.html`)**: Alur pelaporan 4 tahap dengan *step bar* navigasi (`Akun` → `Area` → `Foto/Video` → `Keterangan`), dilengkapi tombol kembali antar-tahap (`← Kembali`), tombol `Ubah Foto`, banner peringatan status upload Google Drive, serta tautan **Buka Web Monitoring Lengkap →**.
+* **Kamera (`kamera.html`, `kamera.js`, `kamera.css`)**: Antarmuka pengambilan foto/video lapangan langsung dengan *watermark* sebelum diteruskan ke alur laporan.
+* **Verifikasi / Cek (`cek.html`, `cek.js`)**: Pencarian/pembacaan kode verifikasi unik (`WDH-...`), tampilan status keaslian laporan, rincian metadata (personil, tanggal & jam WIB, area, sesi jadwal, keterangan), pratinjau media ber-*watermark*, serta tautan **Buka File Asli di Google Drive**.
+
+### 2. Kontrol & Menu di Dalam `lapor.html`
+* **Pemilih Template Watermark**: Pilihan cepat antar-tema **`Armor Polos`**, **`Armor InKes`**, dan **`Lama Soft`**.
+* **Panel *Collapsible* `⚙️ Atur Transparansi, Judul & Lokasi GMaps` (`<details>`)**:
+  * **Transparansi Kepala Iron Man**: Slider `0% (Solid)` – `100% (Hilang)`.
+  * **Transparansi Latar Kartu**: Slider `0% (Solid)` – `100% (Tembus)`.
+  * **Judul Header Kartu**: Input teks kustom (default `LAPORAN HARIAN`) + tombol **Reset**.
+  * **Toggle Tampilan Baris**: Checkbox ON/OFF **Tampilkan Alamat** dan **Tampilkan Koordinat**.
+  * **Koordinat / Link Google Maps**: Input *paste* link GMaps (`@lat,lng`, `?q=lat,lng`, `ll=`) atau pasangan `lat, lng` manual, tombol **📍 Refresh GPS** (konversi ke format DMS), tombol **🔎 Ambil Alamat** (*reverse geocoding*), serta teks status lokasi.
+* **Tahap 4 (Keterangan & Pengiriman)**:
+  * Dropdown template **`#qrTemplateSelect`** (mencakup opsi standar operasional dan **`Done ✅`**) yang menggantikan tampilan *chips* lama.
+  * **Sinkronisasi dua arah / pengaman**: Mengisi otomatis ke `#qrOptionalNote` saat pilihan berubah, saat halaman/tab dimuat (`load` & `pageshow`), serta *safety net* pada fase *capture* klik **🚀 Upload ke Drive & Kirim**.
+  * **Edit manual & *skip* opsional**: Pengguna tetap bebas mengetik/mengedit catatan manual dan **tetap dapat mengunggah/membagikan laporan tanpa mengisi keterangan**.
+
+### 3. Mesin Watermark & Timestamp (`watermark.js` — `v20261222-20`, `cacheKey: v20`)
+* **Struktur bingkai**: Garis tepi kuning emas difokuskan pada kotak header, garis pemisah emas tipis di bawah header (`divGrad`) dipertahankan, sedangkan bingkai luar/dalam di sekitar papan keterangan dihapus agar latar menyatu.
+* **Batas & *wrapping***: Batas kanan kartu dikunci agar tidak menabrak teks vertikal di tepi kanan, dengan *wrapping* baris otomatis untuk alamat/koordinat panjang.
+* **Tipografi**: Menggunakan *Roboto Condensed* (dengan *fallback* *condensed* & sans-serif) agar padat dan mudah dibaca di layar kecil.
+
+---
+
+## Struktur Repositori
+
+| File / Aset | Fungsi |
 | :--- | :--- |
-| `index.html` | Halaman utama aplikasi web (Login Google, Dasbor Personil, Monitoring SPV, Pengaturan Sistem, & Modal Generator QR). |
-| `style.css` | Lembar gaya responsif untuk tampilan perangkat seluler (HP) maupun desktop. |
-| `app.js` | Logika inti Firebase Auth/Firestore, kontrol peran SPV, pengingat jadwal, kompresi & unggah laporan, serta pembuat poster QR. |
-| `lapor.html` | Antarmuka simpel khusus mode *Scan QR* untuk pengiriman laporan cepat oleh personil. |
-| `lapor.js` | Logika halaman *Scan QR* (cek akun otomatis, pengisian biodata baru, waktu *real-time*, *multi-upload* foto, dan template keterangan). |
-| `qrcode-gen.js` | Generator QR Code murni JavaScript (ISO/IEC 18004) untuk mencetak poster QR tanpa bergantung pada layanan pihak ketiga. |
-| `sw.js` | *Service Worker* untuk menampilkan notifikasi sistem di browser Android/Chrome dan desktop. |
-| `notif-badge.png` | Ikon monokrom berlatar transparan (`96×96 px`) untuk ikon kecil di bilah notifikasi Android. |
-| `notif-icon.png` | Ikon logo persegi proporsional (`256×256 px`) untuk pratinjau notifikasi sistem. |
-| `Code_GAS_Drive.txt` | Kode *Google Apps Script* sebagai penghubung penyimpanan file laporan ke folder Google Drive. |
-| `firestore.rules` | Aturan keamanan (*Security Rules*) database Cloud Firestore. |
-| `logo-INKES.webp` & `logo-CS-INHOUSE.webp` | Aset logo institusi dan unit CS In-House. |
+| `index.html` | Beranda dan navigasi utama aplikasi. |
+| `lapor.html` | Alur laporan 4 tahap, kontrol watermark, GPS/GMaps, dan tombol kirim. |
+| `watermark.js` | Renderer Canvas, tema armor/klasik, *frame cache*, dan API `localStorage`. |
+| `kamera.html`, `kamera.js`, `kamera.css` | Mode kamera lapangan dan gaya kontrolnya. |
+| `cek.html`, `cek.js` | Verifikasi kode `WDH-...` dan tautan file asli Google Drive. |
+| `firebase-config.js` | Inisialisasi SDK Firebase (`monitoring-db057`). |
+| `firestore.rules` | Aturan akses baca/tulis/ubah/hapus koleksi Firestore. |
+| `manifest.json`, `sw.js` | Konfigurasi PWA dan *service worker* cache. |
+| `ironman-head.webp` | Aset overlay visual template armor. |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Ikon PWA untuk *shortcut*, *splash screen*, dan *safe-zone maskable*. |
 
 ---
 
-## Panduan Pemasangan & Konfigurasi
+## Integrasi Backend: Google Apps Script (`script.google.com`)
 
-### Langkah 1 — Siapkan Proyek Firebase
-1. Buka [Firebase Console](https://console.firebase.google.com) dan buat/pilih proyek Firebase Anda.
-2. Masuk ke **Authentication → Sign-in method**, lalu aktifkan penyedia **Google**.
-3. Masuk ke **Authentication → Settings → Authorized domains**, lalu tambahkan domain GitHub Pages Anda (contoh: `username.github.io`).
-4. Aktifkan **Cloud Firestore** dan terapkan aturan keamanan sesuai file `firestore.rules`, lalu klik **Publish**.
-5. Pastikan objek `FIREBASE_CONFIG` di bagian atas `app.js` dan `lapor.js` sudah sesuai dengan konfigurasi proyek Firebase Anda.
+Google Apps Script berperan sebagai *endpoint serverless* antara klien GitHub Pages dan **Google Drive**:
 
-### Langkah 2 — Deploy Google Apps Script (Arsip Google Drive)
-1. Buka [Google Apps Script](https://script.google.com) dan buat **Proyek Baru**.
-2. Salin seluruh isi file `Code_GAS_Drive.txt` ke dalam editor skrip.
-3. Klik **Deploy → New deployment**, pilih jenis **Web app**:
-   * **Execute as:** `Me` (akun Google pemilik folder arsip Drive)
-   * **Who has access:** `Anyone`
-4. Salin **URL Web App (`/exec`)** yang dihasilkan.
-
-### Langkah 3 — Unggah File ke GitHub Pages
-1. Unggah seluruh file proyek (`index.html`, `style.css`, `app.js`, `lapor.html`, `lapor.js`, `qrcode-gen.js`, `sw.js`, `notif-badge.png`, `notif-icon.png`, serta file logo `.webp`) ke repositori GitHub Anda.
-2. Aktifkan **Settings → Pages** pada cabang utama (`main` / `root`) dan tunggu hingga alamat situs aktif.
-
-### Langkah 4 — Konfigurasi Awal oleh SPV
-1. Buka situs web monitoring dan masuk menggunakan akun Google SPV utama.
-2. Buka menu navigasi kiri (`☰`) → **Pengaturan Sistem**.
-3. Masukkan **URL Web App Google Apps Script (`/exec`)**, **Link / ID Folder Induk Google Drive**, dan **Daftar Email SPV** (pisahkan dengan koma), lalu klik **Simpan Pengaturan Sistem**.
+* **Alur data**:
+  1. Klien (`lapor.html` / `kamera.html`) mengirim payload media ber-*watermark* beserta metadata (`kodeAsli`, `personil`, `area`, `sesi`, `waktuWib`, `keterangan`).
+  2. `doPost(e)` menyimpan berkas ke folder Google Drive yang dituju dan mengembalikan tautan/ID file untuk disimpan di metadata verifikasi (`cek.html`).
+* **Praktik operasional**:
+  * Publikasikan sebagai **Web App** (*Execute as: Me*) dan buat **Deployment Version baru** setiap ada perubahan skrip.
+  * Validasi tipe/ukuran payload, tangani *timeout* jaringan mobile, dan hindari menaruh kredensial sensitif di kode sisi klien.
 
 ---
 
-## Alur Penggunaan Singkat
+## Keamanan Data: Firestore Rules (`firestore.rules`)
 
-* **Untuk Personil CS:**
-  1. Buka aplikasi web atau **Scan QR Code** yang terpasang di area kerja.
-  2. Login menggunakan akun Google (cukup sekali pada perangkat pertama kali) dan lengkapi biodata singkat bila diminta.
-  3. Tekan **Absen Masuk** di awal shift, lalu kirim bukti foto pekerjaan melalui tombol kamera/galeri beserta pilihan keterangan yang sesuai.
-* **Untuk Supervisor (SPV):**
-  1. Buka menu **Monitoring Tim (SPV)** untuk memantau kehadiran dan laporan foto seluruh personil secara *real-time*.
-  2. Gunakan tombol **QR Laporan** untuk mengunduh dan mencetak poster QR Code umum maupun khusus per lantai/lokasi.
+`firestore.rules` mengontrol hak akses dokumen laporan di proyek `monitoring-db057`:
+
+* **Pemisahan hak akses**: Batasi `create`/`update`/`delete` agar tidak terbuka bebas untuk penimpaan massal; jika `cek.html` memerlukan pengecekan kode tanpa login, batasi pembacaan pada dokumen/proyeksi yang memang diperlukan.
+* **Validasi skema**: Periksa keberadaan *field* wajib, tipe data (string/timestamp/number), dan batas panjang teks.
+* **Siklus rilis**: Uji skenario di **Rules Playground**, deploy via Firebase CLI/Console, lalu pastikan `firebase-config.js` menunjuk ke proyek yang sama.
+
+---
+
+## Kunci `localStorage`
+
+* `wdh_wm_header_title_v1`: Judul header kartu (default: `LAPORAN HARIAN`).
+* `wdh_wm_custom_coords_v1`: Koordinat kustom hasil GPS/parser GMaps (format DMS).
+* `wdh_wm_custom_address_v1`: Alamat kustom hasil *reverse geocoding* atau input manual.
+* `wdh_wm_show_address_v1` & `wdh_wm_show_coords_v1`: Status ON/OFF baris Alamat dan Koordinat.
+
+---
+
+## Deployment & Troubleshooting Cache
+
+1. **Unggah & sinkronkan**: Timpa file di GitHub Pages dan pastikan versi query `watermark.js` di `lapor.html` (`v20261222-20`) serta `cacheKey` di `watermark.js` (`v20`) selaras.
+2. **Bersihkan cache HP**: Jika tampilan lama masih muncul, lakukan *hard refresh*, pakai **Hapus Cache & Muat Ulang**, atau naikkan versi cache di `sw.js`.
+3. **Catatan baseline lokal**: Jika memelihara cabang/catatan revisi lokal (misalnya seri `V33`), audit ulang *handler* submit/share di `lapor.html` sebelum menimpa rilis produksi.

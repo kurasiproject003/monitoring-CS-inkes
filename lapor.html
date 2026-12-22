@@ -1503,21 +1503,14 @@
         <button type="button" id="btnVoClose" class="vo-btn close" aria-label="Tutup kamera video">✕ Tutup</button>
       </div>
     </div>
-    <iframe
-      id="qrVideoFrame"
-      class="video-overlay-frame"
-      src="about:blank"
-      title="Kamera Rekam Video CS In-House"
-      allow="camera; microphone; autoplay; geolocation; fullscreen; clipboard-write"
-      allowfullscreen
-    ></iframe>
+    <div id="qrVideoFrameMount" class="video-overlay-frame" style="display:flex;min-height:0;"></div>
     <div class="video-overlay-tip">
-      File video otomatis dipisah ke subfolder <b>Video_Laporan</b> di Google Drive. Jika kamera tidak muncul di dalam layar ini, ketuk <b>↗ Tab Baru</b>.
+      File video otomatis dipisah ke subfolder <b>Video_Laporan</b> di Google Drive. Ketuk <b>✕ Tutup</b> untuk kembali ke foto, atau <b>↗ Tab Baru</b> jika kamera tidak muncul.
     </div>
   </div>
 
   <script src="./watermark.js?v=20261223-28"></script>
-  <script type="module" src="lapor.js?v=20261221-1"></script>
+  <script type="module" src="lapor.js?v=20261223-29"></script>
   <script>
     (function () {
       try {
@@ -1971,17 +1964,17 @@
 <script>
 (function () {
   var overlay = document.getElementById("qrVideoOverlay");
-  var frame = document.getElementById("qrVideoFrame");
+  var mount = document.getElementById("qrVideoFrameMount");
   var subEl = document.getElementById("qrVideoOverlaySub");
   var btnClose = document.getElementById("btnVoClose");
   var btnNewTab = document.getElementById("btnVoNewTab");
   var btnVideoCam = document.getElementById("btnQrVideoCam");
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
-  if (!overlay || !frame) return;
+  if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan";
-  var pushedHistory = false;
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-29";
   var prevBodyOverflow = "";
+  var activeFrame = null;
 
   function getSavedPhotoCount() {
     var grid = document.getElementById("qrPhotoPreviewGrid");
@@ -2007,9 +2000,7 @@
     if (!area && gedung && lantai) area = gedung + " - " + lantai;
     if (!area) area = gedung || lantai || "";
     if (!area) {
-      try {
-        area = String(localStorage.getItem("wdh_wm_custom_area_v1") || "").trim();
-      } catch (e) {}
+      try { area = String(localStorage.getItem("wdh_wm_custom_area_v1") || "").trim(); } catch (e) {}
     }
     return { gedung: gedung, lantai: lantai, area: area };
   }
@@ -2044,33 +2035,41 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
+    params.set("v", "20261223-29");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
   }
 
-  function releaseIframe() {
+  function saveParentDraftSafely() {
     try {
-      frame.src = "about:blank";
+      if (typeof window.__wdhSaveLaporDraft === "function") {
+        window.__wdhSaveLaporDraft();
+      }
     } catch (e) {}
   }
 
-  function closeVideoOverlay(fromPopState) {
-    if (overlay.classList.contains("hidden")) return;
-    overlay.classList.add("hidden");
-    releaseIframe();
-    document.body.style.overflow = prevBodyOverflow;
-
-    if (pushedHistory && !fromPopState) {
-      pushedHistory = false;
+  function destroyActiveFrame() {
+    if (activeFrame) {
       try {
-        if (history.state && history.state.wdhVideoOverlay === 1) {
-          history.back();
+        var cw = activeFrame.contentWindow;
+        if (cw && typeof cw.__wdhStopKameraOverlay === "function") {
+          cw.__wdhStopKameraOverlay();
+        } else if (cw && typeof cw.postMessage === "function") {
+          cw.postMessage({ type: "WDH_STOP_CAMERA" }, window.location.origin);
         }
       } catch (e) {}
-    } else if (fromPopState) {
-      pushedHistory = false;
+      try { activeFrame.remove(); } catch (e) {}
+      activeFrame = null;
     }
+    mount.innerHTML = "";
+  }
+
+  function closeVideoOverlay() {
+    if (overlay.classList.contains("hidden") && !activeFrame) return;
+    destroyActiveFrame();
+    overlay.classList.add("hidden");
+    document.body.style.overflow = prevBodyOverflow;
   }
 
   function openVideoOverlay(e) {
@@ -2080,33 +2079,38 @@
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
     }
 
+    saveParentDraftSafely();
+    destroyActiveFrame();
+
     currentKameraUrl = buildKameraUrl();
     var count = getSavedPhotoCount();
     if (subEl) {
-      subEl.textContent = (count > 0 ? (count + " foto tetap aman • ") : "") + "Subfolder Drive: Video_Laporan";
+      subEl.textContent = (count > 0 ? (count + " foto tersimpan aman • ") : "") + "Subfolder Drive: Video_Laporan";
     }
 
     prevBodyOverflow = document.body.style.overflow || "";
     document.body.style.overflow = "hidden";
     overlay.classList.remove("hidden");
 
-    if (!pushedHistory) {
+    var iframe = document.createElement("iframe");
+    iframe.id = "qrVideoFrame";
+    iframe.className = "video-overlay-frame";
+    iframe.style.cssText = "flex:1;width:100%;height:100%;border:none;background:#020617;";
+    iframe.title = "Kamera Rekam Video CS In-House";
+    iframe.setAttribute("allow", "camera; microphone; autoplay; geolocation; fullscreen; clipboard-write");
+    iframe.setAttribute("allowfullscreen", "");
+    iframe.addEventListener("load", function () {
+      if (overlay.classList.contains("hidden")) return;
       try {
-        history.pushState({ wdhVideoOverlay: 1 }, "");
-        pushedHistory = true;
+        var p = String((iframe.contentWindow && iframe.contentWindow.location && iframe.contentWindow.location.pathname) || "");
+        if (p && /\/lapor\.html$/i.test(p)) {
+          closeVideoOverlay();
+        }
       } catch (err) {}
-    }
-
-    // Muat dengan location.replace di dalam iframe agar tidak menumpuk riwayat browser
-    try {
-      if (frame.contentWindow && frame.contentWindow.location) {
-        frame.contentWindow.location.replace(currentKameraUrl);
-      } else {
-        frame.src = currentKameraUrl;
-      }
-    } catch (err) {
-      frame.src = currentKameraUrl;
-    }
+    });
+    iframe.src = currentKameraUrl;
+    mount.appendChild(iframe);
+    activeFrame = iframe;
   }
 
   // Intercept klik tombol Rekam Video pada fase capture agar popup reset & navigasi lapor.js tidak terpicu
@@ -2115,35 +2119,26 @@
 
   if (btnClose) {
     btnClose.addEventListener("click", function () {
-      closeVideoOverlay(false);
+      closeVideoOverlay();
     });
   }
 
   if (btnNewTab) {
     btnNewTab.addEventListener("click", function () {
-      var targetUrl = currentKameraUrl;
+      var targetUrl = currentKameraUrl || buildKameraUrl();
+      saveParentDraftSafely();
+      // Tutup overlay & lepas kamera iframe DULU sebelum membuka tab baru
+      closeVideoOverlay();
       try {
         window.open(targetUrl, "_blank", "noopener");
       } catch (err) {}
-      closeVideoOverlay(false);
     });
   }
 
-  // Auto-tutup overlay jika pengguna menekan tombol "Kembali" ke lapor.html dari dalam kamera.html
-  frame.addEventListener("load", function () {
-    if (overlay.classList.contains("hidden")) return;
-    try {
-      var p = String((frame.contentWindow && frame.contentWindow.location && frame.contentWindow.location.pathname) || "");
-      if (p && /\/lapor\.html$/i.test(p)) {
-        closeVideoOverlay(false);
-      }
-    } catch (err) {}
-  });
-
-  // Tombol Back HP menutup overlay video tanpa meninggalkan lapor.html & tanpa mereset foto
-  window.addEventListener("popstate", function () {
-    if (!overlay.classList.contains("hidden")) {
-      closeVideoOverlay(true);
+  window.addEventListener("message", function (ev) {
+    if (ev.origin !== window.location.origin) return;
+    if (ev.data && ev.data.type === "WDH_CLOSE_VIDEO_OVERLAY") {
+      closeVideoOverlay();
     }
   });
 })();

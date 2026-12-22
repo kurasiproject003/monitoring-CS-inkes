@@ -74,7 +74,6 @@ const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: "select_account" });
 
-setPersistence(auth, browserLocalPersistence).catch(() => {});
 
 let currentUser = null;
 let currentProfile = null;
@@ -98,6 +97,158 @@ let queuedPhotos = [];
 let pendingSubmitSnapshot = [];
 let lastSubmittedReport = null;
 let selectedTemplates = new Set();
+
+// Auto-save & pemulihan draft laporan lokal (IndexedDB) agar foto aman saat tab reload / pindah ke Rekam Video
+const DRAFT_IDB_NAME = "cs_inkes_lapor_draft_db_v1";
+const DRAFT_IDB_STORE = "drafts";
+const DRAFT_IDB_KEY = "active_draft_v1";
+const DRAFT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+let restoredDraftNoticeCount = 0;
+let draftRestoreDone = false;
+let draftSaveTimer = null;
+
+function openDraftDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) {
+      reject(new Error("IndexedDB tidak tersedia"));
+      return;
+    }
+    const req = indexedDB.open(DRAFT_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains(DRAFT_IDB_STORE)) {
+        idb.createObjectStore(DRAFT_IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error("Gagal membuka IndexedDB"));
+  });
+}
+
+async function saveDraftToIDB() {
+  if (isSuccessScreenVisible) return;
+  if (!draftRestoreDone && queuedPhotos.length === 0) return;
+  try {
+    const idb = await openDraftDB();
+    const areaVal = (document.getElementById("qrAreaInput")?.value || "").trim();
+    const noteVal = (document.getElementById("qrOptionalNote")?.value || "").trim();
+    const payload = {
+      uid: currentUser?.uid || "",
+      area: areaVal,
+      note: noteVal,
+      selectedTemplates: Array.from(selectedTemplates),
+      queuedPhotos: queuedPhotos.map((p) => ({
+        name: p.name || "",
+        dataUrl: p.dataUrl || "",
+        verifyCode: p.verifyCode || "",
+        fingerprint: p.fingerprint || ""
+      })),
+      savedAt: Date.now()
+    };
+    await new Promise((resolve, reject) => {
+      const tx = idb.transaction(DRAFT_IDB_STORE, "readwrite");
+      tx.objectStore(DRAFT_IDB_STORE).put(payload, DRAFT_IDB_KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    idb.close();
+  } catch (_) {}
+}
+
+function scheduleDraftSave() {
+  if (isSuccessScreenVisible) return;
+  if (!draftRestoreDone && queuedPhotos.length === 0) return;
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = null;
+    saveDraftToIDB();
+  }, 250);
+}
+
+async function clearDraftFromIDB() {
+  restoredDraftNoticeCount = 0;
+  if (draftSaveTimer) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+  }
+  try {
+    const idb = await openDraftDB();
+    await new Promise((resolve, reject) => {
+      const tx = idb.transaction(DRAFT_IDB_STORE, "readwrite");
+      tx.objectStore(DRAFT_IDB_STORE).delete(DRAFT_IDB_KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+    idb.close();
+  } catch (_) {}
+}
+
+async function restoreDraftForCurrentUser() {
+  if (queuedPhotos.length > 0) {
+    draftRestoreDone = true;
+    return;
+  }
+  try {
+    const idb = await openDraftDB();
+    const draft = await new Promise((resolve, reject) => {
+      const tx = idb.transaction(DRAFT_IDB_STORE, "readonly");
+      const req = tx.objectStore(DRAFT_IDB_STORE).get(DRAFT_IDB_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    idb.close();
+
+    if (!draft || typeof draft.savedAt !== "number") return;
+    if (Date.now() - draft.savedAt > DRAFT_MAX_AGE_MS) {
+      await clearDraftFromIDB();
+      return;
+    }
+    if (draft.uid && currentUser?.uid && draft.uid !== currentUser.uid) return;
+
+    if (Array.isArray(draft.queuedPhotos) && draft.queuedPhotos.length > 0) {
+      queuedPhotos = draft.queuedPhotos.filter((p) => p && p.dataUrl);
+      restoredDraftNoticeCount = queuedPhotos.length;
+    }
+    if (!qrPresetArea && draft.area) {
+      const areaInput = document.getElementById("qrAreaInput");
+      if (areaInput) areaInput.value = draft.area;
+      try { localStorage.setItem("wdh_wm_custom_area_v1", draft.area); } catch (_) {}
+      const gSel = document.getElementById("qrGedungSelectStep3");
+      const aSel = document.getElementById("qrAreaSelectStep3");
+      if (draft.area.indexOf(" - ") !== -1) {
+        const parts = draft.area.split(" - ");
+        if (gSel) gSel.value = parts[0].trim();
+        if (aSel) aSel.value = parts.slice(1).join(" - ").trim();
+      } else if (draft.area === "Gedung RS" || draft.area === "Gedung K") {
+        if (gSel) gSel.value = draft.area;
+      } else {
+        if (aSel) aSel.value = draft.area;
+      }
+    }
+    if (typeof draft.note === "string" && draft.note) {
+      const noteEl = document.getElementById("qrOptionalNote");
+      if (noteEl) noteEl.value = draft.note;
+    }
+    if (Array.isArray(draft.selectedTemplates)) {
+      selectedTemplates = new Set(draft.selectedTemplates);
+    }
+  } catch (_) {
+  } finally {
+    draftRestoreDone = true;
+  }
+}
+
+window.__wdhSaveLaporDraft = saveDraftToIDB;
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && queuedPhotos.length > 0 && !isSuccessScreenVisible) {
+    saveDraftToIDB();
+  }
+});
+window.addEventListener("pagehide", () => {
+  if (queuedPhotos.length > 0 && !isSuccessScreenVisible) {
+    saveDraftToIDB();
+  }
+});
 let clockInterval = null;
 let unsubTodayAtt = null;
 
@@ -592,6 +743,7 @@ function resetForNewReport(targetStep = 2) {
   activeJobId = null;
   isUploadingNow = false;
   isSuccessScreenVisible = false;
+  clearDraftFromIDB();
 
   const btnSubmit = document.getElementById("btnQrSubmit");
   if (btnSubmit) btnSubmit.disabled = false;
@@ -673,9 +825,7 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
   }
 });
 
-getRedirectResult(auth).catch(() => {});
-
-onAuthStateChanged(auth, async (user) => {
+async function handleAuthUser(user) {
   if (!user) {
     currentUser = null;
     currentProfile = null;
@@ -718,8 +868,35 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
-  completeStep1AndJumpToStep2();
-});
+  await completeStep1AndJumpToStep2();
+}
+
+async function initAuthAndListen() {
+  try {
+    await getRedirectResult(auth);
+  } catch (_) {}
+
+  if (typeof auth.authStateReady === "function") {
+    try { await auth.authStateReady(); } catch (_) {}
+  }
+
+  // Fallback jika sesi lama tersimpan oleh browserLocalPersistence (localStorage)
+  if (!auth.currentUser) {
+    try {
+      const legacyKey = `firebase:authUser:${FIREBASE_CONFIG.apiKey}:[DEFAULT]`;
+      if (localStorage.getItem(legacyKey)) {
+        await setPersistence(auth, browserLocalPersistence);
+        if (typeof auth.authStateReady === "function") {
+          await auth.authStateReady();
+        }
+      }
+    } catch (_) {}
+  }
+
+  onAuthStateChanged(auth, handleAuthUser);
+}
+
+initAuthAndListen();
 
 async function loadSystemConfig() {
   try {
@@ -794,7 +971,7 @@ document.getElementById("btnSaveBiodata").addEventListener("click", async () => 
   }
 });
 
-function completeStep1AndJumpToStep2() {
+async function completeStep1AndJumpToStep2() {
   accountReady = true;
 
   const userPill = document.getElementById("btnEditBioQuick");
@@ -817,6 +994,7 @@ function completeStep1AndJumpToStep2() {
     document.getElementById("qrManualAreaBox").classList.remove("hidden");
   }
 
+  await restoreDraftForCurrentUser();
   listenTodayAttendanceMini();
   goToStep(2);
 }
@@ -1016,6 +1194,8 @@ async function handleSelectedFiles(fileList) {
   }
 
   renderQueuedPhotos(skippedDupCount);
+  restoredDraftNoticeCount = 0;
+  await saveDraftToIDB();
 }
 
 document.getElementById("qrCameraInput").addEventListener("change", async (e) => {
@@ -1056,7 +1236,9 @@ function renderQueuedPhotos(skippedDupCount = 0) {
   }
 
   const dupInfo = skippedDupCount > 0 ? ` (${skippedDupCount} duplikat dilewati)` : "";
-  countLabel.textContent = `✅ ${queuedPhotos.length} foto siap dengan Kode Keaslian${dupInfo} — belum dikirim ke Google Drive.`;
+  countLabel.textContent = restoredDraftNoticeCount > 0
+    ? `♻️ ${queuedPhotos.length} foto dipulihkan otomatis dari draft lokal${dupInfo} — belum dikirim ke Google Drive.`
+    : `✅ ${queuedPhotos.length} foto siap dengan Kode Keaslian${dupInfo} — belum dikirim ke Google Drive.`;
   grid.classList.remove("hidden");
   grid.innerHTML = queuedPhotos
     .map(
@@ -1124,7 +1306,9 @@ function renderQueuedPhotos(skippedDupCount = 0) {
       if (removed && removed.verifyCode) {
         removePhotoVerification(removed.verifyCode);
       }
+      restoredDraftNoticeCount = 0;
       renderQueuedPhotos();
+      saveDraftToIDB();
     });
   });
 }
@@ -1461,6 +1645,7 @@ function renderTemplateChips() {
         selectedTemplates.add(text);
       }
       renderTemplateChips();
+      saveDraftToIDB();
     });
   });
 }
@@ -1582,6 +1767,7 @@ function showUploadSuccess(summary) {
   pendingSubmitSnapshot = [];
   selectedTemplates.clear();
   document.getElementById("qrOptionalNote").value = "";
+  clearDraftFromIDB();
   renderQueuedPhotos();
 
   // Atur banner status Google Drive di layar sukses
@@ -1959,3 +2145,12 @@ function navigatePhotoLightbox(delta) {
     else if (e.key === "ArrowRight") navigatePhotoLightbox(1);
   });
 })();
+
+
+// Sinkron otomatis draft saat area atau keterangan diubah manual
+["qrAreaInput", "qrOptionalNote"].forEach((id) => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener("input", scheduleDraftSave);
+  el.addEventListener("change", scheduleDraftSave);
+});

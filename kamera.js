@@ -1217,6 +1217,12 @@
 
     blobToDataUrl(state.capturedBlob)
       .then(function (base64Data) {
+        var videoSubFolder = (params.get("videoSubFolder") || params.get("subfolder") || "").trim();
+        if (!videoSubFolder) {
+          try { videoSubFolder = String(window.localStorage.getItem("wdh_video_subfolder_v1") || "").trim(); } catch (e) {}
+        }
+        if (!videoSubFolder) videoSubFolder = "Video_Laporan";
+
         var payload = {
           parentFolderUrl: driveFolderUrl,
           monthFolder: parts.monthFolder,
@@ -1224,6 +1230,9 @@
           personName: state.personName,
           fileName: state.capturedFileName,
           mimeType: state.capturedMimeType,
+          isVideo: isVideo,
+          folderType: isVideo ? "video" : "photo",
+          videoSubFolder: videoSubFolder,
           base64Data: base64Data,
         };
 
@@ -1350,13 +1359,63 @@
   // ---------------------------------------------------------------------------
   // Event Listener UI
   // ---------------------------------------------------------------------------
+  var isInIframe = false;
+  try {
+    isInIframe = window.self !== window.top;
+  } catch (e) {
+    isInIframe = true;
+  }
+
+  function stopAllForOverlay() {
+    stopRenderLoop();
+    if (state.recTimerId) {
+      clearInterval(state.recTimerId);
+      state.recTimerId = null;
+    }
+    if (state.mediaRecorder && state.mediaRecorder.state !== "inactive") {
+      try {
+        state.mediaRecorder.onstop = null;
+        state.mediaRecorder.stop();
+      } catch (e) {}
+    }
+    state.isRecording = false;
+    if (el.recIndicator) el.recIndicator.hidden = true;
+    if (el.btnShutter) el.btnShutter.classList.remove("recording");
+    stopCameraStream();
+    clearPreviewObjectUrl();
+  }
+
+  window.__wdhStopKameraOverlay = stopAllForOverlay;
+  window.addEventListener("message", function (ev) {
+    if (ev.origin !== window.location.origin) return;
+    if (ev.data && ev.data.type === "WDH_STOP_CAMERA") {
+      stopAllForOverlay();
+    }
+  });
+
   el.btnBack.addEventListener("click", function () {
     if (state.isRecording) {
       if (!window.confirm("Rekaman sedang berjalan. Hentikan dan kembali?")) return;
-      stopVideoRecording();
     }
-    stopRenderLoop();
-    stopCameraStream();
+    stopAllForOverlay();
+
+    if (isInIframe) {
+      try {
+        window.parent.postMessage({ type: "WDH_CLOSE_VIDEO_OVERLAY" }, window.location.origin);
+      } catch (e) {}
+      return;
+    }
+
+    if (fromPage === "lapor_overlay") {
+      try { window.close(); } catch (e) {}
+      setTimeout(function () {
+        if (!window.closed) {
+          showBanner("Rekaman selesai/ditutup. Silakan tutup tab browser ini untuk kembali ke halaman laporan foto.", false);
+        }
+      }, 250);
+      return;
+    }
+
     if (fromPage === "lapor") {
       var target = "./lapor.html" + (state.area && state.area !== "SEMUA AREA" ? "?area=" + encodeURIComponent(state.area) : "");
       window.location.href = target;
@@ -1480,12 +1539,6 @@
   // Kontrol Triple Template Watermark (sinkron dengan lapor.html via localStorage)
   // ---------------------------------------------------------------------------
   var wmTemplateSelect = document.getElementById("wmTemplateSelect");
-  var wmHeaderTitleGroup = document.getElementById("wmHeaderTitleGroup");
-  var wmHeaderTitleInput = document.getElementById("wmHeaderTitleInput");
-  var wmHeaderTitlePreview = document.getElementById("wmHeaderTitlePreview");
-  var btnResetHeaderTitle = document.getElementById("btnResetHeaderTitle");
-  var wmTitlePresetBtns = document.querySelectorAll("[data-wm-title-preset]");
-  var wmDefaultHeaderTitle = WM.DEFAULT_HEADER_TITLE || "LAPORAN KERJA";
   var wmArmorControls = document.getElementById("wmArmorControls");
   var wmHelmetAlphaRange = document.getElementById("wmHelmetAlphaRange");
   var wmHelmetAlphaVal = document.getElementById("wmHelmetAlphaVal");
@@ -1502,20 +1555,7 @@
       alpha: typeof WM.getHelmetAlpha === "function" ? WM.getHelmetAlpha() : 0.25,
       panelAlpha: typeof WM.getPanelAlpha === "function" ? WM.getPanelAlpha() : 0.72,
       scale: typeof WM.getCardScale === "function" ? WM.getCardScale() : 1.00,
-      headerTitle: typeof WM.getHeaderTitle === "function" ? WM.getHeaderTitle() : wmDefaultHeaderTitle,
     };
-  }
-
-  function refreshHeaderTitleUI(rawText) {
-    var clean = String(rawText == null ? "" : rawText).replace(/\s+/g, " ").trim().slice(0, 40);
-    var effective = clean || wmDefaultHeaderTitle;
-    if (wmHeaderTitlePreview) wmHeaderTitlePreview.textContent = effective;
-    for (var pi = 0; pi < wmTitlePresetBtns.length; pi++) {
-      wmTitlePresetBtns[pi].classList.toggle(
-        "active",
-        wmTitlePresetBtns[pi].getAttribute("data-wm-title-preset") === effective
-      );
-    }
   }
 
   function syncWmControlsUI() {
@@ -1525,13 +1565,6 @@
       b.classList.toggle("active", b.getAttribute("data-wm-quick") === cur.template);
     }
     if (wmTemplateSelect) wmTemplateSelect.value = cur.template;
-    if (wmHeaderTitleGroup) {
-      wmHeaderTitleGroup.style.display = cur.template === "armor_clean" ? "block" : "none";
-    }
-    if (wmHeaderTitleInput && document.activeElement !== wmHeaderTitleInput) {
-      wmHeaderTitleInput.value = cur.headerTitle === wmDefaultHeaderTitle ? "" : cur.headerTitle;
-    }
-    refreshHeaderTitleUI(cur.headerTitle);
     if (wmArmorControls) {
       var isArmorCur = typeof WM.isArmorTemplate === "function"
         ? WM.isArmorTemplate(cur.template)
@@ -1559,35 +1592,12 @@
 
   if (wmTemplateSelect) {
     wmTemplateSelect.addEventListener("change", function () {
-      if (wmHeaderTitleGroup) {
-        wmHeaderTitleGroup.style.display = this.value === "armor_clean" ? "block" : "none";
-      }
       if (wmArmorControls) {
         var isArmorSel = typeof WM.isArmorTemplate === "function"
           ? WM.isArmorTemplate(this.value)
           : (this.value === "armor" || this.value === "armor_clean");
         wmArmorControls.style.display = isArmorSel ? "block" : "none";
       }
-    });
-  }
-  if (wmHeaderTitleInput) {
-    wmHeaderTitleInput.addEventListener("input", function () {
-      refreshHeaderTitleUI(this.value);
-    });
-  }
-  if (btnResetHeaderTitle && wmHeaderTitleInput) {
-    btnResetHeaderTitle.addEventListener("click", function () {
-      wmHeaderTitleInput.value = "";
-      refreshHeaderTitleUI(wmDefaultHeaderTitle);
-    });
-  }
-  for (var tp = 0; tp < wmTitlePresetBtns.length; tp++) {
-    wmTitlePresetBtns[tp].addEventListener("click", function () {
-      var preset = this.getAttribute("data-wm-title-preset") || "";
-      if (wmHeaderTitleInput) {
-        wmHeaderTitleInput.value = preset === wmDefaultHeaderTitle ? "" : preset;
-      }
-      refreshHeaderTitleUI(preset);
     });
   }
   if (wmHelmetAlphaRange && wmHelmetAlphaVal) {
@@ -1617,9 +1627,6 @@
   el.btnMetaSave.addEventListener("click", function () {
     if (wmTemplateSelect && typeof WM.setTemplate === "function") {
       WM.setTemplate(wmTemplateSelect.value);
-    }
-    if (wmHeaderTitleInput && typeof WM.setHeaderTitle === "function") {
-      WM.setHeaderTitle(wmHeaderTitleInput.value);
     }
     if (wmHelmetAlphaRange && typeof WM.setHelmetAlpha === "function") {
       WM.setHelmetAlpha(1 - (parseFloat(wmHelmetAlphaRange.value || "0") / 100));

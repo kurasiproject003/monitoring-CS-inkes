@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-17
+ * Versi: v20261222-19
  *
- * Pembaruan v20261222-17:
+ * Pembaruan v20261222-19:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -1006,7 +1006,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v16",
+      "v19",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1040,19 +1040,7 @@
     var bodyY = y + hdrH;
     var cut = 24 * cU;
 
-    // 1) Bingkai luar armor emas bercahaya
-    octx.save();
-    octx.shadowColor = t.goldGlow;
-    octx.shadowBlur = 13 * cU;
-    drawChamferRect(octx, x, y, w, h, cut);
-    var outerGrad = octx.createLinearGradient(x, y, x + w, y + h);
-    outerGrad.addColorStop(0, t.goldOuter);
-    outerGrad.addColorStop(0.5, t.goldMid);
-    outerGrad.addColorStop(1, t.goldOuter);
-    octx.strokeStyle = outerGrad;
-    octx.lineWidth = 4.8 * cU;
-    octx.stroke();
-    octx.restore();
+
 
     // 2) Isi panel clipped
     octx.save();
@@ -1134,9 +1122,14 @@
       octx.fillStyle = rgbaStr(122, 16, 26, plateAlpha);
     }
     octx.fill();
-    octx.strokeStyle = isClean ? "rgba(251, 191, 36, 0.55)" : "rgba(251, 191, 36, 0.48)";
-    octx.lineWidth = (isClean ? 1.8 : 1.6) * cU;
+    // Garis tepi kuning emas khusus pada header saja
+    octx.save();
+    octx.shadowColor = t.goldGlow;
+    octx.shadowBlur = 8 * cU;
+    octx.strokeStyle = isClean ? "rgba(251, 191, 36, 0.92)" : "rgba(251, 191, 36, 0.85)";
+    octx.lineWidth = (isClean ? 2.6 : 2.2) * cU;
     octx.stroke();
+    octx.restore();
 
     // Siku cyan kiri & kanan pelat header
     octx.save();
@@ -1164,11 +1157,7 @@
 
     octx.restore();
 
-    // 3) Bingkai dalam tipis emas
-    drawChamferRect(octx, x + 5.5 * cU, y + 5.5 * cU, w - 11 * cU, h - 11 * cU, cut - 4 * cU);
-    octx.strokeStyle = "rgba(251, 191, 36, 0.34)";
-    octx.lineWidth = 1.2 * cU;
-    octx.stroke();
+
 
     // 4) Aksen garis cahaya cyan pada pinggiran bingkai
     octx.save();

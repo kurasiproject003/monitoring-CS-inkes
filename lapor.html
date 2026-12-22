@@ -988,16 +988,19 @@
         <div style="margin-bottom:10px;">
           <label class="section-label" for="qrAreaSelect">Kategori Area</label>
           <select id="qrAreaSelect">
-            <option value="">-- Pilih Area --</option>
-            <option value="Ruang Kantor (Dosen&amp;Staf)">Ruang Kantor (Dosen&amp;Staf)</option>
-            <option value="Ruang Khusus">Ruang Khusus</option>
-            <option value="Area Umum Luar">Area Umum Luar</option>
-            <option value="Area Umum Dalam">Area Umum Dalam</option>
-            <option value="Laboratorium">Laboratorium</option>
-            <option value="Mushola">Mushola</option>
-            <option value="Event">Event</option>
-            <option value="Semua Area">Semua Area</option>
-            <option value="Lainnya">Lainnya</option>
+            <option value="">-- Pilih Lantai / Area --</option>
+            <option value="Basement 2">Basement 2</option>
+            <option value="Basement 1">Basement 1</option>
+            <option value="Lt. 1">Lt. 1</option>
+            <option value="Lt. 2">Lt. 2</option>
+            <option value="Lt. 3">Lt. 3</option>
+            <option value="Lt. 4">Lt. 4</option>
+            <option value="Lt. 5">Lt. 5</option>
+            <option value="Lt. 6">Lt. 6</option>
+            <option value="Lt. 7">Lt. 7</option>
+            <option value="Lt. 8">Lt. 8</option>
+            <option value="Rooftop">Rooftop</option>
+            <option value="All Area">All Area</option>
           </select>
         </div>
 
@@ -1026,6 +1029,24 @@
       <div class="summary-pill-box">
         <span id="step3AreaSummary">📍 Area: -</span>
         <button type="button" id="btnEditAreaFromStep3" class="btn-link-sm">Ubah</button>
+      </div>
+      <div id="step3AreaEditBox" class="hidden" style="margin-bottom:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px;">
+        <label class="section-label" for="qrAreaSelectStep3" style="margin-bottom:4px;">Ubah Lantai / Area (Tahap 3)</label>
+        <select id="qrAreaSelectStep3">
+          <option value="">-- Pilih Lantai / Area --</option>
+            <option value="Basement 2">Basement 2</option>
+            <option value="Basement 1">Basement 1</option>
+            <option value="Lt. 1">Lt. 1</option>
+            <option value="Lt. 2">Lt. 2</option>
+            <option value="Lt. 3">Lt. 3</option>
+            <option value="Lt. 4">Lt. 4</option>
+            <option value="Lt. 5">Lt. 5</option>
+            <option value="Lt. 6">Lt. 6</option>
+            <option value="Lt. 7">Lt. 7</option>
+            <option value="Lt. 8">Lt. 8</option>
+            <option value="Rooftop">Rooftop</option>
+            <option value="All Area">All Area</option>
+        </select>
       </div>
 
       <h2 class="step-title">Isi Foto / Video Bukti Laporan</h2>
@@ -1109,6 +1130,11 @@
         </div>
       </div>
 
+      <div style="margin-top:10px;">
+        <button type="button" id="btnTogglePhotoGrid" class="btn-secondary-full" style="margin-top:0; padding:9px 12px; font-size:0.84rem;">
+          👁️ Tampilkan Foto Tersimpan (0)
+        </button>
+      </div>
       <div id="qrPhotoPreviewGrid" class="photo-grid hidden"></div>
 
       <div class="nav-btn-row">
@@ -1362,7 +1388,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261222-20"></script>
+  <script src="./watermark.js?v=20261222-21"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1598,6 +1624,85 @@
         syncSelectedTemplate();
       }
     }, true);
+  }
+})();
+</script>
+
+
+<script>
+(function () {
+  var sel2 = document.getElementById("qrAreaSelect");
+  var sel3 = document.getElementById("qrAreaSelectStep3");
+  var det = document.getElementById("qrAreaDetailInput");
+  var hidden = document.getElementById("qrAreaInput");
+  var editBox3 = document.getElementById("step3AreaEditBox");
+  var btnEdit3 = document.getElementById("btnEditAreaFromStep3");
+  var summary3 = document.getElementById("step3AreaSummary");
+  var grid = document.getElementById("qrPhotoPreviewGrid");
+  var btnToggle = document.getElementById("btnTogglePhotoGrid");
+
+  function persistAreaForWatermark(val) {
+    var clean = String(val || "").trim();
+    try {
+      localStorage.setItem("wdh_wm_custom_area_v1", clean);
+    } catch (e) {}
+    if (summary3 && clean) {
+      summary3.textContent = "📍 Area: " + clean;
+    }
+  }
+
+  function applyAreaValue(val) {
+    var clean = String(val || "").trim();
+    if (sel2) sel2.value = clean;
+    if (sel3) sel3.value = clean;
+    if (hidden) {
+      var extra = det ? det.value.trim() : "";
+      hidden.value = (clean && extra) ? (clean + " - " + extra) : (clean || extra);
+      hidden.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    persistAreaForWatermark(clean);
+  }
+
+  if (sel2) {
+    sel2.addEventListener("change", function () {
+      applyAreaValue(this.value);
+    });
+  }
+  if (sel3) {
+    sel3.addEventListener("change", function () {
+      applyAreaValue(this.value);
+    });
+  }
+  if (btnEdit3 && editBox3) {
+    btnEdit3.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      editBox3.classList.toggle("hidden");
+      if (!editBox3.classList.contains("hidden") && sel3 && sel2 && sel2.value) {
+        sel3.value = sel2.value;
+      }
+    }, true);
+  }
+
+  // Toggle grid foto agar thumbnail tersembunyi sampai tombol ditekan
+  function updateToggleLabel() {
+    if (!btnToggle || !grid) return;
+    var count = grid.querySelectorAll(".photo-thumb-card, img").length;
+    var isHidden = grid.classList.contains("hidden");
+    btnToggle.textContent = (isHidden ? "👁️ Tampilkan Foto Tersimpan (" : "🙈 Sembunyikan Foto Tersimpan (") + count + ")";
+  }
+
+  if (btnToggle && grid) {
+    grid.classList.add("hidden");
+    updateToggleLabel();
+    btnToggle.addEventListener("click", function () {
+      grid.classList.toggle("hidden");
+      updateToggleLabel();
+    });
+    var obs = new MutationObserver(function () {
+      updateToggleLabel();
+    });
+    obs.observe(grid, { childList: true, subtree: true });
   }
 })();
 </script>

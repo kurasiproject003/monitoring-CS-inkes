@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-20
+ * Versi: v20261222-21
  *
- * Pembaruan v20261222-20:
+ * Pembaruan v20261222-21:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -837,6 +837,8 @@
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
+    var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || "").trim();
+    var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
     var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
     var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
 
@@ -845,6 +847,7 @@
       waktuLines.length * lineH +
       rowGap +
       personilLines.length * lineH +
+      (areaLines.length ? (rowGap + areaLines.length * lineH) : 0) +
       (alamatLines.length ? (rowGap + alamatLines.length * lineH) : 0) +
       (coordsLines.length ? (rowGap + coordsLines.length * lineH) : 0) +
       rowGap +
@@ -877,6 +880,7 @@
       codeFont: codeFont,
       waktuLines: waktuLines,
       personilLines: personilLines,
+      areaLines: areaLines,
       alamatLines: alamatLines,
       coordsLines: coordsLines,
     };
@@ -971,6 +975,7 @@
 
     row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
+    if (m.areaLines && m.areaLines.length) row("Area", m.areaLines);
     if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);
     if (m.coordsLines && m.coordsLines.length) row("Koordinat", m.coordsLines);
 
@@ -1006,7 +1011,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v20",
+      "v21",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

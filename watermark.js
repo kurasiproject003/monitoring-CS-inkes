@@ -734,6 +734,67 @@
     ctx.restore();
   }
 
+  function drawMediaFit(ctx, media, destW, destH, mirrorX, opts) {
+    var srcW = media.videoWidth || media.naturalWidth || media.width || 0;
+    var srcH = media.videoHeight || media.naturalHeight || media.height || 0;
+    if (!srcW || !srcH) return;
+    var cfg = opts || {};
+    var bgTop = cfg.bgTop || "#0b1324";
+    var bgBottom = cfg.bgBottom || "#020617";
+    var blurPx = typeof cfg.blurPx === "number" ? cfg.blurPx : 18;
+    var dimAlpha = typeof cfg.dimAlpha === "number" ? cfg.dimAlpha : 0.35;
+
+    ctx.save();
+    var grad = ctx.createLinearGradient(0, 0, 0, destH);
+    grad.addColorStop(0, bgTop);
+    grad.addColorStop(1, bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, destW, destH);
+
+    // Latar blur proporsional (cover) agar tidak ada bar hitam kosong
+    var srcRatio = srcW / srcH;
+    var destRatio = destW / destH;
+    var sx = 0, sy = 0, sw = srcW, sh = srcH;
+    if (srcRatio > destRatio) {
+      sw = srcH * destRatio;
+      sx = (srcW - sw) / 2;
+    } else {
+      sh = srcW / destRatio;
+      sy = (srcH - sh) / 2;
+    }
+    ctx.save();
+    if (mirrorX) {
+      ctx.translate(destW, 0);
+      ctx.scale(-1, 1);
+    }
+    if (blurPx > 0 && "filter" in ctx) {
+      try { ctx.filter = "blur(" + blurPx + "px) saturate(1.1)"; } catch (e) {}
+    }
+    var pad = Math.max(12, blurPx * 2);
+    ctx.drawImage(media, sx, sy, sw, sh, -pad, -pad, destW + pad * 2, destH + pad * 2);
+    ctx.restore();
+
+    if (dimAlpha > 0) {
+      ctx.fillStyle = "rgba(2, 6, 23, " + dimAlpha + ")";
+      ctx.fillRect(0, 0, destW, destH);
+    }
+
+    // Frame utama fit penuh (contain) agar tidak terpotong/zoom
+    var scale = Math.min(destW / srcW, destH / srcH);
+    var drawW = srcW * scale;
+    var drawH = srcH * scale;
+    var dx = (destW - drawW) / 2;
+    var dy = (destH - drawH) / 2;
+
+    if (mirrorX) {
+      ctx.translate(destW, 0);
+      ctx.scale(-1, 1);
+      dx = destW - dx - drawW;
+    }
+    ctx.drawImage(media, 0, 0, srcW, srcH, dx, dy, drawW, drawH);
+    ctx.restore();
+  }
+
   // =========================================================================
   // STAMP KANAN ATAS & TEKS VERTIKAL TEPI KANAN
   // =========================================================================
@@ -1526,6 +1587,7 @@
     formatWaktuWib: formatWaktuWib,
     generateVerifyCode: generateVerifyCode,
     drawMediaCover: drawMediaCover,
+    drawMediaFit: drawMediaFit,
     draw: draw,
   };
 

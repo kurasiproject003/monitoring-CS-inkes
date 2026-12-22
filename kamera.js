@@ -465,8 +465,8 @@
     var constraints = {
       video: {
         facingMode: { ideal: state.facingMode },
-        width: { ideal: idealW },
-        height: { ideal: idealH },
+        width: { ideal: 1280, max: 1920 },
+        height: { ideal: 720, max: 1080 },
         frameRate: { ideal: TARGET_FPS, max: 30 },
       },
       audio: state.micEnabled
@@ -543,7 +543,14 @@
     var ch = el.canvas.height;
 
     if (el.video.readyState >= 2) {
-      WM.drawMediaCover(ctx, el.video, cw, ch, state.facingMode === "user");
+      if (typeof WM.drawMediaFit === "function") {
+        WM.drawMediaFit(ctx, el.video, cw, ch, state.facingMode === "user", {
+          blurPx: 16,
+          dimAlpha: 0.28
+        });
+      } else {
+        WM.drawMediaCover(ctx, el.video, cw, ch, state.facingMode === "user");
+      }
     } else {
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(0, 0, cw, ch);

@@ -1509,7 +1509,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261223-28"></script>
+  <script src="./watermark.js?v=20261223-30"></script>
   <script type="module" src="lapor.js?v=20261223-29"></script>
   <script>
     (function () {
@@ -1972,7 +1972,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-29";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-30";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2035,7 +2035,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261223-29");
+    params.set("v", "20261223-30");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();

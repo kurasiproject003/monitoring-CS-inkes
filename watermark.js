@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-23
+ * Versi: v20261222-25
  *
- * Pembaruan v20261222-23:
+ * Pembaruan v20261222-25:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -101,7 +101,7 @@
       cyanBright: "#7dd3fc",
       cyanGlow: "rgba(56, 189, 248, 0.80)",
       labelGold: "#fcd34d",
-      valueWhite: "#f8fafc",
+      valueWhite: "#ffffff",
       codeBoxBg: "#ffffff",
       codeText: "#0f172a",
       divider: "rgba(251, 191, 36, 0.42)",
@@ -122,7 +122,7 @@
       cyanBright: "#7dd3fc",
       cyanGlow: "rgba(56, 189, 248, 0.80)",
       labelGold: "#fcd34d",
-      valueWhite: "#f8fafc",
+      valueWhite: "#ffffff",
       codeBoxBg: "#ffffff",
       codeText: "#0f172a",
       divider: "rgba(251, 191, 36, 0.42)",
@@ -836,11 +836,13 @@
     var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     ctx.font = bodyFont;
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
-    var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
-    var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || "").trim();
-    if (!areaText && meta.personilText && String(meta.personilText).indexOf("•") !== -1) {
-      areaText = String(meta.personilText).split("•").slice(1).join("•").trim();
-    }
+    var personilLines = wrapTextLines(ctx, String(meta.personilText || "").split("•")[0].trim(), valMaxW);
+    var rawPersonil = String(meta.personilText || "").trim();
+    var personilParts = rawPersonil.split("•");
+    var cleanPersonil = personilParts[0].trim();
+    var fallbackArea = personilParts.length > 1 ? personilParts.slice(1).join("•").trim() : "";
+    var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || fallbackArea || "").trim();
+    meta.personilText = cleanPersonil || rawPersonil;
     var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
     var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
     var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
@@ -968,6 +970,37 @@
       ctx.fillStyle = t.bodyText;
       ctx.fillText(label, m.cardX + m.padX, curY);
       ctx.fillText(":", m.cardX + m.colonX, curY);
+      var usePill = (label === "Personil" || label === "Area") && lines.length > 0;
+      if (usePill) {
+        var maxLineW = 0;
+        for (var j = 0; j < lines.length; j++) {
+          var lw = ctx.measureText(lines[j]).width;
+          if (lw > maxLineW) maxLineW = lw;
+        }
+        var pPadX = 6 * cU;
+        var pPadY = 2.5 * cU;
+        var pX = m.cardX + m.valX - pPadX;
+        var pY = curY - m.lineH * 0.42 - pPadY;
+        var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
+        var pH = lines.length * m.lineH - m.lineH * 0.12 + pPadY * 2;
+        var pR = 6 * cU;
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 15, 28, 0.76)";
+        ctx.beginPath();
+        ctx.moveTo(pX + pR, pY);
+        ctx.lineTo(pX + pW - pR, pY);
+        ctx.quadraticCurveTo(pX + pW, pY, pX + pW, pY + pR);
+        ctx.lineTo(pX + pW, pY + pH - pR);
+        ctx.quadraticCurveTo(pX + pW, pY + pH, pX + pW - pR, pY + pH);
+        ctx.lineTo(pX + pR, pY + pH);
+        ctx.quadraticCurveTo(pX, pY + pH, pX, pY + pH - pR);
+        ctx.lineTo(pX, pY + pR);
+        ctx.quadraticCurveTo(pX, pY, pX + pR, pY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = (label === "Personil") ? "#4ade80" : (usePill ? "#ffffff" : t.bodyText);
       for (var i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
       }
@@ -1014,7 +1047,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v23",
+      "v25",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1296,8 +1329,39 @@
     function row(label, lines) {
       drawReadableText(label, m.cardX + m.padX, curY, t.labelGold);
       drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold);
+      var valColor = (label === "Personil") ? "#4ade80" : "#ffffff";
+      var usePill = (label === "Personil" || label === "Area") && lines.length > 0;
+      if (usePill) {
+        var maxLineW = 0;
+        for (var j = 0; j < lines.length; j++) {
+          var lw = ctx.measureText(lines[j]).width;
+          if (lw > maxLineW) maxLineW = lw;
+        }
+        var pPadX = 6 * cU;
+        var pPadY = 2.5 * cU;
+        var pX = m.cardX + m.valX - pPadX;
+        var pY = curY - m.lineH * 0.42 - pPadY;
+        var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
+        var pH = lines.length * m.lineH - m.lineH * 0.12 + pPadY * 2;
+        var pR = 6 * cU;
+        ctx.save();
+        ctx.fillStyle = "rgba(10, 15, 28, 0.76)";
+        ctx.beginPath();
+        ctx.moveTo(pX + pR, pY);
+        ctx.lineTo(pX + pW - pR, pY);
+        ctx.quadraticCurveTo(pX + pW, pY, pX + pW, pY + pR);
+        ctx.lineTo(pX + pW, pY + pH - pR);
+        ctx.quadraticCurveTo(pX + pW, pY + pH, pX + pW - pR, pY + pH);
+        ctx.lineTo(pX + pR, pY + pH);
+        ctx.quadraticCurveTo(pX, pY + pH, pX, pY + pH - pR);
+        ctx.lineTo(pX, pY + pR);
+        ctx.quadraticCurveTo(pX, pY, pX + pR, pY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
       for (var i = 0; i < lines.length; i++) {
-        drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, t.valueWhite);
+        drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, valColor);
       }
       curY += lines.length * m.lineH + m.rowGap;
     }

@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-25
+ * Versi: v20261222-26
  *
- * Pembaruan v20261222-25:
+ * Pembaruan v20261222-26:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -1000,7 +1000,7 @@
         ctx.fill();
         ctx.restore();
       }
-      ctx.fillStyle = (label === "Personil") ? "#4ade80" : (usePill ? "#ffffff" : t.bodyText);
+      ctx.fillStyle = (label === "Personil") ? "#4ade80" : ((label === "Area") ? "#f87171" : (usePill ? "#ffffff" : t.bodyText));
       for (var i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
       }
@@ -1047,7 +1047,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v25",
+      "v26",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1162,6 +1162,13 @@
     } else {
       octx.fillStyle = rgbaStr(122, 16, 26, plateAlpha);
     }
+    octx.fill();
+    // Gradasi gelap tipis di dalam kotak header agar teks judul tetap terbaca di atas latar terang
+    var titleScrim = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
+    titleScrim.addColorStop(0, "rgba(10, 12, 18, 0.42)");
+    titleScrim.addColorStop(0.5, "rgba(10, 12, 18, 0.62)");
+    titleScrim.addColorStop(1, "rgba(10, 12, 18, 0.48)");
+    octx.fillStyle = titleScrim;
     octx.fill();
     // Garis tepi kuning emas khusus pada header saja
     octx.save();
@@ -1329,7 +1336,7 @@
     function row(label, lines) {
       drawReadableText(label, m.cardX + m.padX, curY, t.labelGold);
       drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold);
-      var valColor = (label === "Personil") ? "#4ade80" : "#ffffff";
+      var valColor = (label === "Personil") ? "#4ade80" : ((label === "Area") ? "#f87171" : "#ffffff");
       var usePill = (label === "Personil" || label === "Area") && lines.length > 0;
       if (usePill) {
         var maxLineW = 0;

@@ -1,93 +1,205 @@
-function doGet(e) {
-  return ContentService
-    .createTextOutput(JSON.stringify({ status: 'ok', service: 'CS-Inhouse Monitoring Drive Bridge' }))
-    .setMimeType(ContentService.MimeType.JSON);
+/**
+ * CS-InHouse Monitoring - Google Drive Bridge (Google Apps Script)
+ * Versi : 2026.12.23 (Terpadu: Foto, Video Live -> Video_Laporan, Arsip ZIP, Foto Profil)
+ * Simpan di Kode.gs, lalu Terapkan -> Kelola deployment -> Edit -> Versi baru
+ */
+
+function doGet() {
+  return jsonResponse({
+    status: 'ok',
+    service: 'CS-InHouse Monitoring Drive Bridge',
+    version: '2026.12.23'
+  });
 }
 
 function doPost(e) {
   try {
-    const raw = e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '';
+    if (!raw) {
+      return jsonResponse({ status: 'error', message: 'Body permintaan kosong.' });
+    }
+
     const data = JSON.parse(raw);
 
     const parentId = extractFolderId(data.parentFolderUrl);
     if (!parentId) {
-      return jsonResponse({ status: 'error', message: 'Link atau ID Folder Induk Google Drive belum diatur oleh SPV.' });
+      return jsonResponse({
+        status: 'error',
+        message: 'Link atau ID Folder Induk Google Drive belum diatur oleh SPV.'
+      });
     }
 
-    const rootFolder = DriveApp.getFolderById(parentId);
-    let targetFolder;
-
-    if (data.isProfilePhoto) {
-      targetFolder = getOrCreateSubFolder(rootFolder, '_Foto_Profil_Personil');
-    } else {
-      const monthName = sanitizeName(data.monthFolder || 'Arsip_Bulanan');
-      const dateName = sanitizeName(data.dateFolder || 'Tanggal_Tidak_Diketahui');
-      const personName = sanitizeName(data.personName || 'Personil');
-
-      const monthFolder = getOrCreateSubFolder(rootFolder, monthName);
-      const dateFolder = getOrCreateSubFolder(monthFolder, dateName);
-      targetFolder = getOrCreateSubFolder(dateFolder, personName);
-    }
-
-    const base64Str = String(data.base64Data || '').replace(/^data:[^;]+;base64,/, '');
-    if (!base64Str) {
+    const parsed = parseBase64Payload(data.base64Data);
+    if (!parsed.base64) {
       return jsonResponse({ status: 'error', message: 'Data file kosong.' });
     }
 
-    const rawName = String(data.fileName || '').trim();
-    const rawMime = String(data.mimeType || '').toLowerCase().trim();
+    const rootFolder = DriveApp.getFolderById(parentId);
+    const meta = resolveFileMeta(data.fileName, data.mimeType, parsed.dataUriMime, data);
+    const targetFolder = resolveTargetFolder(rootFolder, data, meta);
 
-    const isZip =
-      rawMime.indexOf('zip') !== -1 ||
-      /\.zip$/i.test(rawName);
-    const isVideo =
-      !isZip && (
-        rawMime.indexOf('video/') === 0 ||
-        /\.(webm|mp4|mov|mkv|3gp)$/i.test(rawName)
-      );
-
-    const defaultExt = isZip
-      ? '.zip'
-      : (isVideo ? (rawMime.indexOf('mp4') !== -1 ? '.mp4' : '.webm') : '.jpg');
-    const mimeType = rawMime || (
-      isZip
-        ? 'application/zip'
-        : (isVideo ? (/\.mp4$/i.test(rawName) ? 'video/mp4' : 'video/webm') : 'image/jpeg')
-    );
-    const prefix = isZip ? 'arsip_' : (isVideo ? 'video_' : 'bukti_');
-    const fileName = sanitizeName(rawName || (prefix + new Date().getTime() + defaultExt));
-
-    const bytes = Utilities.base64Decode(base64Str);
-    const blob = Utilities.newBlob(bytes, mimeType, fileName);
+    const bytes = Utilities.base64Decode(parsed.base64);
+    const blob = Utilities.newBlob(bytes, meta.mimeType, meta.fileName);
 
     const file = targetFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
 
     const fileId = file.getId();
-    const sizeParam = data.isProfilePhoto ? 'w400' : (isVideo ? 'w640' : 'w1200');
-    const thumbnailUrl = isZip ? '' : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
-    const imageUrl = isZip ? '' : thumbnailUrl;
+    const sizeParam = data.isProfilePhoto ? 'w400' : (meta.isVideo ? 'w640' : 'w1200');
+    const thumbnailUrl = meta.isZip
+      ? ''
+      : ('https://drive.google.com/thumbnail?id=' + fileId + '&sz=' + sizeParam);
 
     return jsonResponse({
       status: 'success',
       fileId: fileId,
-      isVideo: isVideo,
-      mimeType: mimeType,
-      fileName: fileName,
-      imageUrl: imageUrl,
+      isVideo: meta.isVideo,
+      isZip: meta.isZip,
+      mimeType: meta.mimeType,
+      fileName: meta.fileName,
+      imageUrl: thumbnailUrl,
       thumbnailUrl: thumbnailUrl,
       driveUrl: file.getUrl(),
       folderPath: targetFolder.getName()
     });
   } catch (err) {
-    return jsonResponse({ status: 'error', message: err.message || String(err) });
+    return jsonResponse({
+      status: 'error',
+      message: (err && err.message) ? err.message : String(err)
+    });
   }
+}
+
+/**
+ * Menentukan folder tujuan di Google Drive:
+ * - Foto profil   : <Root>/_Foto_Profil_Personil
+ * - Foto/ZIP      : <Root>/<monthFolder>/<dateFolder>/<personName>
+ * - Video laporan : <Root>/<monthFolder>/<dateFolder>/<personName>/Video_Laporan
+ */
+function resolveTargetFolder(rootFolder, data, meta) {
+  if (data.isProfilePhoto) {
+    return getOrCreateSubFolder(rootFolder, '_Foto_Profil_Personil');
+  }
+
+  const monthName = sanitizeName(data.monthFolder, 'Arsip_Bulanan');
+  const dateName = sanitizeName(data.dateFolder, 'Tanggal_Tidak_Diketahui');
+  const personName = sanitizeName(data.personName, 'Personil');
+
+  const monthFolder = getOrCreateSubFolder(rootFolder, monthName);
+  const dateFolder = getOrCreateSubFolder(monthFolder, dateName);
+  const personFolder = getOrCreateSubFolder(dateFolder, personName);
+
+  if (meta && meta.isVideo) {
+    const videoFolderName = sanitizeName(data.videoSubFolder, 'Video_Laporan');
+    return getOrCreateSubFolder(personFolder, videoFolderName);
+  }
+
+  return personFolder;
+}
+
+/**
+ * Memisahkan header data URI (bila ada) dari isi base64 mentah
+ * memakai indexOf/slice agar cepat dan hemat memori saat unggah video.
+ */
+function parseBase64Payload(input) {
+  const str = String(input || '').trim();
+  const marker = ';base64,';
+  const markerIdx = str.indexOf(marker);
+
+  if (str.indexOf('data:') === 0 && markerIdx !== -1) {
+    const header = str.slice(5, markerIdx);
+    const dataUriMime = header.split(';')[0].toLowerCase().trim();
+    const base64 = str.slice(markerIdx + marker.length).replace(/\s+/g, '');
+    return { dataUriMime: dataUriMime, base64: base64 };
+  }
+
+  return {
+    dataUriMime: '',
+    base64: str.replace(/\s+/g, '')
+  };
+}
+
+/**
+ * Menormalkan MIME type (membuang parameter ;codecs=...),
+ * mendeteksi jenis file (ZIP / Video / Foto), dan memastikan ekstensi aman.
+ */
+function resolveFileMeta(rawNameInput, rawMimeInput, dataUriMime, data) {
+  const rawName = String(rawNameInput || '').trim();
+  const cleanMime = String(rawMimeInput || dataUriMime || '')
+    .split(';')[0]
+    .toLowerCase()
+    .trim();
+
+  const isZip =
+    cleanMime.indexOf('zip') !== -1 ||
+    /\.zip$/i.test(rawName);
+
+  const isVideoHint = !!(
+    data && (
+      data.isVideo === true ||
+      String(data.isVideo || '').toLowerCase() === 'true' ||
+      String(data.folderType || '').toLowerCase() === 'video'
+    )
+  );
+
+  const isVideo =
+    !isZip && (
+      isVideoHint ||
+      cleanMime.indexOf('video/') === 0 ||
+      /\.(webm|mp4|mov|mkv|3gp)$/i.test(rawName)
+    );
+
+  let mimeType = 'image/jpeg';
+  let defaultExt = '.jpg';
+
+  if (isZip) {
+    mimeType = 'application/zip';
+    defaultExt = '.zip';
+  } else if (isVideo) {
+    if (cleanMime.indexOf('mp4') !== -1 || /\.mp4$/i.test(rawName)) {
+      mimeType = 'video/mp4';
+      defaultExt = '.mp4';
+    } else if (cleanMime.indexOf('quicktime') !== -1 || /\.mov$/i.test(rawName)) {
+      mimeType = 'video/quicktime';
+      defaultExt = '.mov';
+    } else if (cleanMime.indexOf('matroska') !== -1 || /\.mkv$/i.test(rawName)) {
+      mimeType = 'video/x-matroska';
+      defaultExt = '.mkv';
+    } else if (cleanMime.indexOf('3gpp') !== -1 || /\.3gp$/i.test(rawName)) {
+      mimeType = 'video/3gpp';
+      defaultExt = '.3gp';
+    } else {
+      mimeType = 'video/webm';
+      defaultExt = '.webm';
+    }
+  } else {
+    if (cleanMime === 'image/png' || /\.png$/i.test(rawName)) {
+      mimeType = 'image/png';
+      defaultExt = '.png';
+    } else if (cleanMime === 'image/webp' || /\.webp$/i.test(rawName)) {
+      mimeType = 'image/webp';
+      defaultExt = '.webp';
+    }
+  }
+
+  const prefix = isZip ? 'arsip_' : (isVideo ? 'video_' : 'bukti_');
+  let fileName = sanitizeName(rawName, prefix + Date.now() + defaultExt);
+
+  if (!/\.(jpg|jpeg|png|webp|zip|webm|mp4|mov|mkv|3gp)$/i.test(fileName)) {
+    fileName += defaultExt;
+  }
+
+  return {
+    isZip: isZip,
+    isVideo: isVideo,
+    mimeType: mimeType,
+    fileName: fileName
+  };
 }
 
 function extractFolderId(input) {
   if (!input) return '';
-  const str = String(input).trim();
-  const match = str.match(/[-\w]{25,}/);
+  const match = String(input).trim().match(/[-\w]{25,}/);
   return match ? match[0] : '';
 }
 
@@ -99,11 +211,12 @@ function getOrCreateSubFolder(parentFolder, name) {
   return parentFolder.createFolder(name);
 }
 
-function sanitizeName(name) {
-  return String(name || '')
+function sanitizeName(name, fallback) {
+  const cleaned = String(name || '')
     .replace(/[\\/:*?"<>|]/g, '-')
     .replace(/\s+/g, ' ')
     .trim();
+  return cleaned || String(fallback || 'file');
 }
 
 function jsonResponse(obj) {

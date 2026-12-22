@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-26
+ * Versi: v20261223-27
  *
- * Pembaruan v20261222-26:
+ * Pembaruan v20261223-27:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -52,6 +52,36 @@
   var STORAGE_KEY_TPL = "wdh_wm_template_v2";
   // Dinaikkan ke v2 agar nilai solid 1.0 lama di browser tidak menimpa default baru
   var STORAGE_KEY_ALPHA = "wdh_wm_helmet_alpha_v2";
+  var STORAGE_KEY_CUSTOM_BG = "wdh_wm_custom_bg_v1";
+  var customBgImg = null;
+  var customBgDataUrl = "";
+  function loadCustomBgImage(dataUrl) {
+    customBgDataUrl = String(dataUrl || "").trim();
+    if (!customBgDataUrl) {
+      customBgImg = null;
+      frameCache.key = "";
+      return null;
+    }
+    var img = new Image();
+    img.onload = function () { frameCache.key = ""; };
+    img.src = customBgDataUrl;
+    customBgImg = img;
+    frameCache.key = "";
+    return img;
+  }
+  function getCustomBg() {
+    if (!customBgDataUrl) {
+      customBgDataUrl = readStorage(STORAGE_KEY_CUSTOM_BG, "");
+      if (customBgDataUrl && !customBgImg) loadCustomBgImage(customBgDataUrl);
+    }
+    return customBgDataUrl;
+  }
+  function setCustomBg(dataUrl) {
+    var clean = String(dataUrl || "").trim();
+    writeStorage(STORAGE_KEY_CUSTOM_BG, clean);
+    loadCustomBgImage(clean);
+    return clean;
+  }
   var STORAGE_KEY_PANEL_ALPHA = "wdh_wm_panel_alpha_v1";
   // Dinaikkan ke v2 agar skala lama (1.47) di localStorage tidak menimpa ukuran baru
   var STORAGE_KEY_SCALE = "wdh_wm_card_scale_v2";
@@ -1044,10 +1074,12 @@
     var isClean = tplName === "armor_clean";
     var alpha = getHelmetAlpha();
     var panelAlpha = getPanelAlpha();
-    var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
+    getCustomBg();
+    var activeBgImg = (customBgImg && customBgImg.complete && customBgImg.naturalWidth > 0) ? customBgImg : logos.helmet;
+    var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v26",
+      "v27",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1058,7 +1090,7 @@
       panelAlpha.toFixed(2),
       isClean ? 0 : (logos.inkes ? 1 : 0),
       isClean ? 0 : (logos.k3 ? 1 : 0),
-      hasHelmetImg ? 2 : 1,
+      (activeBgImg === customBgImg ? ("c" + customBgDataUrl.length) : (hasHelmetImg ? 2 : 1)),
     ].join("|");
 
     if (frameCache.key === cacheKey && frameCache.canvas) {
@@ -1109,12 +1141,12 @@
       if (hasHelmetImg) {
         octx.save();
         octx.globalAlpha = alpha;
-        var ratio = logos.helmet.naturalWidth / logos.helmet.naturalHeight;
+        var ratio = activeBgImg.naturalWidth / activeBgImg.naturalHeight;
         var dw = targetH * ratio;
         var dh = targetH;
         var dx = x + w - dw - 14 * cU;
         var dy = bodyY + (bodyInnerH - dh) / 2;
-        octx.drawImage(logos.helmet, dx, dy, dw, dh);
+        octx.drawImage(activeBgImg, dx, dy, dw, dh);
         octx.restore();
       } else {
         drawArmorHelmetFallback(
@@ -1468,6 +1500,8 @@
     setTemplate: setTemplate,
     getHelmetAlpha: getHelmetAlpha,
     setHelmetAlpha: setHelmetAlpha,
+    getCustomBg: getCustomBg,
+    setCustomBg: setCustomBg,
     getPanelAlpha: getPanelAlpha,
     setPanelAlpha: setPanelAlpha,
     getCardScale: getCardScale,

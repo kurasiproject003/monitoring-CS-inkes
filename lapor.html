@@ -1097,6 +1097,14 @@
               <span>100% (Hilang)</span>
             </div>
           </div>
+          <div class="wm-tpl-alpha-row" id="laporWmCustomBgRow">
+            <div class="wm-tpl-alpha-head">
+              <label for="laporWmBgFileInput">Gambar Background (Posisi Iron Man)</label>
+              <button type="button" id="laporWmBgReset" class="btn-link-sm">Reset</button>
+            </div>
+            <input type="file" id="laporWmBgFileInput" accept="image/*" style="font-size:0.75rem; width:100%;" />
+            <div id="laporWmBgStatus" class="wm-loc-status">Default: ironman-head.webp (pilih gambar dari HP untuk ganti instan).</div>
+          </div>
           <div class="wm-tpl-alpha-row" id="laporWmPanelAlphaRow">
             <div class="wm-tpl-alpha-head">
               <label for="laporWmPanelAlphaRange">Transparansi Latar Kartu</label>
@@ -1400,7 +1408,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261222-26"></script>
+  <script src="./watermark.js?v=20261223-27"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1786,6 +1794,68 @@
     mo.observe(step2Card, { attributes: true, attributeFilter: ["class"] });
     setTimeout(trySkipStep2, 300);
   }
+})();
+</script>
+
+
+<script>
+(function () {
+  var WM = window.WdhWatermark;
+  var fileInput = document.getElementById("laporWmBgFileInput");
+  var btnReset = document.getElementById("laporWmBgReset");
+  var statusEl = document.getElementById("laporWmBgStatus");
+  if (!WM || !fileInput) return;
+
+  function updateStatus() {
+    if (!statusEl) return;
+    var hasCustom = typeof WM.getCustomBg === "function" && !!WM.getCustomBg();
+    statusEl.textContent = hasCustom
+      ? "✓ Menggunakan gambar background kustom (aktif sebelum foto diambil)."
+      : "Default: ironman-head.webp (pilih gambar dari HP untuk ganti instan).";
+  }
+
+  fileInput.addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    if (!file) return;
+    if (statusEl) statusEl.textContent = "Memproses gambar...";
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      var img = new Image();
+      img.onload = function () {
+        var maxDim = 640;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          var s = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * s);
+          h = Math.round(h * s);
+        }
+        var c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        var ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        var dataUrl = c.toDataURL("image/webp", 0.82);
+        if (!dataUrl || dataUrl.indexOf("data:image/webp") !== 0) {
+          dataUrl = c.toDataURL("image/png");
+        }
+        if (typeof WM.setCustomBg === "function") WM.setCustomBg(dataUrl);
+        updateStatus();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  if (btnReset) {
+    btnReset.addEventListener("click", function () {
+      if (typeof WM.setCustomBg === "function") WM.setCustomBg("");
+      if (fileInput) fileInput.value = "";
+      updateStatus();
+    });
+  }
+
+  updateStatus();
 })();
 </script>
 

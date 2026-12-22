@@ -847,6 +847,88 @@
       color: #334155;
       cursor: pointer;
     }
+  
+    /* OVERLAY REKAM VIDEO NON-DESTRUKTIF (TANPA MERESET FOTO) */
+    .video-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9995;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+    }
+    .video-overlay-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+      color: #ffffff;
+      padding: 10px 12px;
+      border-bottom: 1.5px solid rgba(94, 234, 212, 0.35);
+      flex-shrink: 0;
+    }
+    .video-overlay-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .video-overlay-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .video-overlay-sub {
+      font-size: 0.7rem;
+      color: #ccfbf1;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .video-overlay-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .vo-btn {
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .vo-btn:active {
+      transform: scale(0.96);
+    }
+    .vo-btn.close {
+      background: rgba(185, 28, 28, 0.88);
+      border-color: rgba(252, 165, 165, 0.55);
+    }
+    .video-overlay-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #020617;
+    }
+    .video-overlay-tip {
+      background: #020617;
+      color: #94a3b8;
+      font-size: 0.68rem;
+      text-align: center;
+      padding: 5px 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -1408,7 +1490,33 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261223-27"></script>
+
+  <!-- Overlay Rekam Video Non-Destruktif (foto di Tahap 3 tidak di-reset) -->
+  <div id="qrVideoOverlay" class="video-overlay hidden" role="dialog" aria-modal="true" aria-label="Kamera Rekam Video Live">
+    <div class="video-overlay-bar">
+      <div class="video-overlay-info">
+        <div class="video-overlay-title">🔴 Rekam Video Live</div>
+        <div id="qrVideoOverlaySub" class="video-overlay-sub">Foto tersimpan tetap aman • Subfolder: Video_Laporan</div>
+      </div>
+      <div class="video-overlay-actions">
+        <button type="button" id="btnVoNewTab" class="vo-btn" title="Buka di tab baru jika kamera tidak muncul">↗ Tab Baru</button>
+        <button type="button" id="btnVoClose" class="vo-btn close" aria-label="Tutup kamera video">✕ Tutup</button>
+      </div>
+    </div>
+    <iframe
+      id="qrVideoFrame"
+      class="video-overlay-frame"
+      src="about:blank"
+      title="Kamera Rekam Video CS In-House"
+      allow="camera; microphone; autoplay; geolocation; fullscreen; clipboard-write"
+      allowfullscreen
+    ></iframe>
+    <div class="video-overlay-tip">
+      File video otomatis dipisah ke subfolder <b>Video_Laporan</b> di Google Drive. Jika kamera tidak muncul di dalam layar ini, ketuk <b>↗ Tab Baru</b>.
+    </div>
+  </div>
+
+  <script src="./watermark.js?v=20261223-28"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1856,6 +1964,188 @@
   }
 
   updateStatus();
+})();
+</script>
+
+
+<script>
+(function () {
+  var overlay = document.getElementById("qrVideoOverlay");
+  var frame = document.getElementById("qrVideoFrame");
+  var subEl = document.getElementById("qrVideoOverlaySub");
+  var btnClose = document.getElementById("btnVoClose");
+  var btnNewTab = document.getElementById("btnVoNewTab");
+  var btnVideoCam = document.getElementById("btnQrVideoCam");
+  var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
+  if (!overlay || !frame) return;
+
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan";
+  var pushedHistory = false;
+  var prevBodyOverflow = "";
+
+  function getSavedPhotoCount() {
+    var grid = document.getElementById("qrPhotoPreviewGrid");
+    if (grid) {
+      var thumbs = grid.querySelectorAll(".photo-thumb-card");
+      if (thumbs.length > 0) return thumbs.length;
+    }
+    var lbl = document.getElementById("qrPhotoCountLabel");
+    if (lbl) {
+      var m = String(lbl.textContent || "").match(/(\d+)\s*foto/i);
+      if (m) return parseInt(m[1], 10) || 0;
+    }
+    return 0;
+  }
+
+  function getActiveAreaContext() {
+    var gSel = document.getElementById("qrGedungSelectStep3");
+    var aSel = document.getElementById("qrAreaSelectStep3");
+    var hidden = document.getElementById("qrAreaInput");
+    var gedung = gSel ? String(gSel.value || "").trim() : "";
+    var lantai = aSel ? String(aSel.value || "").trim() : "";
+    var area = hidden ? String(hidden.value || "").trim() : "";
+    if (!area && gedung && lantai) area = gedung + " - " + lantai;
+    if (!area) area = gedung || lantai || "";
+    if (!area) {
+      try {
+        area = String(localStorage.getItem("wdh_wm_custom_area_v1") || "").trim();
+      } catch (e) {}
+    }
+    return { gedung: gedung, lantai: lantai, area: area };
+  }
+
+  function buildKameraUrl() {
+    var params = new URLSearchParams(window.location.search || "");
+    var ctx = getActiveAreaContext();
+
+    if (ctx.area) {
+      try { localStorage.setItem("wdh_wm_custom_area_v1", ctx.area); } catch (e) {}
+      params.set("area", ctx.area);
+    }
+    if (ctx.gedung) params.set("gedung", ctx.gedung);
+    if (ctx.lantai) params.set("lantai", ctx.lantai);
+
+    var userEl = document.getElementById("qrUserName");
+    var userPill = document.getElementById("btnEditBioQuick");
+    if (userEl && userPill && !userPill.classList.contains("hidden")) {
+      var pName = String(userEl.textContent || "").trim();
+      if (pName && pName !== "Personil") params.set("personil", pName);
+    }
+
+    var sesiEl = document.getElementById("qrActiveSessionBadge");
+    if (sesiEl) {
+      var sesiText = String(sesiEl.textContent || "").trim();
+      if (sesiText && sesiText !== "Sesi Aktif") params.set("sesi", sesiText);
+    }
+
+    params.set("mode", "video");
+    params.set("video", "1");
+    params.set("from", "lapor_overlay");
+    params.set("keepDraft", "1");
+    params.set("subfolder", "Video_Laporan");
+    params.set("videoSubFolder", "Video_Laporan");
+
+    try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
+    return "./kamera.html?" + params.toString();
+  }
+
+  function releaseIframe() {
+    try {
+      frame.src = "about:blank";
+    } catch (e) {}
+  }
+
+  function closeVideoOverlay(fromPopState) {
+    if (overlay.classList.contains("hidden")) return;
+    overlay.classList.add("hidden");
+    releaseIframe();
+    document.body.style.overflow = prevBodyOverflow;
+
+    if (pushedHistory && !fromPopState) {
+      pushedHistory = false;
+      try {
+        if (history.state && history.state.wdhVideoOverlay === 1) {
+          history.back();
+        }
+      } catch (e) {}
+    } else if (fromPopState) {
+      pushedHistory = false;
+    }
+  }
+
+  function openVideoOverlay(e) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    }
+
+    currentKameraUrl = buildKameraUrl();
+    var count = getSavedPhotoCount();
+    if (subEl) {
+      subEl.textContent = (count > 0 ? (count + " foto tetap aman • ") : "") + "Subfolder Drive: Video_Laporan";
+    }
+
+    prevBodyOverflow = document.body.style.overflow || "";
+    document.body.style.overflow = "hidden";
+    overlay.classList.remove("hidden");
+
+    if (!pushedHistory) {
+      try {
+        history.pushState({ wdhVideoOverlay: 1 }, "");
+        pushedHistory = true;
+      } catch (err) {}
+    }
+
+    // Muat dengan location.replace di dalam iframe agar tidak menumpuk riwayat browser
+    try {
+      if (frame.contentWindow && frame.contentWindow.location) {
+        frame.contentWindow.location.replace(currentKameraUrl);
+      } else {
+        frame.src = currentKameraUrl;
+      }
+    } catch (err) {
+      frame.src = currentKameraUrl;
+    }
+  }
+
+  // Intercept klik tombol Rekam Video pada fase capture agar popup reset & navigasi lapor.js tidak terpicu
+  if (btnVideoCam) btnVideoCam.addEventListener("click", openVideoOverlay, true);
+  if (btnVideoStep2) btnVideoStep2.addEventListener("click", openVideoOverlay, true);
+
+  if (btnClose) {
+    btnClose.addEventListener("click", function () {
+      closeVideoOverlay(false);
+    });
+  }
+
+  if (btnNewTab) {
+    btnNewTab.addEventListener("click", function () {
+      var targetUrl = currentKameraUrl;
+      try {
+        window.open(targetUrl, "_blank", "noopener");
+      } catch (err) {}
+      closeVideoOverlay(false);
+    });
+  }
+
+  // Auto-tutup overlay jika pengguna menekan tombol "Kembali" ke lapor.html dari dalam kamera.html
+  frame.addEventListener("load", function () {
+    if (overlay.classList.contains("hidden")) return;
+    try {
+      var p = String((frame.contentWindow && frame.contentWindow.location && frame.contentWindow.location.pathname) || "");
+      if (p && /\/lapor\.html$/i.test(p)) {
+        closeVideoOverlay(false);
+      }
+    } catch (err) {}
+  });
+
+  // Tombol Back HP menutup overlay video tanpa meninggalkan lapor.html & tanpa mereset foto
+  window.addEventListener("popstate", function () {
+    if (!overlay.classList.contains("hidden")) {
+      closeVideoOverlay(true);
+    }
+  });
 })();
 </script>
 

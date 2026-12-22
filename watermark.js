@@ -1,6 +1,11 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261223-27
+ * Versi: v20261223-28
+ *
+ * Pembaruan v20261223-28:
+ *  - Sinkronisasi versi & cacheKey v28 dengan update alur Rekam Video non-destruktif
+ *    di lapor.html dan pemisahan subfolder Video_Laporan di Code_GAS_Drive.
+ *  - Seluruh fitur terkunci v20261223-27 dipertahankan 100% tanpa perubahan visual.
  *
  * Pembaruan v20261223-27:
  *  - Membaca koordinat & alamat kustom dari localStorage
@@ -1079,7 +1084,7 @@
     var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v27",
+      "v28",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

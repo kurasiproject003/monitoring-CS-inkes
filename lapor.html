@@ -1128,9 +1128,21 @@
       </div>
 
       <h2 class="step-title">Pilih Keterangan</h2>
-      <p class="step-desc">Klik satu atau beberapa template keterangan di bawah:</p>
+      <p class="step-desc">Pilih template (opsional) atau langsung upload/share tanpa mengisi keterangan:</p>
 
-      <div class="tpl-chips" id="qrTemplateList"></div>
+      <div style="margin-bottom:6px;">
+        <select id="qrTemplateSelect" class="form-control" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid #cbd5e1; background:#fff; font-size:0.9rem; font-weight:600; color:#0f172a;">
+          <option value="">-- Pilih template keterangan (opsional) --</option>
+          <option value="Area sudah bersih &amp; rapi">Area sudah bersih &amp; rapi</option>
+          <option value="Toilet bersih, kering &amp; wangi">Toilet bersih, kering &amp; wangi</option>
+          <option value="Tempat sampah sudah dikosongkan">Tempat sampah sudah dikosongkan</option>
+          <option value="AC &amp; lampu sudah dicek / dimatikan">AC &amp; lampu sudah dicek / dimatikan</option>
+          <option value="Lift / pompa air dicek &amp; normal">Lift / pompa air dicek &amp; normal</option>
+          <option value="Temuan kerusakan / butuh tindak lanjut Sarpras">Temuan kerusakan / butuh tindak lanjut Sarpras</option>
+          <option value="Done ✅">Done ✅</option>
+        </select>
+        <div id="qrTemplateList" style="display:none;"></div>
+      </div>
 
       <div style="margin-top:8px;">
         <label class="section-label" for="qrOptionalNote">Keterangan Tambahan <span style="font-weight:400; color:#64748b;">(Opsional)</span></label>
@@ -1350,7 +1362,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261222-16"></script>
+  <script src="./watermark.js?v=20261222-17"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1544,5 +1556,26 @@
       } catch (e) {}
     })();
   </script>
+
+<script>
+(function () {
+  var sel = document.getElementById("qrTemplateSelect");
+  var note = document.getElementById("qrOptionalNote");
+  if (!sel || !note) return;
+  sel.addEventListener("change", function () {
+    var val = this.value;
+    if (!val) return;
+    var cur = (note.value || "").trim();
+    if (!cur) {
+      note.value = val;
+    } else if (cur.indexOf(val) === -1) {
+      note.value = cur + " • " + val;
+    }
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+    note.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+})();
+</script>
+
 </body>
 </html>

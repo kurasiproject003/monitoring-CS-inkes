@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-22
+ * Versi: v20261222-23
  *
- * Pembaruan v20261222-22:
+ * Pembaruan v20261222-23:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -1014,7 +1014,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v22",
+      "v23",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1095,7 +1095,7 @@
       }
 
       // Lapisan gelap pelindung baca (scrim) agar teks keterangan tetap jelas terbaca
-      var scrimStrength = Math.min(0.68, 0.24 + alpha * 0.40);
+      var scrimStrength = Math.min(0.68, 0.24 + alpha * 0.40) * panelAlpha;
       var scrimGrad = octx.createLinearGradient(x, bodyY, x + w, bodyY);
       scrimGrad.addColorStop(0.0, rgbaStr(24, 4, 9, scrimStrength * 0.92));
       scrimGrad.addColorStop(0.60, rgbaStr(24, 4, 9, scrimStrength * 0.78));
@@ -1304,6 +1304,7 @@
 
     row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
+    if (m.areaLines && m.areaLines.length) row("Area", m.areaLines);
     if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);
     if (m.coordsLines && m.coordsLines.length) row("Koordinat", m.coordsLines);
 

@@ -189,7 +189,7 @@
     /* 4-STEP STEPPER BAR */
     .stepper-bar {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 12px;
     }
@@ -889,7 +889,7 @@
         <div class="step-num" id="numStep1">1</div>
         <div>Akun</div>
       </div>
-      <div class="step-pill" id="pillStep2" data-step="2">
+      <div class="step-pill hidden" id="pillStep2" data-step="2">
         <div class="step-num" id="numStep2">2</div>
         <div>Area</div>
       </div>
@@ -1030,23 +1030,35 @@
         <span id="step3AreaSummary">📍 Area: -</span>
         <button type="button" id="btnEditAreaFromStep3" class="btn-link-sm">Ubah</button>
       </div>
-      <div id="step3AreaEditBox" class="hidden" style="margin-bottom:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px 10px;">
-        <label class="section-label" for="qrAreaSelectStep3" style="margin-bottom:4px;">Ubah Lantai / Area (Tahap 3)</label>
-        <select id="qrAreaSelectStep3">
-          <option value="">-- Pilih Lantai / Area --</option>
-            <option value="Basement 2">Basement 2</option>
-            <option value="Basement 1">Basement 1</option>
-            <option value="Lt. 1">Lt. 1</option>
-            <option value="Lt. 2">Lt. 2</option>
-            <option value="Lt. 3">Lt. 3</option>
-            <option value="Lt. 4">Lt. 4</option>
-            <option value="Lt. 5">Lt. 5</option>
-            <option value="Lt. 6">Lt. 6</option>
-            <option value="Lt. 7">Lt. 7</option>
-            <option value="Lt. 8">Lt. 8</option>
-            <option value="Rooftop">Rooftop</option>
-            <option value="All Area">All Area</option>
-        </select>
+      <div id="step3AreaEditBox" style="margin-bottom:10px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 11px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label class="section-label" for="qrGedungSelectStep3" style="margin-bottom:4px; font-size:0.78rem;">Gedung</label>
+            <select id="qrGedungSelectStep3">
+              <option value="">-- Pilih Gedung --</option>
+              <option value="Gedung RS">Gedung RS</option>
+              <option value="Gedung K">Gedung K</option>
+            </select>
+          </div>
+          <div>
+            <label class="section-label" for="qrAreaSelectStep3" style="margin-bottom:4px; font-size:0.78rem;">Lantai / Area</label>
+            <select id="qrAreaSelectStep3">
+              <option value="">-- Pilih Lantai --</option>
+              <option value="Basement 2">Basement 2</option>
+              <option value="Basement 1">Basement 1</option>
+              <option value="Lt. 1">Lt. 1</option>
+              <option value="Lt. 2">Lt. 2</option>
+              <option value="Lt. 3">Lt. 3</option>
+              <option value="Lt. 4">Lt. 4</option>
+              <option value="Lt. 5">Lt. 5</option>
+              <option value="Lt. 6">Lt. 6</option>
+              <option value="Lt. 7">Lt. 7</option>
+              <option value="Lt. 8">Lt. 8</option>
+              <option value="Rooftop">Rooftop</option>
+              <option value="All Area">All Area</option>
+            </select>
+          </div>
+        </div>
       </div>
 
       <h2 class="step-title">Isi Foto / Video Bukti Laporan</h2>
@@ -1388,7 +1400,7 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261222-21"></script>
+  <script src="./watermark.js?v=20261222-22"></script>
   <script type="module" src="lapor.js?v=20261221-1"></script>
   <script>
     (function () {
@@ -1703,6 +1715,76 @@
       updateToggleLabel();
     });
     obs.observe(grid, { childList: true, subtree: true });
+  }
+})();
+</script>
+
+
+<script>
+(function () {
+  var gSel = document.getElementById("qrGedungSelectStep3");
+  var aSel = document.getElementById("qrAreaSelectStep3");
+  var aSel2 = document.getElementById("qrAreaSelect");
+  var hidden = document.getElementById("qrAreaInput");
+  var summary3 = document.getElementById("step3AreaSummary");
+  var step2Card = document.getElementById("step2Card");
+  var btnToStep3 = document.getElementById("btnToStep3");
+
+  function buildCombinedArea() {
+    var g = gSel ? (gSel.value || "").trim() : "";
+    var a = aSel ? (aSel.value || "").trim() : "";
+    if (g && a) return g + " - " + a;
+    return g || a || "";
+  }
+
+  function syncGedungLantai() {
+    var combined = buildCombinedArea();
+    try {
+      localStorage.setItem("wdh_wm_custom_area_v1", combined);
+    } catch (e) {}
+    if (aSel2 && aSel && aSel.value) aSel2.value = aSel.value;
+    if (hidden) {
+      hidden.value = combined;
+      hidden.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (summary3) {
+      summary3.textContent = "📍 Area: " + (combined || "-");
+    }
+  }
+
+  if (gSel) gSel.addEventListener("change", syncGedungLantai);
+  if (aSel) aSel.addEventListener("change", syncGedungLantai);
+
+  // Pulihkan dari localStorage jika ada
+  try {
+    var saved = localStorage.getItem("wdh_wm_custom_area_v1") || "";
+    if (saved) {
+      if (saved.indexOf(" - ") !== -1) {
+        var parts = saved.split(" - ");
+        if (gSel) gSel.value = parts[0].trim();
+        if (aSel) aSel.value = parts.slice(1).join(" - ").trim();
+      } else if (saved === "Gedung RS" || saved === "Gedung K") {
+        if (gSel) gSel.value = saved;
+      } else {
+        if (aSel) aSel.value = saved;
+      }
+    }
+  } catch (e) {}
+  syncGedungLantai();
+
+  // Auto-skip Tahap 2 (Area) jika terbuka oleh lapor.js
+  function trySkipStep2() {
+    if (step2Card && !step2Card.classList.contains("hidden") && btnToStep3) {
+      if (hidden && !hidden.value.trim()) {
+        hidden.value = buildCombinedArea() || "All Area";
+      }
+      btnToStep3.click();
+    }
+  }
+  if (step2Card) {
+    var mo = new MutationObserver(trySkipStep2);
+    mo.observe(step2Card, { attributes: true, attributeFilter: ["class"] });
+    setTimeout(trySkipStep2, 300);
   }
 })();
 </script>

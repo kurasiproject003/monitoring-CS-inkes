@@ -1,8 +1,8 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261222-21
+ * Versi: v20261222-22
  *
- * Pembaruan v20261222-21:
+ * Pembaruan v20261222-22:
  *  - Membaca koordinat & alamat kustom dari localStorage
  *    (wdh_wm_custom_coords_v1, wdh_wm_custom_address_v1).
  *  - Menambahkan toggle ON/OFF baris Alamat & Koordinat
@@ -838,6 +838,9 @@
     var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
     var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
     var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || "").trim();
+    if (!areaText && meta.personilText && String(meta.personilText).indexOf("•") !== -1) {
+      areaText = String(meta.personilText).split("•").slice(1).join("•").trim();
+    }
     var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
     var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
     var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
@@ -1011,7 +1014,7 @@
     var hasHelmetImg = !!(logos.helmet && logos.helmet.complete && logos.helmet.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v21",
+      "v22",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

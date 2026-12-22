@@ -148,6 +148,27 @@
   // ---------------------------------------------------------------------------
   // Utilitas UI
   // ---------------------------------------------------------------------------
+
+  var busyOverlayEl = document.getElementById("wdhBusyOverlay");
+  var busyTitleEl = document.getElementById("wdhBusyTitle");
+  var busySubEl = document.getElementById("wdhBusySub");
+
+  function setBusyState(active, title, sub, btnEl, btnLabel) {
+    if (busyOverlayEl) {
+      busyOverlayEl.hidden = !active;
+    }
+    if (active) {
+      if (busyTitleEl && title) busyTitleEl.textContent = title;
+      if (busySubEl && sub) busySubEl.textContent = sub;
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '<span class="btn-spin-inline" aria-hidden="true"></span>' + (btnLabel || "Memproses...");
+      }
+    } else if (btnEl && typeof btnLabel === "string") {
+      btnEl.textContent = btnLabel;
+    }
+  }
+
   function showBanner(msg, isError) {
     if (!msg) {
       el.banner.hidden = true;
@@ -1180,6 +1201,13 @@
   }
 
   function downloadLocalBackup() {
+    setBusyState(
+      true,
+      "Menyimpan ke HP...",
+      "Sedang menyiapkan file ke penyimpanan perangkat.",
+      el.btnDownloadLocal,
+      "Menyimpan..."
+    );
     if (!state.capturedBlob) return;
     var a = document.createElement("a");
     a.href = URL.createObjectURL(state.capturedBlob);
@@ -1190,8 +1218,8 @@
       URL.revokeObjectURL(a.href);
       a.remove();
     }, 1000);
+    setBusyState(false, "", "", el.btnDownloadLocal, "Simpan HP");
   }
-
   function uploadAndSaveReport() {
     if (!state.capturedBlob) return;
     if (!state.fbReady || !state.user) {
@@ -1217,9 +1245,14 @@
     var parts = state.capturedParts;
     var code = state.capturedCode;
 
-    el.btnUploadDrive.disabled = true;
     el.btnRetake.disabled = true;
-    el.btnUploadDrive.textContent = "Mengunggah...";
+    setBusyState(
+      true,
+      state.capturedType === "video" ? "Mengupload video..." : "Mengirim laporan...",
+      "Sedang mengirim file ke Google Drive & menyimpan data ke database.",
+      el.btnUploadDrive,
+      "Mengunggah..."
+    );
     showUploadStatus("1/2 Mengunggah " + (isVideo ? "video" : "foto") + " ke Google Drive...", false);
 
     blobToDataUrl(state.capturedBlob)
@@ -1343,7 +1376,7 @@
           "Berhasil terkirim! Kode " + code + " sudah tersimpan di Drive, Dashboard Utama, dan cek.html.",
           false
         );
-        el.btnUploadDrive.textContent = "Terkirim ✓";
+        setBusyState(false, "", "", el.btnUploadDrive, "Terkirim ✓");
         el.btnRetake.disabled = false;
         el.btnRetake.textContent = "Rekam / Foto Lagi";
 
@@ -1357,8 +1390,8 @@
       .catch(function (err) {
         console.error("Upload laporan gagal:", err);
         showUploadStatus("Gagal mengirim: " + (err.message || err), true);
+        setBusyState(false, "", "", el.btnUploadDrive, "Coba Lagi");
         el.btnUploadDrive.disabled = false;
-        el.btnUploadDrive.textContent = "Coba Lagi";
         el.btnRetake.disabled = false;
       });
   }

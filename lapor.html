@@ -929,7 +929,23 @@
       border-top: 1px solid rgba(148, 163, 184, 0.2);
       flex-shrink: 0;
     }
-  </style>
+  
+    .btn-spin-inline {
+      display: inline-block;
+      width: 15px;
+      height: 15px;
+      margin-right: 7px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      animation: wdhSpinRingLapor 0.75s linear infinite;
+    }
+    @keyframes wdhSpinRingLapor {
+      to { transform: rotate(360deg); }
+    }
+
+</style>
 </head>
 <body>
   <div class="qr-shell">
@@ -1509,8 +1525,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261223-30"></script>
-  <script type="module" src="lapor.js?v=20261223-29"></script>
+  <script src="./watermark.js?v=20261223-41"></script>
+  <script type="module" src="lapor.js?v=20261223-41"></script>
   <script>
     (function () {
       try {
@@ -1972,7 +1988,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-30";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-41";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2035,7 +2051,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261223-30");
+    params.set("v", "20261223-41");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();

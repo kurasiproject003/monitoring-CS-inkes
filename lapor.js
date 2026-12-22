@@ -1857,7 +1857,10 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
 
   isUploadingNow = true;
   const btnSubmit = document.getElementById("btnQrSubmit");
-  if (btnSubmit) btnSubmit.disabled = true;
+  if (btnSubmit) {
+    btnSubmit.disabled = true;
+    btnSubmit.innerHTML = '<span class="btn-spin-inline" aria-hidden="true"></span>Mengupload ke Drive...';
+  }
 
   await requestNotificationPermissionSafely();
   await acquireWakeLock();

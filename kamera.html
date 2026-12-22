@@ -208,6 +208,70 @@
         font-size: 11px;
       }
     }
+  
+    /* Modern circular loading ring (V41) */
+    .wdh-busy-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .wdh-busy-overlay[hidden] {
+      display: none;
+    }
+    .wdh-busy-card {
+      width: min(320px, 90vw);
+      padding: 24px 22px;
+      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      text-align: center;
+      color: #f8fafc;
+    }
+    .wdh-spinner-ring {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto 14px;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, rgba(45, 212, 191, 0.08) 0deg, rgba(45, 212, 191, 0.25) 140deg, #2dd4bf 320deg, #38bdf8 360deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+      animation: wdhSpinRing 0.85s linear infinite;
+    }
+    .wdh-busy-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      color: #f1f5f9;
+      margin-bottom: 4px;
+    }
+    .wdh-busy-sub {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .btn-spin-inline {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      margin-right: 7px;
+      vertical-align: -2px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      animation: wdhSpinRing 0.75s linear infinite;
+    }
+    @keyframes wdhSpinRing {
+      to { transform: rotate(360deg); }
+    }
+
   </style>
 </head>
 <body>
@@ -400,8 +464,17 @@
   <script src="./firebase-config.js?v=20261221-1"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
-  <script src="./watermark.js?v=20261223-30"></script>
-  <script src="./kamera.js?v=20261223-30"></script>
+    <!-- Overlay loading lingkaran berputar saat Kirim Laporan / Simpan HP (V41) -->
+  <div id="wdhBusyOverlay" class="wdh-busy-overlay" hidden aria-live="polite" aria-busy="true">
+    <div class="wdh-busy-card">
+      <div class="wdh-spinner-ring" aria-hidden="true"></div>
+      <div id="wdhBusyTitle" class="wdh-busy-title">Mengirim laporan...</div>
+      <div id="wdhBusySub" class="wdh-busy-sub">Mohon tunggu, sedang memproses ke Google Drive &amp; database.</div>
+    </div>
+  </div>
+
+  <script src="./watermark.js?v=20261223-41"></script>
+  <script src="./kamera.js?v=20261223-41"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

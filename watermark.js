@@ -913,25 +913,25 @@
       : baseScale;
 
     var cU = u * effScale;
-    var maxCardW = width - 92 * u;
-    var cardW = Math.min(860 * cU, maxCardW);
+    var maxCardW = width - 64 * u;
+    var cardW = Math.min(960 * cU, maxCardW);
 
     var headerH = (isClean ? 112 : 146) * cU;
     var padX = 24 * cU;
-    var padTop = 28 * cU;
-    var padBottom = 28 * cU;
-    var lineH = 56 * cU;
-    var rowGap = 14 * cU;
-    var codePillH = 68 * cU;
-    var labelW = 186 * cU;
+    var padTop = 30 * cU;
+    var padBottom = 30 * cU;
+    var lineH = 62 * cU;
+    var rowGap = 16 * cU;
+    var codePillH = 74 * cU;
+    var labelW = 192 * cU;
     var colonX = padX + labelW;
-    var valX = colonX + 18 * cU;
-    var valMaxW = cardW - valX - 22 * cU;
+    var valX = colonX + 20 * cU;
+    var valMaxW = Math.max(240 * cU, cardW - valX - padX - 16 * cU);
 
-    var bodyFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
-    var clockFont = "900 " + 56 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-    var subMetaFont = "700 " + 32 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
-    var labelFont = "700 " + 34 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
+    var bodyFont = "800 " + 46 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
+    var clockFont = "900 " + 64 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    var subMetaFont = "800 " + 42 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
+    var labelFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
     var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     var rawWaktu = String(meta.waktuText || "").trim();
@@ -962,8 +962,23 @@
       .replace(/,\s*Kota Tangerang Selatan/i, " • Tangsel")
       .replace(/,\s*Tangerang Selatan/i, " • Tangsel");
     ctx.font = subMetaFont;
-    var alamatLines = (meta.showAddress && compactAlamat) ? wrapTextLines(ctx, compactAlamat, valMaxW).slice(0, 2) : [];
-    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW).slice(0, 1) : [];
+    function fitLinesStrict(linesArr, maxLines) {
+      var out = [];
+      var lim = Math.min(linesArr.length, maxLines);
+      for (var li = 0; li < lim; li++) {
+        var s = String(linesArr[li] || "").trim();
+        while (s.length > 4 && ctx.measureText(s).width > valMaxW) {
+          s = s.slice(0, -1).trim();
+        }
+        if (li === lim - 1 && linesArr.length > maxLines && !s.endsWith("…")) {
+          s = s.slice(0, -1) + "…";
+        }
+        out.push(s);
+      }
+      return out;
+    }
+    var alamatLines = (meta.showAddress && compactAlamat) ? fitLinesStrict(wrapTextLines(ctx, compactAlamat, valMaxW), 2) : [];
+    var coordsLines = (meta.showCoords && meta.coordsText) ? fitLinesStrict(wrapTextLines(ctx, meta.coordsText, valMaxW), 1) : [];
 
     var clockRowH = Math.max(lineH * 1.18, 66 * cU);
     var subRowH = Math.max(lineH * 0.84, 46 * cU);
@@ -1105,9 +1120,9 @@
     var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
     if (dateStr) {
       ctx.font = m.subMetaFont || m.bodyFont;
-      ctx.fillStyle = "#334155";
-      var dateX = m.cardX + m.valX + clkW + 14 * cU;
-      var maxDateW = (m.cardX + m.cardW - m.padX) - dateX;
+      ctx.fillStyle = "#0f172a";
+      var dateX = m.cardX + m.valX + clkW + 16 * cU;
+      var maxDateW = (m.cardX + m.cardW - m.padX - 8 * cU) - dateX;
       if (maxDateW > 40 * cU) {
         var clippedDate = dateStr;
         while (clippedDate.length > 3 && ctx.measureText(clippedDate).width > maxDateW) {
@@ -1503,8 +1518,8 @@
     var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
     if (dateStr) {
       ctx.font = m.subMetaFont || m.bodyFont;
-      var dateX = m.cardX + m.valX + clkW + 14 * cU;
-      var maxDateW = (m.cardX + m.cardW - m.padX) - dateX;
+      var dateX = m.cardX + m.valX + clkW + 16 * cU;
+      var maxDateW = (m.cardX + m.cardW - m.padX - 8 * cU) - dateX;
       if (maxDateW > 40 * cU) {
         var clippedDate = dateStr;
         while (clippedDate.length > 3 && ctx.measureText(clippedDate).width > maxDateW) {

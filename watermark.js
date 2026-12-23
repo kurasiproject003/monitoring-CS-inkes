@@ -918,20 +918,24 @@
 
     var headerH = (isClean ? 112 : 146) * cU;
     var padX = 24 * cU;
-    var padTop = 26 * cU;
-    var padBottom = 26 * cU;
-    var lineH = 52 * cU;
-    var rowGap = 16 * cU;
-    var codePillH = 68 * cU;
-    var labelW = 186 * cU;
-    var colonX = padX + labelW;
-    var valX = colonX + 18 * cU;
-    var valMaxW = cardW - valX - 24 * cU;
-
-    var bodyFont = "700 " + 34.5 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
-    var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    var padTop = 28 * cU;
+    var padBottom = 28 * cU;
+    var lineH = 56 * cU;
+    var rowGap = 14 * cU;
+    var valMaxW = cardW - valX - 22 * cU;
+    var bodyFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
+    var clockFont = "900 " + 56 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    var subMetaFont = "700 " + 32 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
+    var labelFont = "700 " + 34 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
     ctx.font = bodyFont;
-    var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
+
+    var rawWaktu = String(meta.waktuText || "").trim();
+    var timeMatch = rawWaktu.match(/(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:WIB|WITA|WIT))?)/i);
+    var clockText = timeMatch ? timeMatch[1].replace(/\./g, ":") : rawWaktu;
+    var datePartText = timeMatch ? rawWaktu.replace(timeMatch[0], "").replace(/^[\s,•\-|]+|[\s,•\-|]+$/g, "") : "";
+    if (!datePartText && timeMatch) datePartText = rawWaktu;
+    var waktuLines = datePartText ? wrapTextLines(ctx, datePartText, valMaxW) : wrapTextLines(ctx, rawWaktu, valMaxW);
+
     var personilLines = wrapTextLines(ctx, String(meta.personilText || "").split("•")[0].trim(), valMaxW);
     var rawPersonil = String(meta.personilText || "").trim();
     var personilParts = rawPersonil.split("•");
@@ -940,17 +944,29 @@
     var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || fallbackArea || "").trim();
     meta.personilText = cleanPersonil || rawPersonil;
     var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
-    var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
-    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
 
+    var rawAlamat = String(meta.alamatText || "").trim();
+    var compactAlamat = rawAlamat
+      .replace(/,\s*Indonesia$/i, "")
+      .replace(/,\s*15417/i, "")
+      .replace(/,\s*Pamulang Barat/i, "")
+      .replace(/,\s*Kota Tangerang Selatan/i, " • Tangsel")
+      .replace(/,\s*Tangerang Selatan/i, " • Tangsel");
+    ctx.font = subMetaFont;
+    var alamatLines = (meta.showAddress && compactAlamat) ? wrapTextLines(ctx, compactAlamat, valMaxW).slice(0, 2) : [];
+    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW).slice(0, 1) : [];
+
+    var clockRowH = Math.max(lineH * 1.18, 66 * cU);
+    var subRowH = Math.max(lineH * 0.84, 46 * cU);
     var bodyH =
       padTop +
-      waktuLines.length * lineH +
+      clockRowH +
+      (waktuLines.length ? (rowGap * 0.7 + waktuLines.length * subRowH) : 0) +
       rowGap +
       personilLines.length * lineH +
       (areaLines.length ? (rowGap + areaLines.length * lineH) : 0) +
-      (alamatLines.length ? (rowGap + alamatLines.length * lineH) : 0) +
-      (coordsLines.length ? (rowGap + coordsLines.length * lineH) : 0) +
+      (alamatLines.length ? (rowGap * 0.75 + alamatLines.length * subRowH) : 0) +
+      (coordsLines.length ? (rowGap * 0.75 + coordsLines.length * subRowH) : 0) +
       rowGap +
       codePillH +
       padBottom;
@@ -978,6 +994,12 @@
       valX: valX,
       valMaxW: valMaxW,
       bodyFont: bodyFont,
+      clockFont: clockFont,
+      subMetaFont: subMetaFont,
+      labelFont: labelFont,
+      clockText: clockText,
+      clockRowH: clockRowH,
+      subRowH: subRowH,
       codeFont: codeFont,
       waktuLines: waktuLines,
       personilLines: personilLines,
@@ -1059,8 +1081,31 @@
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
+    ctx.font = m.labelFont || m.bodyFont;
+    var curY = m.bodyY + m.padTop + m.clockRowH * 0.52;
+    ctx.save();
+    ctx.font = m.labelFont || m.bodyFont;
+    ctx.fillStyle = t.bodyText;
+    ctx.fillText("Jam", m.cardX + m.padX, curY);
+    ctx.fillText(":", m.cardX + m.colonX, curY);
+    ctx.font = m.clockFont || m.bodyFont;
+    ctx.fillStyle = "#0f172a";
+    ctx.fillText(m.clockText || "", m.cardX + m.valX, curY);
+    ctx.restore();
+    curY += m.clockRowH * 0.52 + m.rowGap * 0.55;
+    if (m.waktuLines && m.waktuLines.length) {
+      ctx.save();
+      ctx.font = m.subMetaFont || m.bodyFont;
+      ctx.fillStyle = t.bodyText;
+      ctx.fillText("Tanggal", m.cardX + m.padX, curY + m.subRowH * 0.35);
+      ctx.fillText(":", m.cardX + m.colonX, curY + m.subRowH * 0.35);
+      for (var wi = 0; wi < m.waktuLines.length; wi++) {
+        ctx.fillText(m.waktuLines[wi], m.cardX + m.valX, curY + m.subRowH * 0.35 + wi * m.subRowH);
+      }
+      ctx.restore();
+      curY += m.waktuLines.length * m.subRowH + m.rowGap * 0.7;
+    }
     ctx.font = m.bodyFont;
-    var curY = m.bodyY + m.padTop + m.lineH / 2;
 
     function row(label, lines) {
       ctx.fillStyle = t.bodyText;
@@ -1073,15 +1118,15 @@
           var lw = ctx.measureText(lines[j]).width;
           if (lw > maxLineW) maxLineW = lw;
         }
-        var pPadX = 6 * cU;
-        var pPadY = 2.5 * cU;
+        var pPadX = 8 * cU;
+        var pPadY = 3.5 * cU;
         var pX = m.cardX + m.valX - pPadX;
-        var pY = curY - m.lineH * 0.42 - pPadY;
+        var pY = curY - m.lineH * 0.45 - pPadY;
         var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
-        var pH = lines.length * m.lineH - m.lineH * 0.12 + pPadY * 2;
-        var pR = 6 * cU;
+        var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
+        var pR = 7 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(10, 15, 28, 0.76)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
         ctx.beginPath();
         ctx.moveTo(pX + pR, pY);
         ctx.lineTo(pX + pW - pR, pY);
@@ -1096,7 +1141,7 @@
         ctx.fill();
         ctx.restore();
       }
-      ctx.fillStyle = (label === "Personil") ? "#4ade80" : ((label === "Area") ? "#f87171" : (usePill ? "#ffffff" : t.bodyText));
+      ctx.fillStyle = (label === "Personil") ? "#047857" : ((label === "Area") ? "#0369a1" : (usePill ? "#0f172a" : t.bodyText));
       for (var i = 0; i < lines.length; i++) {
         ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
       }
@@ -1105,7 +1150,6 @@
       ctx.fillRect(m.cardX + m.padX, curY - m.rowGap / 2 - 0.5 * cU, m.cardW - m.padX * 2, 1 * cU);
     }
 
-    row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
     if (m.areaLines && m.areaLines.length) row("Area", m.areaLines);
     if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);
@@ -1417,24 +1461,48 @@
     ctx.font = m.bodyFont;
     ctx.lineJoin = "round";
 
-    function drawReadableText(txt, tx, ty, fillColor) {
+    function drawReadableText(txt, tx, ty, fillColor, isSub) {
       ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
-      ctx.shadowBlur = 4.6 * cU;
-      ctx.strokeStyle = "rgba(18, 4, 8, 0.80)";
-      ctx.lineWidth = 3.6 * cU;
+      ctx.lineJoin = "round";
+      ctx.miterLimit = 2;
+      ctx.lineWidth = (isSub ? 4.2 : 5.4) * cU;
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.92)";
       ctx.strokeText(txt, tx, ty);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+      ctx.shadowBlur = 4 * cU;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 1.5 * cU;
       ctx.fillStyle = fillColor;
       ctx.fillText(txt, tx, ty);
       ctx.restore();
     }
 
-    var curY = m.bodyY + m.padTop + m.lineH / 2;
+    var curY = m.bodyY + m.padTop + m.clockRowH * 0.52;
+    ctx.save();
+    ctx.font = m.labelFont || m.bodyFont;
+    drawReadableText("Jam", m.cardX + m.padX, curY, t.labelGold, false);
+    drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold, false);
+    ctx.font = m.clockFont || m.bodyFont;
+    drawReadableText(m.clockText || "", m.cardX + m.valX, curY, "#fef08a", false);
+    ctx.restore();
+    curY += m.clockRowH * 0.52 + m.rowGap * 0.55;
+    if (m.waktuLines && m.waktuLines.length) {
+      ctx.save();
+      ctx.font = m.subMetaFont || m.bodyFont;
+      drawReadableText("Tanggal", m.cardX + m.padX, curY + m.subRowH * 0.35, t.labelGold, true);
+      drawReadableText(":", m.cardX + m.colonX, curY + m.subRowH * 0.35, t.labelGold, true);
+      for (var wi = 0; wi < m.waktuLines.length; wi++) {
+        drawReadableText(m.waktuLines[wi], m.cardX + m.valX, curY + m.subRowH * 0.35 + wi * m.subRowH, "#f8fafc", true);
+      }
+      ctx.restore();
+      curY += m.waktuLines.length * m.subRowH + m.rowGap * 0.7;
+    }
+    ctx.font = m.bodyFont;
 
     function row(label, lines) {
       drawReadableText(label, m.cardX + m.padX, curY, t.labelGold);
       drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold);
-      var valColor = (label === "Personil") ? "#4ade80" : ((label === "Area") ? "#f87171" : "#ffffff");
+      var valColor = (label === "Personil") ? "#047857" : ((label === "Area") ? "#0369a1" : "#ffffff");
       var usePill = (label === "Personil" || label === "Area") && lines.length > 0;
       if (usePill) {
         var maxLineW = 0;
@@ -1442,15 +1510,15 @@
           var lw = ctx.measureText(lines[j]).width;
           if (lw > maxLineW) maxLineW = lw;
         }
-        var pPadX = 6 * cU;
-        var pPadY = 2.5 * cU;
+        var pPadX = 8 * cU;
+        var pPadY = 3.5 * cU;
         var pX = m.cardX + m.valX - pPadX;
-        var pY = curY - m.lineH * 0.42 - pPadY;
+        var pY = curY - m.lineH * 0.45 - pPadY;
         var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
-        var pH = lines.length * m.lineH - m.lineH * 0.12 + pPadY * 2;
-        var pR = 6 * cU;
+        var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
+        var pR = 7 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(10, 15, 28, 0.76)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
         ctx.beginPath();
         ctx.moveTo(pX + pR, pY);
         ctx.lineTo(pX + pW - pR, pY);
@@ -1466,12 +1534,20 @@
         ctx.restore();
       }
       for (var i = 0; i < lines.length; i++) {
-        drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, valColor);
+        if (usePill) {
+          ctx.save();
+          ctx.shadowBlur = 0;
+          ctx.shadowColor = "transparent";
+          ctx.fillStyle = valColor;
+          ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+          ctx.restore();
+        } else {
+          drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, valColor);
+        }
       }
       curY += lines.length * m.lineH + m.rowGap;
     }
 
-    row("Waktu", m.waktuLines);
     row("Personil", m.personilLines);
     if (m.areaLines && m.areaLines.length) row("Area", m.areaLines);
     if (m.alamatLines && m.alamatLines.length) row("Alamat", m.alamatLines);

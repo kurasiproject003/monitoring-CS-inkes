@@ -926,33 +926,32 @@
     var labelW = 186 * cU;
     var colonX = padX + labelW;
     var valX = colonX + 18 * cU;
-    var valMaxW = cardW - valX - 24 * cU;
-    var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
-    var personilLines = wrapTextLines(ctx, String(meta.personilText || "").split("•")[0].trim(), valMaxW);
-    var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
-    var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
-    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
-      codePillH +
+    var valMaxW = cardW - valX - 22 * cU;
+
     var bodyFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
     var clockFont = "900 " + 56 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     var subMetaFont = "700 " + 32 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
     var labelFont = "700 " + 34 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
-    ctx.font = bodyFont;
+    var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
     var rawWaktu = String(meta.waktuText || "").trim();
     var timeMatch = rawWaktu.match(/(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:\s*(?:WIB|WITA|WIT))?)/i);
     var clockText = timeMatch ? timeMatch[1].replace(/\./g, ":") : rawWaktu;
     var datePartText = timeMatch ? rawWaktu.replace(timeMatch[0], "").replace(/^[\s,•\-|]+|[\s,•\-|]+$/g, "") : "";
     if (!datePartText && timeMatch) datePartText = rawWaktu;
+
+    ctx.font = subMetaFont;
     var waktuLines = datePartText ? wrapTextLines(ctx, datePartText, valMaxW) : wrapTextLines(ctx, rawWaktu, valMaxW);
 
-    var personilLines = wrapTextLines(ctx, String(meta.personilText || "").split("•")[0].trim(), valMaxW);
     var rawPersonil = String(meta.personilText || "").trim();
     var personilParts = rawPersonil.split("•");
     var cleanPersonil = personilParts[0].trim();
     var fallbackArea = personilParts.length > 1 ? personilParts.slice(1).join("•").trim() : "";
     var areaText = (meta.areaText || readStorage("wdh_wm_custom_area_v1", "") || fallbackArea || "").trim();
     meta.personilText = cleanPersonil || rawPersonil;
+
+    ctx.font = bodyFont;
+    var personilLines = wrapTextLines(ctx, meta.personilText, valMaxW);
     var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
 
     var rawAlamat = String(meta.alamatText || "").trim();
@@ -1007,6 +1006,7 @@
       clockFont: clockFont,
       subMetaFont: subMetaFont,
       labelFont: labelFont,
+      codeFont: codeFont,
       clockText: clockText,
       clockRowH: clockRowH,
       subRowH: subRowH,

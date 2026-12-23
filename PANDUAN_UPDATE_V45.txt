@@ -1,0 +1,12 @@
+================================================================================
+PANDUAN UPDATE monitoring-cs-inkes V45 (fix SyntaxError baris 936 di V44)
+================================================================================
+
+PERBAIKAN:
+- Memperbaiki blok computeCardMetrics() di watermark.js yang sempat terpotong
+  saat replace di V43/V44 sehingga memicu Uncaught SyntaxError: Unexpected
+  token 'var'.
+- Seluruh fitur V43/V44 (Jam dominan 56*cU, Personil/Area 40*cU di atas blok
+  putih transparan, warna Emerald #047857 & Sky Blue #0369a1, Alamat
+  ringkas, stroke gelap tajam) tetap aktif.
+- Sinkron cache-buster ke v=20261223-45.

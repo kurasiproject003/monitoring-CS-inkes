@@ -922,7 +922,17 @@
     var padBottom = 28 * cU;
     var lineH = 56 * cU;
     var rowGap = 14 * cU;
-    var valMaxW = cardW - valX - 22 * cU;
+    var codePillH = 68 * cU;
+    var labelW = 186 * cU;
+    var colonX = padX + labelW;
+    var valX = colonX + 18 * cU;
+    var valMaxW = cardW - valX - 24 * cU;
+    var waktuLines = wrapTextLines(ctx, meta.waktuText, valMaxW);
+    var personilLines = wrapTextLines(ctx, String(meta.personilText || "").split("•")[0].trim(), valMaxW);
+    var areaLines = areaText ? wrapTextLines(ctx, areaText, valMaxW) : [];
+    var alamatLines = (meta.showAddress && meta.alamatText) ? wrapTextLines(ctx, meta.alamatText, valMaxW) : [];
+    var coordsLines = (meta.showCoords && meta.coordsText) ? wrapTextLines(ctx, meta.coordsText, valMaxW) : [];
+      codePillH +
     var bodyFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
     var clockFont = "900 " + 56 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     var subMetaFont = "700 " + 32 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';

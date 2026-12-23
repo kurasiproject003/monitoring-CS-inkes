@@ -1,0 +1,80 @@
+================================================================================
+PATCH Code_GAS_Drive.txt — Pemisahan Subfolder Video Khusus (v20261223-28)
+================================================================================
+Catatan Penting:
+File Code_GAS_Drive.txt lengkap (baris 74-113) tidak tersedia di sesi ini,
+jadi file ini berisi potongan pengganti (drop-in replacement) yang siap ditempel
+langsung ke dalam fungsi doPost(e) di proyek Google Apps Script Anda.
+
+--------------------------------------------------------------------------------
+LANGKAH PENERAPAN DI Code_GAS_Drive.txt (Google Apps Script)
+--------------------------------------------------------------------------------
+1. Buka editor Google Apps Script yang terhubung ke Web App Drive Bridge Anda.
+2. Cari dan BLOK baris 17 sampai baris 47 (mulai dari `const rootFolder = ...`
+   sampai penutup `isVideo = ... );`).
+3. GANTI blok tersebut dengan kode di bawah ini (baris 1-16 dan baris 48-113
+   TETAP, tidak perlu diubah):
+
+-------------------- MULAI KODE PENGGANTI (baris 17–47) ------------------------
+    const rootFolder = DriveApp.getFolderById(parentId);
+    const base64Str = String(data.base64Data || '').replace(/^data:[^;]+;base64,/, '');
+    if (!base64Str) {
+      return jsonResponse({ status: 'error', message: 'Data file kosong.' });
+    }
+
+    const rawName = String(data.fileName || '').trim();
+    const rawMime = String(data.mimeType || '').toLowerCase().trim();
+
+    const isZip =
+      rawMime.indexOf('zip') !== -1 ||
+      /\.zip$/i.test(rawName);
+    const isVideo =
+      !isZip && (
+        Boolean(data.isVideo) ||
+        String(data.folderType || '').toLowerCase() === 'video' ||
+        rawMime.indexOf('video/') === 0 ||
+        /\.(webm|mp4|mov|mkv|3gp)$/i.test(rawName)
+      );
+
+    let targetFolder;
+    if (data.isProfilePhoto) {
+      targetFolder = getOrCreateSubFolder(rootFolder, '_Foto_Profil_Personil');
+    } else {
+      const monthName = sanitizeName(data.monthFolder || 'Arsip_Bulanan');
+      const dateName = sanitizeName(data.dateFolder || 'Tanggal_Tidak_Diketahui');
+      const personName = sanitizeName(data.personName || 'Personil');
+
+      const monthFolder = getOrCreateSubFolder(rootFolder, monthName);
+      const dateFolder = getOrCreateSubFolder(monthFolder, dateName);
+      const personFolder = getOrCreateSubFolder(dateFolder, personName);
+
+      if (isVideo) {
+        const videoFolderName = sanitizeName(data.videoSubFolder || 'Video_Laporan');
+        targetFolder = getOrCreateSubFolder(personFolder, videoFolderName);
+      } else {
+        targetFolder = personFolder;
+      }
+    }
+-------------------- AKHIR KODE PENGGANTI --------------------------------------
+
+4. Simpan (Ctrl+S), lalu klik:
+   Deploy -> Manage deployments -> Edit (ikon pensil) ->
+   Version: "New version" -> Deploy.
+   (Wajib buat New version agar perubahan langsung aktif di URL Web App lama.)
+
+--------------------------------------------------------------------------------
+STRUKTUR FOLDER GOOGLE DRIVE SETELAH PATCH
+--------------------------------------------------------------------------------
+- Foto Profil : <Root>/_Foto_Profil_Personil/
+- Foto Bukti  : <Root>/<Bulan>/<Tanggal>/<NamaPersonil>/bukti_....jpg
+- Video Live  : <Root>/<Bulan>/<Tanggal>/<NamaPersonil>/Video_Laporan/video_....webm
+- Arsip ZIP   : <Root>/<Bulan>/<Tanggal>/<NamaPersonil>/arsip_....zip
+
+Catatan Fleksibilitas:
+- Deteksi video bekerja OTOMATIS dari MIME type (video/*) atau ekstensi file
+  (.webm, .mp4, .mov, .mkv, .3gp), jadi tetap langsung jalan meskipun kamera.js
+  belum diubah untuk mengirim flag `isVideo`.
+- Jika ingin nama subfolder lain dari sisi klien, kirim properti JSON
+  `videoSubFolder: "Nama_Subfolder"` (default: "Video_Laporan").
+- Jika Anda lebih suka struktur per tanggal `<Tanggal>/Video_Laporan/<NamaPersonil>/`,
+  cukup tukar 2 baris `videoFolder` dan `personFolder` di dalam `if (isVideo)`.

@@ -970,7 +970,6 @@
     var bodyH =
       padTop +
       clockRowH +
-      (waktuLines.length ? (rowGap * 0.7 + waktuLines.length * subRowH) : 0) +
       rowGap +
       personilLines.length * lineH +
       (areaLines.length ? (rowGap + areaLines.length * lineH) : 0) +
@@ -1096,25 +1095,30 @@
     ctx.save();
     ctx.font = m.labelFont || m.bodyFont;
     ctx.fillStyle = t.bodyText;
-    ctx.fillText("Jam", m.cardX + m.padX, curY);
+    ctx.fillText("Waktu", m.cardX + m.padX, curY);
     ctx.fillText(":", m.cardX + m.colonX, curY);
     ctx.font = m.clockFont || m.bodyFont;
     ctx.fillStyle = "#0f172a";
-    ctx.fillText(m.clockText || "", m.cardX + m.valX, curY);
-    ctx.restore();
-    curY += m.clockRowH * 0.52 + m.rowGap * 0.55;
-    if (m.waktuLines && m.waktuLines.length) {
-      ctx.save();
+    var clkTxt = m.clockText || "";
+    ctx.fillText(clkTxt, m.cardX + m.valX, curY);
+    var clkW = ctx.measureText(clkTxt).width;
+    var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
+    if (dateStr) {
       ctx.font = m.subMetaFont || m.bodyFont;
-      ctx.fillStyle = t.bodyText;
-      ctx.fillText("Tanggal", m.cardX + m.padX, curY + m.subRowH * 0.35);
-      ctx.fillText(":", m.cardX + m.colonX, curY + m.subRowH * 0.35);
-      for (var wi = 0; wi < m.waktuLines.length; wi++) {
-        ctx.fillText(m.waktuLines[wi], m.cardX + m.valX, curY + m.subRowH * 0.35 + wi * m.subRowH);
+      ctx.fillStyle = "#334155";
+      var dateX = m.cardX + m.valX + clkW + 14 * cU;
+      var maxDateW = (m.cardX + m.cardW - m.padX) - dateX;
+      if (maxDateW > 40 * cU) {
+        var clippedDate = dateStr;
+        while (clippedDate.length > 3 && ctx.measureText(clippedDate).width > maxDateW) {
+          clippedDate = clippedDate.slice(0, -1);
+        }
+        if (clippedDate !== dateStr) clippedDate += "…";
+        ctx.fillText(clippedDate, dateX, curY);
       }
-      ctx.restore();
-      curY += m.waktuLines.length * m.subRowH + m.rowGap * 0.7;
     }
+    ctx.restore();
+    curY += m.clockRowH * 0.52 + m.rowGap * 0.65;
     ctx.font = m.bodyFont;
 
     function row(label, lines) {
@@ -1490,23 +1494,28 @@
     var curY = m.bodyY + m.padTop + m.clockRowH * 0.52;
     ctx.save();
     ctx.font = m.labelFont || m.bodyFont;
-    drawReadableText("Jam", m.cardX + m.padX, curY, t.labelGold, false);
+    drawReadableText("Waktu", m.cardX + m.padX, curY, t.labelGold, false);
     drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold, false);
     ctx.font = m.clockFont || m.bodyFont;
-    drawReadableText(m.clockText || "", m.cardX + m.valX, curY, "#fef08a", false);
-    ctx.restore();
-    curY += m.clockRowH * 0.52 + m.rowGap * 0.55;
-    if (m.waktuLines && m.waktuLines.length) {
-      ctx.save();
+    var clkTxt = m.clockText || "";
+    drawReadableText(clkTxt, m.cardX + m.valX, curY, "#fef08a", false);
+    var clkW = ctx.measureText(clkTxt).width;
+    var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
+    if (dateStr) {
       ctx.font = m.subMetaFont || m.bodyFont;
-      drawReadableText("Tanggal", m.cardX + m.padX, curY + m.subRowH * 0.35, t.labelGold, true);
-      drawReadableText(":", m.cardX + m.colonX, curY + m.subRowH * 0.35, t.labelGold, true);
-      for (var wi = 0; wi < m.waktuLines.length; wi++) {
-        drawReadableText(m.waktuLines[wi], m.cardX + m.valX, curY + m.subRowH * 0.35 + wi * m.subRowH, "#f8fafc", true);
+      var dateX = m.cardX + m.valX + clkW + 14 * cU;
+      var maxDateW = (m.cardX + m.cardW - m.padX) - dateX;
+      if (maxDateW > 40 * cU) {
+        var clippedDate = dateStr;
+        while (clippedDate.length > 3 && ctx.measureText(clippedDate).width > maxDateW) {
+          clippedDate = clippedDate.slice(0, -1);
+        }
+        if (clippedDate !== dateStr) clippedDate += "…";
+        drawReadableText(clippedDate, dateX, curY, "#f8fafc", true);
       }
-      ctx.restore();
-      curY += m.waktuLines.length * m.subRowH + m.rowGap * 0.7;
     }
+    ctx.restore();
+    curY += m.clockRowH * 0.52 + m.rowGap * 0.65;
     ctx.font = m.bodyFont;
 
     function row(label, lines) {

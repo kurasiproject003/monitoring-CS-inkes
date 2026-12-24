@@ -201,8 +201,8 @@ function openVideoCameraApp() {
 function openQuickPhotoReportApp() {
   const areaVal = (document.getElementById("reportAreaInput")?.value || "").trim();
   const targetUrl = areaVal
-    ? `./lapor.html?area=${encodeURIComponent(areaVal)}`
-    : "./lapor.html";
+    ? `./lapor.html?step=3&direct=foto&area=${encodeURIComponent(areaVal)}`
+    : "./lapor.html?step=3&direct=foto";
   window.location.href = targetUrl;
 }
 
@@ -1024,8 +1024,17 @@ function applyRoleAccess() {
   if (isSpvUser) {
     tabSpv.classList.remove("hidden");
     tabSpv.style.display = "";
-    tabSettings.classList.remove("hidden");
-    tabSettings.style.display = "";
+    if (tabSettings) {
+      if (tabSettings.dataset.v52Moved === "1") {
+        tabSettings.classList.add("hidden");
+        tabSettings.style.display = "none";
+        tabSettings.setAttribute("aria-hidden", "true");
+        tabSettings.tabIndex = -1;
+      } else {
+        tabSettings.classList.remove("hidden");
+        tabSettings.style.display = "";
+      }
+    }
     if (btnDrawerOpenQr) {
       btnDrawerOpenQr.classList.remove("hidden");
       btnDrawerOpenQr.style.display = "";
@@ -2836,9 +2845,9 @@ function getQrTargetUrl() {
   const qrType = document.getElementById("qrTypeSelect")?.value || "general";
   const areaVal = (document.getElementById("qrCustomAreaInput")?.value || "").trim();
   if (qrType === "area" && areaVal) {
-    return `${baseDir}lapor.html?area=${encodeURIComponent(areaVal)}`;
+    return `${baseDir}lapor.html?step=3&direct=foto&area=${encodeURIComponent(areaVal)}`;
   }
-  return `${baseDir}lapor.html`;
+  return `${baseDir}lapor.html?step=3&direct=foto`;
 }
 
 function renderQrPosterPreview() {
@@ -3037,129 +3046,77 @@ function ensureDrawerNavButtons() {
   const drawer = document.getElementById("leftDrawer");
   if (!drawer) return;
 
+  const actionsSlot = document.getElementById("v52DrawerActionsSlot");
   const profileBtn = document.getElementById("btnDrawerProfile");
-  const anchorEl = profileBtn && profileBtn.parentNode ? profileBtn : null;
+  const fallbackAnchor = profileBtn && profileBtn.parentNode ? profileBtn : null;
+  const mountDrawerActionBtn = (btn) => {
+    if (actionsSlot) {
+      actionsSlot.appendChild(btn);
+    } else if (fallbackAnchor) {
+      fallbackAnchor.parentNode.insertBefore(btn, fallbackAnchor);
+    } else {
+      drawer.appendChild(btn);
+    }
+  };
 
   if (!document.getElementById("btnDrawerQuickPhoto")) {
     const quickPhotoBtn = createDrawerActionButton(
       "btnDrawerQuickPhoto",
       "📸 Foto / Kirim Laporan",
-      [
-        "display:flex",
-        "align-items:center",
-        "gap:8px",
-        "width:calc(100% - 24px)",
-        "margin:8px 12px 4px",
-        "padding:11px 14px",
-        "border-radius:10px",
-        "border:1px solid #0f766e",
-        "background:#0f766e",
-        "color:#ffffff",
-        "font-weight:700",
-        "font-size:14px",
-        "cursor:pointer",
-        "text-align:left"
-      ]
+      ["display:flex"]
     );
+    quickPhotoBtn.classList.add("v52-slot-btn", "v52-slot-btn-photo");
     quickPhotoBtn.addEventListener("click", () => {
       closeLeftDrawer();
       openQuickPhotoReportApp();
     });
-    if (anchorEl) anchorEl.parentNode.insertBefore(quickPhotoBtn, anchorEl);
-    else drawer.appendChild(quickPhotoBtn);
+    mountDrawerActionBtn(quickPhotoBtn);
   }
 
   if (!document.getElementById("btnDrawerVideoCam")) {
     const videoCamBtn = createDrawerActionButton(
       "btnDrawerVideoCam",
       "🔴 Rekam Video Laporan",
-      [
-        "display:flex",
-        "align-items:center",
-        "gap:8px",
-        "width:calc(100% - 24px)",
-        "margin:4px 12px 4px",
-        "padding:11px 14px",
-        "border-radius:10px",
-        "border:1px solid #fde047",
-        "background:#fefce8",
-        "color:#854d0e",
-        "font-weight:700",
-        "font-size:14px",
-        "cursor:pointer",
-        "text-align:left"
-      ]
+      ["display:flex"]
     );
+    videoCamBtn.classList.add("v52-slot-btn", "v52-slot-btn-video");
     videoCamBtn.addEventListener("click", () => {
       closeLeftDrawer();
       openVideoCameraApp();
     });
-    if (anchorEl) anchorEl.parentNode.insertBefore(videoCamBtn, anchorEl);
-    else drawer.appendChild(videoCamBtn);
+    mountDrawerActionBtn(videoCamBtn);
   }
 
   if (!document.getElementById("btnDrawerMonthlyReport")) {
     const monthlyBtn = createDrawerActionButton(
       "btnDrawerMonthlyReport",
       "📊 Laporan Bulanan CS-INKES",
-      [
-        "display:none",
-        "align-items:center",
-        "gap:8px",
-        "width:calc(100% - 24px)",
-        "margin:4px 12px 4px",
-        "padding:11px 14px",
-        "border-radius:10px",
-        "border:1px solid #bfdbfe",
-        "background:#eff6ff",
-        "color:#1d4ed8",
-        "font-weight:700",
-        "font-size:14px",
-        "cursor:pointer",
-        "text-align:left"
-      ]
+      ["display:none"]
     );
-    monthlyBtn.classList.add("hidden");
+    monthlyBtn.classList.add("v52-slot-btn", "v52-slot-btn-monthly", "hidden");
     monthlyBtn.setAttribute("aria-hidden", "true");
     monthlyBtn.addEventListener("click", () => {
       if (!isSpvUser) return;
       closeLeftDrawer();
       window.open(MONTHLY_REPORT_URL, "_blank", "noopener,noreferrer");
     });
-    if (anchorEl) anchorEl.parentNode.insertBefore(monthlyBtn, anchorEl);
-    else drawer.appendChild(monthlyBtn);
+    mountDrawerActionBtn(monthlyBtn);
   }
 
   if (!document.getElementById("btnDrawerCheckPhoto")) {
     const checkBtn = createDrawerActionButton(
       "btnDrawerCheckPhoto",
       "🛡️ Cek Keaslian Foto & Video",
-      [
-        "display:none",
-        "align-items:center",
-        "gap:8px",
-        "width:calc(100% - 24px)",
-        "margin:4px 12px 8px",
-        "padding:11px 14px",
-        "border-radius:10px",
-        "border:1px solid #99f6e4",
-        "background:#f0fdfa",
-        "color:#0f766e",
-        "font-weight:700",
-        "font-size:14px",
-        "cursor:pointer",
-        "text-align:left"
-      ]
+      ["display:none"]
     );
-    checkBtn.classList.add("hidden");
+    checkBtn.classList.add("v52-slot-btn", "v52-slot-btn-check", "hidden");
     checkBtn.setAttribute("aria-hidden", "true");
     checkBtn.addEventListener("click", () => {
       if (!isSpvUser) return;
       closeLeftDrawer();
       window.location.href = "./cek.html";
     });
-    if (anchorEl) anchorEl.parentNode.insertBefore(checkBtn, anchorEl);
-    else drawer.appendChild(checkBtn);
+    mountDrawerActionBtn(checkBtn);
   }
 
   syncSpvDrawerButtonsVisibility();
@@ -3171,19 +3128,31 @@ if (document.readyState === "loading") {
   ensureDrawerNavButtons();
 }
 
-// V50 Setting Sistem Dropdown, Tema, Tentang Kami & Last Update
-(function initV50NavigationControls() {
+
+// =========================================================================
+// V52: SETTING SISTEM DROPDOWN, TEMA GELAP/TERANG, TENTANG KAMI & UPDATE
+// =========================================================================
+(function initV52NavigationControls() {
   const toggleBtn = document.getElementById("btnSettingSistemToggle");
-  const dropdown = document.getElementById("v50SettingDropdown");
+  const dropdown = document.getElementById("v52SettingDropdown");
   const gdriveBtn = document.getElementById("btnSettingGdrive");
+  const profileBtn = document.getElementById("btnDrawerProfile");
+  const logoutBtn = document.getElementById("btnDrawerLogout");
   const lightBtn = document.getElementById("btnThemeLight");
   const darkBtn = document.getElementById("btnThemeDark");
   const tentangBtn = document.getElementById("btnNavTentang");
   const updateBtn = document.getElementById("btnNavUpdateVersion");
-  const infoModal = document.getElementById("v50InfoModal");
-  const infoTitle = document.getElementById("v50InfoTitle");
-  const infoBody = document.getElementById("v50InfoBody");
-  const infoClose = document.getElementById("v50InfoClose");
+  const infoModal = document.getElementById("v52InfoModal");
+  const infoTitle = document.getElementById("v52InfoTitle");
+  const infoBody = document.getElementById("v52InfoBody");
+  const infoClose = document.getElementById("v52InfoClose");
+  const infoOk = document.getElementById("v52InfoOk");
+
+  function closeDropdown() {
+    if (!dropdown || !toggleBtn) return;
+    dropdown.classList.add("hidden");
+    toggleBtn.setAttribute("aria-expanded", "false");
+  }
 
   function openInfo(title, html) {
     if (!infoModal || !infoTitle || !infoBody) return;
@@ -3191,10 +3160,13 @@ if (document.readyState === "loading") {
     infoBody.innerHTML = html;
     infoModal.classList.remove("hidden");
   }
+
   function closeInfo() {
     if (infoModal) infoModal.classList.add("hidden");
   }
+
   infoClose?.addEventListener("click", closeInfo);
+  infoOk?.addEventListener("click", closeInfo);
   infoModal?.addEventListener("click", (e) => {
     if (e.target === infoModal) closeInfo();
   });
@@ -3207,33 +3179,46 @@ if (document.readyState === "loading") {
 
   gdriveBtn?.addEventListener("click", () => {
     if (!isSpvUser) return;
-    const tabSettings = document.getElementById("tabSettings");
-    if (tabSettings) {
-      tabSettings.click();
-      document.getElementById("btnCloseDrawer")?.click();
+    closeDropdown();
+    if (typeof switchActiveView === "function") {
+      switchActiveView("viewSettings");
+      if (typeof closeLeftDrawer === "function") closeLeftDrawer();
     } else {
       openInfo("Integrasi GDrive", "<p>Pengaturan koneksi Google Drive &amp; GAS khusus akun SPV.</p>");
     }
   });
+
+  profileBtn?.addEventListener("click", closeDropdown);
+  logoutBtn?.addEventListener("click", closeDropdown);
 
   function applyTheme(mode) {
     const isDark = mode === "dark";
     document.body.classList.toggle("wdh-theme-dark", isDark);
     darkBtn?.classList.toggle("active", isDark);
     lightBtn?.classList.toggle("active", !isDark);
-    try { localStorage.setItem("wdh_app_theme", isDark ? "dark" : "light"); } catch (_) {}
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute("content", isDark ? "#0b1220" : "#0f766e");
+    try {
+      localStorage.setItem("wdh_app_theme", isDark ? "dark" : "light");
+    } catch (_) {}
   }
+
   let savedTheme = "light";
-  try { savedTheme = localStorage.getItem("wdh_app_theme") || "light"; } catch (_) {}
+  try {
+    savedTheme = localStorage.getItem("wdh_app_theme") || "light";
+  } catch (_) {}
   applyTheme(savedTheme);
+
   lightBtn?.addEventListener("click", () => applyTheme("light"));
   darkBtn?.addEventListener("click", () => applyTheme("dark"));
 
   tentangBtn?.addEventListener("click", () => {
+    closeDropdown();
     openInfo(
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
-      "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>"
+      "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V52</strong> (<code>20261224-52</code>)</p>"
     );
   });
 
@@ -3256,7 +3241,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261224-51");
+    url.searchParams.set("v", "20261224-52");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

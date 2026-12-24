@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261224-51";
+const CACHE_NAME = "monitoring-cs-inkes-v20261224-52";
 const ICON_ASSETS = [
   "./manifest.json",
   "./ironman-head.webp",
@@ -86,7 +86,7 @@ self.addEventListener("notificationclick", (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow("./lapor.html");
+        return self.clients.openWindow("./lapor.html?step=3&direct=foto");
       }
     })
   );

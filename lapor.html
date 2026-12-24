@@ -1107,31 +1107,198 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
-    /* Tema Gelap Ringkas */
+    /* Tema Gelap Penuh (V52) */
     body.wdh-theme-dark {
       background: #0b1220 !important;
       color: #e2e8f0 !important;
+      color-scheme: dark;
+    }
+    body.wdh-theme-dark .realtime-strip {
+      background: #111827 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+      color: #f1f5f9 !important;
+    }
+    body.wdh-theme-dark .att-mini-bar {
+      background: #1e293b !important;
+      border-color: rgba(250, 204, 21, 0.42) !important;
+      color: #fef08a !important;
+    }
+    body.wdh-theme-dark .drive-status-banner.pending {
+      background: rgba(185, 28, 28, 0.2) !important;
+      border-color: rgba(248, 113, 113, 0.55) !important;
+      color: #fecaca !important;
+    }
+    body.wdh-theme-dark .drive-status-banner.warning {
+      background: rgba(217, 119, 6, 0.2) !important;
+      border-color: rgba(251, 191, 36, 0.55) !important;
+      color: #fde68a !important;
+    }
+    body.wdh-theme-dark .drive-status-banner.done {
+      background: rgba(22, 163, 74, 0.2) !important;
+      border-color: rgba(74, 222, 128, 0.55) !important;
+      color: #bbf7d0 !important;
+    }
+    body.wdh-theme-dark .step-pill {
+      background: #111827 !important;
+      border-color: rgba(148, 163, 184, 0.28) !important;
+      color: #cbd5e1 !important;
+    }
+    body.wdh-theme-dark .step-pill .step-num {
+      background: #1e293b !important;
+      color: #e2e8f0 !important;
+    }
+    body.wdh-theme-dark .step-pill.active {
+      background: #0f2936 !important;
+      border-color: #2dd4bf !important;
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark .step-pill.active .step-num {
+      background: #0f766e !important;
+      color: #ffffff !important;
+    }
+    body.wdh-theme-dark .step-pill.done {
+      background: rgba(22, 163, 74, 0.16) !important;
+      border-color: #4ade80 !important;
+      color: #86efac !important;
+    }
+    body.wdh-theme-dark .step-pill.done .step-num {
+      background: #16a34a !important;
+      color: #ffffff !important;
+    }
+    body.wdh-theme-dark .qr-card {
+      background: #111827 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+      color: #f1f5f9 !important;
+    }
+    body.wdh-theme-dark .step-badge-head {
+      background: rgba(20, 184, 166, 0.16) !important;
+      border-color: rgba(45, 212, 191, 0.4) !important;
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark .step-title {
+      color: #f8fafc !important;
+    }
+    body.wdh-theme-dark .step-desc,
+    body.wdh-theme-dark .footer-nav-link,
+    body.wdh-theme-dark .wm-tpl-alpha-row,
+    body.wdh-theme-dark .wm-tpl-alpha-ends,
+    body.wdh-theme-dark .wm-loc-status,
+    body.wdh-theme-dark #qrSuccessSummary {
+      color: #cbd5e1 !important;
+    }
+    body.wdh-theme-dark .summary-pill-box,
+    body.wdh-theme-dark #step3AreaEditBox,
+    body.wdh-theme-dark .wm-tpl-panel,
+    body.wdh-theme-dark .bg-hint-box {
+      background: #1e293b !important;
+      border-color: rgba(148, 163, 184, 0.3) !important;
+      color: #f1f5f9 !important;
+    }
+    body.wdh-theme-dark .section-label,
+    body.wdh-theme-dark .wm-tpl-head,
+    body.wdh-theme-dark .wm-toggle-lbl,
+    body.wdh-theme-dark #uploadProgressText {
+      color: #e2e8f0 !important;
+    }
+    body.wdh-theme-dark .btn-link-sm {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark input[type="text"],
+    body.wdh-theme-dark input[type="tel"],
+    body.wdh-theme-dark select,
+    body.wdh-theme-dark textarea,
+    body.wdh-theme-dark #qrTemplateSelect {
+      background: #0f172a !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.35) !important;
+    }
+    body.wdh-theme-dark input::placeholder,
+    body.wdh-theme-dark textarea::placeholder {
+      color: #94a3b8 !important;
+    }
+    body.wdh-theme-dark .qr-locked-area {
+      background: #0f2936 !important;
+      border-color: rgba(45, 212, 191, 0.4) !important;
+      color: #99f6e4 !important;
+    }
+    body.wdh-theme-dark .btn-capture.gallery,
+    body.wdh-theme-dark .btn-back-step,
+    body.wdh-theme-dark .btn-google-qr,
+    body.wdh-theme-dark .btn-secondary-full,
+    body.wdh-theme-dark .wm-tpl-btn,
+    body.wdh-theme-dark .tpl-chip,
+    body.wdh-theme-dark .btn-video-qr-outline {
+      background: #1e293b !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.34) !important;
+    }
+    body.wdh-theme-dark .wm-tpl-btn.active,
+    body.wdh-theme-dark .tpl-chip.selected {
+      background: #0f2936 !important;
+      border-color: #2dd4bf !important;
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark .wm-tpl-details {
+      border-top-color: rgba(148, 163, 184, 0.25) !important;
+    }
+    body.wdh-theme-dark .progress-track {
+      background: #1e293b !important;
+    }
+    body.wdh-theme-dark .success-icon {
+      background: rgba(22, 163, 74, 0.22) !important;
+      color: #86efac !important;
+    }
+    body.wdh-theme-dark #btnShareQueuedWa {
+      background: rgba(217, 119, 6, 0.2) !important;
+      border-color: rgba(251, 191, 36, 0.55) !important;
+      color: #fde68a !important;
+    }
+    body.wdh-theme-dark .wdh-setting-wrap {
+      background: rgba(15, 23, 42, 0.65) !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
     }
     body.wdh-theme-dark .wdh-setting-dropdown {
-      background: rgba(15, 23, 42, 0.78);
-      border-color: rgba(45, 212, 191, 0.28);
+      background: rgba(15, 23, 42, 0.9) !important;
+      border-color: rgba(45, 212, 191, 0.3) !important;
     }
     body.wdh-theme-dark .wdh-setting-item,
     body.wdh-theme-dark .wdh-app-nav-btn:not(.primary) {
-      background: #1e293b;
-      color: #f1f5f9;
-      border-color: rgba(148, 163, 184, 0.25);
+      background: #1e293b !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.3) !important;
+    }
+    body.wdh-theme-dark .wdh-setting-item.danger {
+      background: rgba(185, 28, 28, 0.2) !important;
+      color: #fecaca !important;
+      border-color: rgba(248, 113, 113, 0.42) !important;
     }
     body.wdh-theme-dark .wdh-setting-item:hover {
-      background: #0f2936;
-      border-color: #2dd4bf;
+      background: #0f2936 !important;
+      border-color: #2dd4bf !important;
+    }
+    body.wdh-theme-dark .wdh-theme-pill {
+      background: #0f172a !important;
+      color: #e2e8f0 !important;
+      border-color: rgba(148, 163, 184, 0.3) !important;
+    }
+    body.wdh-theme-dark .wdh-theme-pill.active {
+      background: #0f766e !important;
+      color: #ffffff !important;
+      border-color: #2dd4bf !important;
     }
     body.wdh-theme-dark .wdh-info-box {
-      background: #0f172a;
-      color: #f1f5f9;
-      border: 1px solid rgba(45, 212, 191, 0.3);
+      background: #0f172a !important;
+      color: #f1f5f9 !important;
+      border: 1px solid rgba(45, 212, 191, 0.35) !important;
     }
-    body.wdh-theme-dark .wdh-info-box p { color: #cbd5e1; }
+    body.wdh-theme-dark .wdh-info-box p {
+      color: #cbd5e1 !important;
+    }
+    #step3AreaEditBox.v52-focus-flash {
+      box-shadow: 0 0 0 3px rgba(20, 184, 166, 0.45);
+      border-color: #0f766e !important;
+      transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
 
 </style>
 </head>
@@ -1169,7 +1336,7 @@
       <button type="button" id="btnQrQuickClockIn" class="btn-mini-att">✅ Absen Masuk</button>
     </div>
 
-    <!-- Indikator 4 Tahap -->
+    <!-- Indikator 3 Tahap (Alur Cepat) -->
     <div class="stepper-bar" id="stepperBar">
       <div class="step-pill active" id="pillStep1" data-step="1">
         <div class="step-num" id="numStep1">1</div>
@@ -1180,11 +1347,11 @@
         <div>Area</div>
       </div>
       <div class="step-pill" id="pillStep3" data-step="3">
-        <div class="step-num" id="numStep3">3</div>
+        <div class="step-num" id="numStep3">2</div>
         <div>Foto/Video</div>
       </div>
       <div class="step-pill" id="pillStep4" data-step="4">
-        <div class="step-num" id="numStep4">4</div>
+        <div class="step-num" id="numStep4">3</div>
         <div>Keterangan</div>
       </div>
     </div>
@@ -1197,15 +1364,15 @@
       <div id="step1Loading" style="text-align:center; padding:26px 10px;">
         <div style="font-size:1.5rem; margin-bottom:8px;">⏳</div>
         <div style="font-weight:700; color:#0f766e;">Memeriksa Sesi Akun...</div>
-        <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Jika sudah pernah login, otomatis lanjut ke Tahap 2</div>
+        <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Jika sudah pernah login, otomatis lanjut ke Tahap 2 (Foto/Video)</div>
       </div>
 
       <!-- 1B. Belum Login Google -->
       <div id="step1Login" class="hidden" style="text-align:center;">
-        <span class="step-badge-head">TAHAP 1 DARI 4 • AKUN PERSONIL</span>
+        <span class="step-badge-head">TAHAP 1 DARI 3 • AKUN PERSONIL</span>
         <h2 class="step-title">Masuk / Daftar Personil</h2>
         <p class="step-desc">
-          Masuk sekali dengan akun Google Anda. Setelah masuk, scan QR berikutnya akan otomatis melewati tahap ini dan langsung ke <b>Tahap 2 (Isi Area)</b>.
+          Masuk sekali dengan akun Google Anda. Setelah masuk, scan QR berikutnya akan otomatis melewati tahap ini dan langsung ke <b>Tahap 2 (Foto / Video)</b>.
         </p>
         <button type="button" id="btnQrGoogleLogin" class="btn-google-qr">
           <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
@@ -1221,7 +1388,7 @@
 
       <!-- 1C. Form Biodata Personil Baru -->
       <div id="step1Biodata" class="hidden">
-        <span class="step-badge-head">TAHAP 1 DARI 4 • PENDAFTARAN BARU</span>
+        <span class="step-badge-head">TAHAP 1 DARI 3 • PENDAFTARAN BARU</span>
         <h2 class="step-title">Lengkapi Biodata Singkat</h2>
         <p class="step-desc">
           Cukup diisi sekali agar laporan foto Anda tercatat otomatis atas nama & zona kerja Anda.
@@ -1308,10 +1475,10 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- TAHAP 3: ISI FOTO ATAU REKAM VIDEO LIVE                   -->
+    <!-- TAHAP 2 (DOM step3): ISI FOTO ATAU REKAM VIDEO LIVE                   -->
     <!-- ========================================================= -->
     <div id="step3Card" class="qr-card hidden">
-      <span class="step-badge-head">TAHAP 3 DARI 4 • BUKTI FOTO / VIDEO</span>
+      <span class="step-badge-head">TAHAP 2 DARI 3 • BUKTI FOTO / VIDEO</span>
       <div class="summary-pill-box">
         <span id="step3AreaSummary">📍 Area: -</span>
         <button type="button" id="btnEditAreaFromStep3" class="btn-link-sm">Ubah</button>
@@ -1427,7 +1594,7 @@
         </details>
       </div>
 
-      <!-- Status Upload Google Drive (Tahap 3) -->
+      <!-- Status Upload Google Drive (Tahap 2 / Foto) -->
       <div id="qrDriveStatusBannerStep3" class="drive-status-banner hidden">
         <div class="drive-status-icon" id="qrDriveStatusIconStep3">⚠️</div>
         <div class="drive-status-text">
@@ -1444,16 +1611,16 @@
       <div id="qrPhotoPreviewGrid" class="photo-grid hidden"></div>
 
       <div class="nav-btn-row">
-        <button type="button" id="btnBackToStep2" class="btn-back-step">&larr; Kembali</button>
-        <button type="button" id="btnToStep4" class="btn-next-step">Lanjut ke Tahap 4 &rarr;</button>
+        <button type="button" id="btnBackToStep2" class="btn-back-step">&larr; Dasbor</button>
+        <button type="button" id="btnToStep4" class="btn-next-step">Lanjut ke Tahap 3 &rarr;</button>
       </div>
     </div>
 
     <!-- ========================================================= -->
-    <!-- TAHAP 4: KETERANGAN & KIRIM LAPORAN                       -->
+    <!-- TAHAP 3 (DOM step4): KETERANGAN & KIRIM LAPORAN                       -->
     <!-- ========================================================= -->
     <div id="step4Card" class="qr-card hidden">
-      <span class="step-badge-head">TAHAP 4 DARI 4 • KETERANGAN</span>
+      <span class="step-badge-head">TAHAP 3 DARI 3 • KETERANGAN</span>
       <div class="summary-pill-box">
         <span id="step4FullSummary">📍 Area • 📸 0 Foto</span>
         <button type="button" id="btnEditPhotoFromStep4" class="btn-link-sm">Ubah Foto</button>
@@ -1481,7 +1648,7 @@
         <textarea id="qrOptionalNote" rows="2" placeholder="Isi catatan tambahan jika perlu (boleh dikosongkan)..."></textarea>
       </div>
 
-      <!-- Status Upload Google Drive (Tahap 4) -->
+      <!-- Status Upload Google Drive (Tahap 3 / Keterangan) -->
       <div id="qrDriveStatusBannerStep4" class="drive-status-banner pending">
         <div class="drive-status-icon" id="qrDriveStatusIconStep4">⚠️</div>
         <div class="drive-status-text">
@@ -1561,7 +1728,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V49)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V52)</button>
     </div>
   </section>
 
@@ -1725,7 +1892,7 @@
   </div>
 
 
-  <!-- Overlay Rekam Video Non-Destruktif (foto di Tahap 3 tidak di-reset) -->
+  <!-- Overlay Rekam Video Non-Destruktif (foto di Tahap 2 tidak di-reset) -->
   <div id="qrVideoOverlay" class="video-overlay hidden" role="dialog" aria-modal="true" aria-label="Kamera Rekam Video Live">
     <div class="video-overlay-bar">
       <div class="video-overlay-info">
@@ -1748,7 +1915,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V47</strong> (cache-buster <code>v=20261224-49</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V52</strong> (cache-buster <code>v=20261224-52</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1756,8 +1923,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261224-49"></script>
-  <script type="module" src="lapor.js?v=20261224-49"></script>
+  <script src="./watermark.js?v=20261224-52"></script>
+  <script type="module" src="lapor.js?v=20261224-52"></script>
   <script>
     (function () {
       try {
@@ -1974,7 +2141,7 @@
   // 1) Sinkron saat dropdown berubah
   sel.addEventListener("change", syncSelectedTemplate);
 
-  // 2) Sinkron otomatis saat halaman/Tahap 4 dibuka atau dikembalikan browser (cache/autofill)
+  // 2) Sinkron otomatis saat halaman/Tahap 3 (Keterangan) dibuka atau dikembalikan browser (cache/autofill)
   if (sel.value && !(note.value || "").trim()) {
     syncSelectedTemplate();
   }
@@ -2111,28 +2278,53 @@
   if (gSel) gSel.addEventListener("change", syncGedungLantai);
   if (aSel) aSel.addEventListener("change", syncGedungLantai);
 
-  // Pulihkan dari localStorage jika ada
+  // Prioritaskan ?area= dari URL QR sebelum fallback ke localStorage
+  var urlAreaParam = "";
   try {
-    var saved = localStorage.getItem("wdh_wm_custom_area_v1") || "";
-    if (saved) {
-      if (saved.indexOf(" - ") !== -1) {
-        var parts = saved.split(" - ");
-        if (gSel) gSel.value = parts[0].trim();
-        if (aSel) aSel.value = parts.slice(1).join(" - ").trim();
-      } else if (saved === "Gedung RS" || saved === "Gedung K") {
-        if (gSel) gSel.value = saved;
-      } else {
-        if (aSel) aSel.value = saved;
-      }
-    }
+    urlAreaParam = (new URLSearchParams(window.location.search).get("area") || "").trim();
   } catch (e) {}
-  syncGedungLantai();
 
-  // Auto-skip Tahap 2 (Area) jika terbuka oleh lapor.js
+  function applyAreaToControls(rawArea) {
+    if (!rawArea) return false;
+    var matchedDropdown = false;
+    if (rawArea.indexOf(" - ") !== -1) {
+      var parts = rawArea.split(" - ");
+      var gVal = parts[0].trim();
+      var aVal = parts.slice(1).join(" - ").trim();
+      if (gSel && Array.prototype.some.call(gSel.options, function (o) { return o.value === gVal; })) {
+        gSel.value = gVal;
+        matchedDropdown = true;
+      }
+      if (aSel && Array.prototype.some.call(aSel.options, function (o) { return o.value === aVal; })) {
+        aSel.value = aVal;
+        matchedDropdown = true;
+      }
+    } else if (rawArea === "Gedung RS" || rawArea === "Gedung K") {
+      if (gSel) { gSel.value = rawArea; matchedDropdown = true; }
+    } else if (aSel && Array.prototype.some.call(aSel.options, function (o) { return o.value === rawArea; })) {
+      aSel.value = rawArea;
+      matchedDropdown = true;
+    }
+    return matchedDropdown;
+  }
+
+  if (urlAreaParam) {
+    applyAreaToControls(urlAreaParam);
+    if (hidden) hidden.value = urlAreaParam;
+    if (summary3) summary3.textContent = "📍 Area: " + urlAreaParam;
+  } else {
+    try {
+      var saved = localStorage.getItem("wdh_wm_custom_area_v1") || "";
+      if (saved) applyAreaToControls(saved);
+    } catch (e) {}
+    syncGedungLantai();
+  }
+
+  // Fallback auto-skip step2Card jika suatu saat terbuka
   function trySkipStep2() {
     if (step2Card && !step2Card.classList.contains("hidden") && btnToStep3) {
       if (hidden && !hidden.value.trim()) {
-        hidden.value = buildCombinedArea() || "All Area";
+        hidden.value = urlAreaParam || buildCombinedArea() || "All Area";
       }
       btnToStep3.click();
     }
@@ -2219,7 +2411,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261224-49";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261224-52";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2282,7 +2474,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261223-42");
+    params.set("v", "20261224-52");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2477,6 +2669,8 @@
       function applyTheme(mode) {
         var isDark = mode === "dark";
         document.body.classList.toggle("wdh-theme-dark", isDark);
+        var mt = document.querySelector('meta[name="theme-color"]');
+        if (mt) mt.setAttribute("content", isDark ? "#0b1220" : "#0f766e");
         if (btnThemeDark) btnThemeDark.classList.toggle("active", isDark);
         if (btnThemeLight) btnThemeLight.classList.toggle("active", !isDark);
         try { localStorage.setItem("wdh_app_theme", isDark ? "dark" : "light"); } catch (e) {}
@@ -2501,7 +2695,8 @@
           openModal(
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
-            "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>"
+            "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V52</strong> (<code>20261224-52</code>)</p>"
           );
         });
       }
@@ -2526,7 +2721,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261224-49");
+          url.searchParams.set("v", "20261224-52");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

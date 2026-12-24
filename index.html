@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
   <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
   <link rel="manifest" href="./manifest.json?v=20261221-4" />
-  <link rel="stylesheet" href="style.css?v=20261224-51" />
+  <link rel="stylesheet" href="style.css?v=20261224-52" />
   <style>
     .hidden { display: none !important; }
 
@@ -332,7 +332,7 @@
           <span class="nav-icon">👥</span>
           <span>Monitoring Tim (SPV)</span>
         </button>
-        <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSettings" id="tabSettings">
+        <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSettings" id="tabSettings" data-v52-moved="1" aria-hidden="true" tabindex="-1">
           <span class="nav-icon">⚙️</span>
           <span>Pengaturan Sistem</span>
         </button>
@@ -342,35 +342,36 @@
         </button>
       </nav>
 
-      <div class="drawer-footer v51-drawer-footer">
-        <div class="v51-setting-box">
-          <button type="button" id="btnSettingSistemToggle" class="v51-setting-toggle" aria-expanded="false" aria-controls="v50SettingDropdown">
+      <div id="v52DrawerActionsSlot" class="v52-drawer-actions-slot" aria-label="Aksi Cepat Laporan"></div>
+      <div class="drawer-footer v52-drawer-footer">
+        <div class="v52-setting-box">
+          <button type="button" id="btnSettingSistemToggle" class="v52-setting-toggle" aria-expanded="false" aria-controls="v52SettingDropdown">
             <span>⚙️ Setting Sistem</span>
-            <span class="v51-chevron" aria-hidden="true">▾</span>
+            <span class="v52-chevron" aria-hidden="true">▾</span>
           </button>
-          <div id="v50SettingDropdown" class="v51-setting-dropdown hidden" role="menu">
-            <button type="button" id="btnSettingGdrive" class="v51-setting-item hidden" role="menuitem">
+          <div id="v52SettingDropdown" class="v52-setting-dropdown hidden" role="menu">
+            <button type="button" id="btnSettingGdrive" class="v52-setting-item hidden" role="menuitem">
               <span>Integrasi GDrive</span>
-              <small class="v51-badge-spv">SPV</small>
+              <small class="v52-badge-spv">SPV</small>
             </button>
-            <button type="button" id="btnDrawerProfile" class="v51-setting-item" role="menuitem">
+            <button type="button" id="btnDrawerProfile" class="v52-setting-item" role="menuitem">
               <span>👤 Edit Profil</span>
             </button>
-            <div class="v51-setting-item v51-theme-row" role="group" aria-label="Tema Aplikasi">
+            <div class="v52-setting-item v52-theme-row" role="group" aria-label="Tema Aplikasi">
               <span>Tema Aplikasi</span>
-              <span class="v51-theme-pills">
-                <button type="button" id="btnThemeLight" class="v51-theme-pill">Terang</button>
-                <button type="button" id="btnThemeDark" class="v51-theme-pill">Gelap</button>
+              <span class="v52-theme-pills">
+                <button type="button" id="btnThemeLight" class="v52-theme-pill">Terang</button>
+                <button type="button" id="btnThemeDark" class="v52-theme-pill">Gelap</button>
               </span>
             </div>
-            <button type="button" id="btnDrawerLogout" class="v51-setting-item danger" role="menuitem">
+            <button type="button" id="btnDrawerLogout" class="v52-setting-item danger" role="menuitem">
               <span>🚪 Keluar / Login Akun</span>
             </button>
           </div>
         </div>
-        <div class="v51-footer-meta-grid">
-          <button type="button" id="btnNavTentang" class="v51-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v51-meta-btn primary">Last Update (V51)</button>
+        <div class="v52-footer-meta-grid">
+          <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V52)</button>
         </div>
       </div>
     </aside>
@@ -708,28 +709,32 @@
           <input type="text" id="qrCustomAreaInput" placeholder="Contoh: Toilet Lt.3, Koridor Lt.2, Lift Lobby..." />
         </div>
 
-        <div style="text-align:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:10px;">
+        <div class="qr-preview-box" style="text-align:center; background:#f8fafc; border:1px solid #cbd5e1; border-radius:12px; padding:10px;">
           <canvas id="qrPosterCanvas" style="max-width:190px; width:100%; height:auto; border-radius:8px; box-shadow:0 4px 12px rgba(15,23,42,0.08);"></canvas>
-          <div id="qrGeneratedUrlLabel" style="margin-top:6px; font-size:0.68rem; color:#64748b; word-break:break-all;"></div>
+          <div id="qrGeneratedUrlLabel" class="qr-url-label" style="margin-top:6px; font-size:0.68rem; color:#64748b; word-break:break-all;"></div>
         </div>
       </div>
-      <div class="modal-foot" style="flex-shrink:0; display:flex; gap:8px; flex-wrap:wrap; padding:10px 14px; background:#ffffff; border-top:1px solid #e2e8f0;">
+      <div class="modal-foot qr-modal-foot" style="flex-shrink:0; display:flex; gap:8px; flex-wrap:wrap; padding:10px 14px; background:#ffffff; border-top:1px solid #e2e8f0;">
         <button type="button" id="btnDownloadQrPoster" class="btn-primary" style="flex:1; min-width:140px;">⬇️ Unduh Gambar QR (PNG)</button>
         <button type="button" id="btnCopyQrLink" class="btn-secondary" style="flex:1; min-width:120px;">📋 Salin Link QR</button>
       </div>
     </div>
   </div>
 
-    <div id="v50InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v50InfoTitle">
-    <div class="modal-card" style="max-width:420px;">
-      <div class="modal-header">
-        <h3 id="v50InfoTitle">Tentang Kami</h3>
-        <button type="button" id="v50InfoClose" class="btn-close-modal" aria-label="Tutup">&times;</button>
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V52) -->
+  <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-head">
+        <h3 id="v52InfoTitle" style="margin:0; font-size:1rem;">Tentang Kami</h3>
+        <button type="button" id="v52InfoClose" class="btn-outline-sm" aria-label="Tutup">✕</button>
       </div>
-      <div id="v50InfoBody" class="modal-body" style="line-height:1.55;"></div>
+      <div id="v52InfoBody" class="modal-body" style="line-height:1.55; font-size:0.9rem;"></div>
+      <div class="modal-foot" style="justify-content:flex-end;">
+        <button type="button" id="v52InfoOk" class="btn-primary btn-sm">Tutup</button>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261224-51"></script>
+  <script type="module" src="app.js?v=20261224-52"></script>
 </body>
 </html>

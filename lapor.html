@@ -1728,7 +1728,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V52)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V53)</button>
     </div>
   </section>
 
@@ -1915,7 +1915,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V52</strong> (cache-buster <code>v=20261224-52</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V53</strong> (cache-buster <code>v=20261225-53</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1923,8 +1923,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261224-52"></script>
-  <script type="module" src="lapor.js?v=20261224-52"></script>
+  <script src="./watermark.js?v=20261225-53"></script>
+  <script type="module" src="lapor.js?v=20261225-53"></script>
   <script>
     (function () {
       try {
@@ -2411,7 +2411,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261224-52";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-53";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2474,7 +2474,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261224-52");
+    params.set("v", "20261225-53");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2592,11 +2592,8 @@
 
       var btnToggle = document.getElementById("btnSettingSistemToggle");
       var dropdown = document.getElementById("wdhSettingDropdown");
-      var btnGdrive = document.getElementById("btnSettingGdrive");
-      var btnEditProfil = document.getElementById("btnSettingEditProfil");
       var btnThemeLight = document.getElementById("btnThemeLight");
       var btnThemeDark = document.getElementById("btnThemeDark");
-      var btnAuth = document.getElementById("btnSettingAuth");
       var btnTentang = document.getElementById("btnNavTentang");
       var btnUpdate = document.getElementById("btnNavUpdateVersion");
 
@@ -2609,6 +2606,15 @@
       function closeModal() {
         if (modal) modal.classList.add("hidden");
       }
+      function closeDropdown() {
+        if (!dropdown || !btnToggle) return;
+        dropdown.classList.add("hidden");
+        btnToggle.setAttribute("aria-expanded", "false");
+      }
+      window.__wdhOpenInfoModal = openModal;
+      window.__wdhCloseInfoModal = closeModal;
+      window.__wdhCloseSettingDropdown = closeDropdown;
+
       if (closeBtn) closeBtn.addEventListener("click", closeModal);
       if (modal) {
         modal.addEventListener("click", function (e) {
@@ -2621,47 +2627,6 @@
         btnToggle.addEventListener("click", function () {
           var isHidden = dropdown.classList.toggle("hidden");
           btnToggle.setAttribute("aria-expanded", String(!isHidden));
-        });
-      }
-
-      // Deteksi akun SPV untuk menampilkan item "Integrasi GDrive"
-      function syncSpvVisibility() {
-        if (!btnGdrive) return;
-        var textBlob = "";
-        try {
-          var badge = document.querySelector(".user-badge, #qrUserBadge, #qrUserName, [data-role]");
-          if (badge) textBlob += " " + (badge.textContent || "") + " " + (badge.getAttribute("data-role") || "");
-          textBlob += " " + (localStorage.getItem("wdh_user_role") || "");
-          textBlob += " " + (localStorage.getItem("wdh_user_name") || "");
-          textBlob += " " + (sessionStorage.getItem("wdh_user_role") || "");
-        } catch (e) {}
-        var isSpv = /\bspv\b|supervisor|admin/i.test(textBlob);
-        btnGdrive.classList.toggle("hidden", !isSpv);
-      }
-      syncSpvVisibility();
-      setTimeout(syncSpvVisibility, 1200);
-      setTimeout(syncSpvVisibility, 3000);
-
-      if (btnGdrive) {
-        btnGdrive.addEventListener("click", function () {
-          var orig = document.getElementById("btnDriveSettings") || document.getElementById("btnGdriveConfig");
-          if (orig) { orig.click(); return; }
-          openModal(
-            "Integrasi GDrive",
-            "<p>Pengaturan koneksi Google Drive &amp; Google Apps Script khusus akun <strong>SPV</strong>.</p>" +
-            "<p>Gunakan halaman Web Monitoring Lengkap (<code>index.html</code>) bila ingin mengubah tautan folder Drive atau URL GAS.</p>"
-          );
-        });
-      }
-
-      if (btnEditProfil) {
-        btnEditProfil.addEventListener("click", function () {
-          var orig = document.getElementById("btnEditProfile") || document.getElementById("btnProfileEdit");
-          if (orig) { orig.click(); return; }
-          openModal(
-            "Edit Profil",
-            "<p>Perbarui nama atau foto profil akun Anda melalui menu profil di <strong>Web Monitoring Lengkap</strong> (<code>index.html</code>).</p>"
-          );
         });
       }
 
@@ -2681,28 +2646,24 @@
       if (btnThemeLight) btnThemeLight.addEventListener("click", function () { applyTheme("light"); });
       if (btnThemeDark) btnThemeDark.addEventListener("click", function () { applyTheme("dark"); });
 
-      // Keluar / Login Akun
-      if (btnAuth) {
-        btnAuth.addEventListener("click", function () {
-          var orig = document.getElementById("btnQrLogout") || document.getElementById("btnLogout");
-          if (orig) { orig.click(); return; }
-          window.location.href = "index.html";
-        });
-      }
+      // Catatan: Integrasi GDrive, Edit Profil, deteksi SPV, dan Keluar/Login Akun
+      // disambungkan langsung dari lapor.js (Firebase Auth & role SPV valid).
 
       if (btnTentang) {
         btnTentang.addEventListener("click", function () {
+          closeDropdown();
           openModal(
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
             "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V52</strong> (<code>20261224-52</code>)</p>"
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V53</strong> (<code>20261225-53</code>)</p>"
           );
         });
       }
 
       if (btnUpdate) {
         btnUpdate.addEventListener("click", async function () {
+          closeDropdown();
           btnUpdate.disabled = true;
           btnUpdate.textContent = "Memperbarui...";
           try {
@@ -2721,7 +2682,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261224-52");
+          url.searchParams.set("v", "20261225-53");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

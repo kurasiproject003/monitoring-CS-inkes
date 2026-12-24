@@ -7,7 +7,8 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
-  onAuthStateChanged
+  onAuthStateChanged,
+  signOut
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore,
@@ -870,10 +871,24 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
 
 async function handleAuthUser(user) {
   if (!user) {
+    if (unsubTodayAtt) {
+      unsubTodayAtt();
+      unsubTodayAtt = null;
+    }
     currentUser = null;
     currentProfile = null;
+    isSpvUser = false;
     accountReady = false;
+    queuedPhotos = [];
+    pendingSubmitSnapshot = [];
+    draftRestoreDone = false;
+    restoredDraftNoticeCount = 0;
+    try {
+      localStorage.removeItem("wdh_user_role");
+      sessionStorage.removeItem("wdh_user_role");
+    } catch (_) {}
     document.getElementById("btnEditBioQuick").classList.add("hidden");
+    syncLaporSettingControls();
     showStep1SubView("step1Login");
     return;
   }
@@ -884,6 +899,12 @@ async function handleAuthUser(user) {
 
   const emailLower = (user.email || "").toLowerCase().trim();
   isSpvUser = DEFAULT_SPV_EMAILS.includes(emailLower) || systemConfig.spvEmails.includes(emailLower);
+  try {
+    const roleVal = isSpvUser ? "spv" : "staff";
+    localStorage.setItem("wdh_user_role", roleVal);
+    sessionStorage.setItem("wdh_user_role", roleVal);
+  } catch (_) {}
+  syncLaporSettingControls();
 
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
@@ -1037,7 +1058,10 @@ async function completeStep1AndJumpToStep2() {
     document.getElementById("qrManualAreaBox").classList.remove("hidden");
   }
 
-  await restoreDraftForCurrentUser();
+  if (!draftRestoreDone) {
+    await restoreDraftForCurrentUser();
+  }
+  syncLaporSettingControls();
   listenTodayAttendanceMini();
   if (isStep2HiddenMode()) {
     if (!document.getElementById("qrAreaInput").value.trim()) {
@@ -1052,6 +1076,128 @@ async function completeStep1AndJumpToStep2() {
 document.getElementById("btnEditBioQuick").addEventListener("click", () => {
   if (currentProfile) openBiodataForm(currentProfile);
 });
+
+// =========================================================================
+// V53: SINKRONISASI SETTING SISTEM (SPV, GDRIVE, EDIT PROFIL, LOGOUT)
+// =========================================================================
+function syncLaporSettingControls() {
+  const btnGdrive = document.getElementById("btnSettingGdrive");
+  const btnAuth = document.getElementById("btnSettingAuth");
+  const loggedIn = Boolean(currentUser);
+
+  if (btnGdrive) {
+    const allowSpv = loggedIn && isSpvUser;
+    btnGdrive.classList.toggle("hidden", !allowSpv);
+    btnGdrive.setAttribute("aria-hidden", String(!allowSpv));
+  }
+
+  if (btnAuth) {
+    const labelSpan = btnAuth.querySelector("span") || btnAuth;
+    if (loggedIn) {
+      labelSpan.textContent = "Keluar Akun";
+      btnAuth.classList.add("danger");
+    } else {
+      labelSpan.textContent = "Login / Masuk Akun";
+      btnAuth.classList.remove("danger");
+    }
+  }
+}
+
+(function bindLaporSettingControls() {
+  const btnGdrive = document.getElementById("btnSettingGdrive");
+  const btnEditProfil = document.getElementById("btnSettingEditProfil");
+  const btnAuth = document.getElementById("btnSettingAuth");
+
+  const closeDropdown = () => {
+    if (typeof window.__wdhCloseSettingDropdown === "function") {
+      window.__wdhCloseSettingDropdown();
+    }
+  };
+  const openInfo = (title, html) => {
+    if (typeof window.__wdhOpenInfoModal === "function") {
+      window.__wdhOpenInfoModal(title, html);
+    } else {
+      alert(title);
+    }
+  };
+
+  if (btnGdrive) {
+    btnGdrive.addEventListener("click", () => {
+      closeDropdown();
+      if (!currentUser || !isSpvUser) return;
+      const gasOk = Boolean(systemConfig.gasUrl && systemConfig.gasUrl.trim());
+      const folderOk = Boolean(systemConfig.driveFolderUrl && systemConfig.driveFolderUrl.trim());
+      const statusHtml =
+        `<p>Pengaturan koneksi Google Drive &amp; GAS khusus akun <strong>SPV</strong>.</p>` +
+        `<p style="margin:6px 0;">URL Apps Script (GAS): <strong>${gasOk ? "Terpasang" : "Belum diatur"}</strong><br>` +
+        `Folder Tujuan Drive: <strong>${folderOk ? "Terpasang" : "Belum diatur"}</strong></p>` +
+        `<div style="margin-top:12px;">` +
+        `<a href="index.html?view=viewSettings" style="display:inline-flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:#0f766e;color:#ffffff;font-weight:800;font-size:0.86rem;text-decoration:none;">Buka Pengaturan GDrive &rarr;</a>` +
+        `</div>`;
+      openInfo("Integrasi GDrive", statusHtml);
+    });
+  }
+
+  if (btnEditProfil) {
+    btnEditProfil.addEventListener("click", () => {
+      closeDropdown();
+      if (!currentUser) {
+        openInfo(
+          "Edit Profil",
+          "<p>Silakan masuk dengan akun Google terlebih dahulu untuk mengubah profil Anda.</p>"
+        );
+        return;
+      }
+      if (currentProfile) {
+        openBiodataForm(currentProfile);
+      } else {
+        openBiodataForm({
+          name: currentUser.displayName || (currentUser.email || "").split("@")[0] || "",
+          shift: isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
+          zone: "",
+          whatsapp: ""
+        });
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  if (btnAuth) {
+    btnAuth.addEventListener("click", async () => {
+      closeDropdown();
+      if (!currentUser) {
+        showStep1SubView("step1Login");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      const acctLabel = currentProfile?.name || currentUser.email || "akun ini";
+      const extraWarn =
+        queuedPhotos.length > 0 && !isSuccessScreenVisible
+          ? `\n\nAda ${queuedPhotos.length} foto yang belum dikirim (draft lokal tetap tersimpan untuk akun Anda).`
+          : "";
+      if (!confirm(`Keluar dari ${acctLabel}?${extraWarn}`)) return;
+
+      btnAuth.disabled = true;
+      try {
+        if (unsubTodayAtt) {
+          unsubTodayAtt();
+          unsubTodayAtt = null;
+        }
+        try {
+          localStorage.removeItem("wdh_user_role");
+          sessionStorage.removeItem("wdh_user_role");
+        } catch (_) {}
+        await signOut(auth);
+      } catch (err) {
+        alert("Gagal keluar akun: " + (err?.code || err?.message || err));
+      } finally {
+        btnAuth.disabled = false;
+      }
+    });
+  }
+
+  syncLaporSettingControls();
+})();
 
 // =========================================================================
 // REAL-TIME CLOCK & ABSEN MASUK MINI

@@ -1,0 +1,40 @@
+PANDUAN UPDATE PATCH V53 (20261225-53) — Monitoring CS InKes
+==============================================================
+
+Patch ini sudah bersifat KUMULATIF dari V51 + seluruh perbaikan V52-final,
+ditambah perapihan lanjutan V53. File duplikat .webp di repo tidak disentuh.
+
+Daftar file yang diperbarui (upload & timpa ke root repo GitHub Pages):
+1. index.html   — Cache-buster disinkronkan ke v=20261225-53 & label Last Update (V53).
+2. style.css    — Paket gaya sidebar Setting Sistem & tema gelap penuh (dari V52-final).
+3. app.js       — Sinkronisasi role SPV/Leader/Staff ke localStorage/sessionStorage
+                  (dihapus saat logout), deep-link ?view=viewSettings untuk SPV,
+                  dan versi V53 (20261225-53).
+4. lapor.html   — Skrip Setting Sistem dirapikan (hapus fallback ID mati & regex
+                  nama SPV yang tidak akurat), cache-buster disinkronkan ke
+                  v=20261225-53 (termasuk URL overlay kamera video), label V53.
+5. lapor.js     — Sambungkan tombol Keluar Akun langsung ke Firebase signOut(auth)
+                  (dengan konfirmasi jika ada foto belum terkirim + bersihkan
+                  listener & state), deteksi SPV murni dari Firebase/config,
+                  tombol Edit Profil langsung membuka form biodata tanpa
+                  menimpa draft foto yang sedang aktif, tombol Integrasi GDrive
+                  menampilkan status GAS/Folder Drive & tautan langsung ke
+                  index.html?view=viewSettings.
+6. kamera.html  — Seluruh cache-buster CSS/JS disinkronkan ke v=20261225-53
+                  (kamera.css, firebase-config.js, watermark.js, kamera.js).
+7. sw.js        — CACHE_NAME dinaikkan ke monitoring-cs-inkes-v20261225-53.
+
+Cara Deploy:
+1. Upload ketujuh file di atas ke root repository GitHub Pages (timpa file lama).
+2. Tunggu build GitHub Pages selesai (~1 menit).
+3. Di HP/browser, buka aplikasi lalu tekan tombol "Last Update (V53)" di menu
+   Setting Sistem (atau hard refresh Ctrl+Shift+R) agar service worker & cache
+   lama dibersihkan otomatis.
+4. Uji singkat:
+   - lapor.html: tekan Edit Profil (foto draft tetap aman), cek label tombol
+     Keluar Akun / Login Akun, uji Keluar Akun (langsung sign out Firebase).
+   - Akun SPV: pastikan item Integrasi GDrive tampil, lalu klik tautan
+     "Buka Pengaturan GDrive →" untuk membuka tab Settings di index.html.
+   - Akun non-SPV: pastikan item Integrasi GDrive tetap tersembunyi.
+   - Kamera video (kamera.html / overlay Rekam Video Live): pastikan termuat
+     normal dengan versi 20261225-53.

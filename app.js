@@ -834,6 +834,10 @@ onAuthStateChanged(auth, async (user) => {
     currentProfile = null;
     isSpvUser = false;
     isLeaderUser = false;
+    try {
+      localStorage.removeItem("wdh_user_role");
+      sessionStorage.removeItem("wdh_user_role");
+    } catch (_) {}
     applyRoleAccess();
     document.getElementById("authScreen").classList.remove("hidden");
     document.getElementById("appShell").classList.add("hidden");
@@ -847,11 +851,25 @@ onAuthStateChanged(auth, async (user) => {
   try {
     await loadSystemConfig();
     await loadOrCreateUserProfile(user);
+    try {
+      const roleVal = isSpvUser ? "spv" : (isLeaderUser ? "leader" : "staff");
+      localStorage.setItem("wdh_user_role", roleVal);
+      sessionStorage.setItem("wdh_user_role", roleVal);
+    } catch (_) {}
     applyRoleAccess();
     updateNotifButtonState();
     getNotificationAssets();
     getTimemarkLogos();
     initWorkspace();
+    try {
+      const reqUrl = new URL(window.location.href);
+      const reqView = reqUrl.searchParams.get("view");
+      if (isSpvUser && (reqView === "viewSettings" || reqView === "viewSpv")) {
+        switchActiveView(reqView);
+        reqUrl.searchParams.delete("view");
+        window.history.replaceState({}, "", reqUrl.toString());
+      }
+    } catch (_) {}
   } catch (err) {
     console.error("Gagal inisialisasi sesi:", err);
     alert("Terjadi kendala saat memuat data akun (" + (err.code || err.message || err) + ").");
@@ -3218,7 +3236,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V52</strong> (<code>20261224-52</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V53</strong> (<code>20261225-53</code>)</p>"
     );
   });
 
@@ -3241,7 +3259,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261224-52");
+    url.searchParams.set("v", "20261225-53");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

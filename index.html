@@ -342,9 +342,36 @@
         </button>
       </nav>
 
-      <div class="drawer-footer">
-        <button type="button" id="btnDrawerProfile" class="drawer-action-btn">👤 Edit Profil & Foto</button>
-        <button type="button" id="btnDrawerLogout" class="drawer-action-btn danger">🚪 Keluar Akun</button>
+      <div class="drawer-footer v50-drawer-footer">
+        <div class="v50-setting-box">
+          <button type="button" id="btnSettingSistemToggle" class="v50-setting-toggle" aria-expanded="false" aria-controls="v50SettingDropdown">
+            <span>⚙️ Setting Sistem</span>
+            <span class="v50-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div id="v50SettingDropdown" class="v50-setting-dropdown hidden" role="menu">
+            <button type="button" id="btnSettingGdrive" class="v50-setting-item hidden" role="menuitem">
+              <span>Integrasi GDrive</span>
+              <small class="v50-badge-spv">SPV</small>
+            </button>
+            <button type="button" id="btnDrawerProfile" class="v50-setting-item" role="menuitem">
+              <span>👤 Edit Profil</span>
+            </button>
+            <div class="v50-setting-item v50-theme-row" role="group" aria-label="Tema Aplikasi">
+              <span>Tema Aplikasi</span>
+              <span class="v50-theme-pills">
+                <button type="button" id="btnThemeLight" class="v50-theme-pill">Terang</button>
+                <button type="button" id="btnThemeDark" class="v50-theme-pill">Gelap</button>
+              </span>
+            </div>
+            <button type="button" id="btnDrawerLogout" class="v50-setting-item danger" role="menuitem">
+              <span>🚪 Keluar / Login Akun</span>
+            </button>
+          </div>
+        </div>
+        <div class="v50-footer-meta-grid">
+          <button type="button" id="btnNavTentang" class="v50-meta-btn">Tentang Kami</button>
+          <button type="button" id="btnNavUpdateVersion" class="v50-meta-btn primary">Last Update (V50)</button>
+        </div>
       </div>
     </aside>
 
@@ -693,6 +720,16 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261218c"></script>
+    <div id="v50InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v50InfoTitle">
+    <div class="modal-card" style="max-width:420px;">
+      <div class="modal-header">
+        <h3 id="v50InfoTitle">Tentang Kami</h3>
+        <button type="button" id="v50InfoClose" class="btn-close-modal" aria-label="Tutup">&times;</button>
+      </div>
+      <div id="v50InfoBody" class="modal-body" style="line-height:1.55;"></div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=20261224-50"></script>
 </body>
 </html>

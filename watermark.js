@@ -940,8 +940,14 @@
     var datePartText = timeMatch ? rawWaktu.replace(timeMatch[0], "").replace(/^[\s,•\-|]+|[\s,•\-|]+$/g, "") : "";
     if (!datePartText && timeMatch) datePartText = rawWaktu;
 
+    ctx.font = clockFont;
+    var clockWidth = ctx.measureText(clockText).width;
+    var dateGap = 16 * cU;
+    var dateAvailW = Math.max(120 * cU, valMaxW - clockWidth - dateGap);
     ctx.font = subMetaFont;
-    var waktuLines = datePartText ? wrapTextLines(ctx, datePartText, valMaxW) : wrapTextLines(ctx, rawWaktu, valMaxW);
+    var waktuLines = datePartText
+      ? wrapTextLines(ctx, datePartText, dateAvailW)
+      : wrapTextLines(ctx, rawWaktu, valMaxW);
 
     var rawPersonil = String(meta.personilText || "").trim();
     var personilParts = rawPersonil.split("•");
@@ -980,12 +986,13 @@
     var alamatLines = (meta.showAddress && compactAlamat) ? fitLinesStrict(wrapTextLines(ctx, compactAlamat, valMaxW), 2) : [];
     var coordsLines = (meta.showCoords && meta.coordsText) ? fitLinesStrict(wrapTextLines(ctx, meta.coordsText, valMaxW), 1) : [];
 
-    var clockRowH = Math.max(lineH * 1.18, 66 * cU);
+    var dateLineH = 48 * cU;
+    var clockRowH = Math.max(lineH * 1.24, 70 * cU, waktuLines.length * dateLineH + 14 * cU);
     var subRowH = Math.max(lineH * 0.84, 46 * cU);
     var bodyH =
       padTop +
       clockRowH +
-      rowGap +
+      rowGap * 1.55 +
       personilLines.length * lineH +
       (areaLines.length ? (rowGap + areaLines.length * lineH) : 0) +
       (alamatLines.length ? (rowGap * 0.75 + alamatLines.length * subRowH) : 0) +
@@ -1011,6 +1018,7 @@
       padTop: padTop,
       padBottom: padBottom,
       lineH: lineH,
+      dateLineH: dateLineH,
       rowGap: rowGap,
       codePillH: codePillH,
       colonX: colonX,
@@ -1155,7 +1163,7 @@
         var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
         var pR = 7 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
         ctx.beginPath();
         ctx.moveTo(pX + pR, pY);
         ctx.lineTo(pX + pW - pR, pY);
@@ -1223,6 +1231,7 @@
       tplName,
       Math.round(m.cardW),
       Math.round(m.cardH),
+      "v54",
       Math.round(m.headerH),
       Math.round(m.cU * 100),
       alpha.toFixed(2),
@@ -1316,63 +1325,55 @@
     octx.fillStyle = divGrad;
     octx.fillRect(x, bodyY - 1.4 * cU, w, 2.8 * cU);
 
-    // Pelat header tengah dengan bevel emas & siku cyan
-    var plateW = isClean ? w - 72 * cU : Math.min(w * 0.56, 390 * cU);
-    var plateH = isClean ? hdrH * 0.68 : hdrH * 0.72;
-    var plateX = x + (w - plateW) / 2;
-    var plateY = y + (hdrH - plateH) / 2;
-    var plateCut = isClean ? 11 * cU : 12 * cU;
+    if (!isClean) {
+      // Pelat header tengah dengan bevel emas & siku cyan (khusus template armor InKes)
+      var plateW = Math.min(w * 0.56, 390 * cU);
+      var plateH = hdrH * 0.72;
+      var plateX = x + (w - plateW) / 2;
+      var plateY = y + (hdrH - plateH) / 2;
+      var plateCut = 12 * cU;
 
-    drawChamferRect(octx, plateX, plateY, plateW, plateH, plateCut);
-    var plateAlpha = panelAlpha > 0 ? Math.min(1, panelAlpha + 0.08) : 0;
-    if (isClean) {
-      var plateGrad = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
-      plateGrad.addColorStop(0, rgbaStr(155, 20, 30, plateAlpha));
-      plateGrad.addColorStop(1, rgbaStr(105, 14, 22, plateAlpha));
-      octx.fillStyle = plateGrad;
-    } else {
+      drawChamferRect(octx, plateX, plateY, plateW, plateH, plateCut);
+      var plateAlpha = panelAlpha > 0 ? Math.min(1, panelAlpha + 0.08) : 0;
       octx.fillStyle = rgbaStr(122, 16, 26, plateAlpha);
-    }
-    octx.fill();
-    // Gradasi gelap tipis di dalam kotak header agar teks judul tetap terbaca di atas latar terang
-    var titleScrim = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
-    titleScrim.addColorStop(0, "rgba(10, 12, 18, 0.42)");
-    titleScrim.addColorStop(0.5, "rgba(10, 12, 18, 0.62)");
-    titleScrim.addColorStop(1, "rgba(10, 12, 18, 0.48)");
-    octx.fillStyle = titleScrim;
-    octx.fill();
-    // Garis tepi kuning emas khusus pada header saja
-    octx.save();
-    octx.shadowColor = t.goldGlow;
-    octx.shadowBlur = 8 * cU;
-    octx.strokeStyle = isClean ? "rgba(251, 191, 36, 0.92)" : "rgba(251, 191, 36, 0.85)";
-    octx.lineWidth = (isClean ? 2.6 : 2.2) * cU;
-    octx.stroke();
-    octx.restore();
+      octx.fill();
+      var titleScrim = octx.createLinearGradient(plateX, plateY, plateX, plateY + plateH);
+      titleScrim.addColorStop(0, "rgba(10, 12, 18, 0.42)");
+      titleScrim.addColorStop(0.5, "rgba(10, 12, 18, 0.62)");
+      titleScrim.addColorStop(1, "rgba(10, 12, 18, 0.48)");
+      octx.fillStyle = titleScrim;
+      octx.fill();
+      octx.save();
+      octx.shadowColor = t.goldGlow;
+      octx.shadowBlur = 8 * cU;
+      octx.strokeStyle = "rgba(251, 191, 36, 0.85)";
+      octx.lineWidth = 2.2 * cU;
+      octx.stroke();
+      octx.restore();
 
-    // Siku cyan kiri & kanan pelat header
-    octx.save();
-    octx.strokeStyle = t.cyanBright;
-    octx.shadowColor = t.cyanGlow;
-    octx.shadowBlur = 7 * cU;
-    octx.lineWidth = 2.4 * cU;
-    var bOff1 = isClean ? 7 * cU : 8 * cU;
-    var bOff2 = isClean ? 17 * cU : 18 * cU;
-    var bTop = isClean ? 12 * cU : 14 * cU;
-    var bMid = isClean ? 20 * cU : 22 * cU;
-    octx.beginPath();
-    octx.moveTo(plateX - bOff1, plateY + bTop);
-    octx.lineTo(plateX - bOff2, plateY + bMid);
-    octx.lineTo(plateX - bOff2, plateY + plateH - bMid);
-    octx.lineTo(plateX - bOff1, plateY + plateH - bTop);
-    octx.stroke();
-    octx.beginPath();
-    octx.moveTo(plateX + plateW + bOff1, plateY + bTop);
-    octx.lineTo(plateX + plateW + bOff2, plateY + bMid);
-    octx.lineTo(plateX + plateW + bOff2, plateY + plateH - bMid);
-    octx.lineTo(plateX + plateW + bOff1, plateY + plateH - bTop);
-    octx.stroke();
-    octx.restore();
+      octx.save();
+      octx.strokeStyle = t.cyanBright;
+      octx.shadowColor = t.cyanGlow;
+      octx.shadowBlur = 7 * cU;
+      octx.lineWidth = 2.4 * cU;
+      var bOff1 = 8 * cU;
+      var bOff2 = 18 * cU;
+      var bTop = 14 * cU;
+      var bMid = 22 * cU;
+      octx.beginPath();
+      octx.moveTo(plateX - bOff1, plateY + bTop);
+      octx.lineTo(plateX - bOff2, plateY + bMid);
+      octx.lineTo(plateX - bOff2, plateY + plateH - bMid);
+      octx.lineTo(plateX - bOff1, plateY + plateH - bTop);
+      octx.stroke();
+      octx.beginPath();
+      octx.moveTo(plateX + plateW + bOff1, plateY + bTop);
+      octx.lineTo(plateX + plateW + bOff2, plateY + bMid);
+      octx.lineTo(plateX + plateW + bOff2, plateY + plateH - bMid);
+      octx.lineTo(plateX + plateW + bOff1, plateY + plateH - bTop);
+      octx.stroke();
+      octx.restore();
+    }
 
     octx.restore();
 
@@ -1427,30 +1428,55 @@
     octx.save();
     octx.textBaseline = "middle";
     if (isClean) {
-      var cleanFontSize = 40.0 * cU;
-      var cleanMaxW = w - 96 * cU;
+      // V54: Rata kiri, tanpa kartu/garis tepi, siluet krem transparan ~75%, teks Maroon & Oranye
+      var cleanFontSize = 42.0 * cU;
+      var cleanPadX = 18 * cU;
+      var cleanMaxW = w - m.padX * 2 - cleanPadX * 2;
       var cleanUpper = resolvedHeader.toUpperCase();
       var cleanWords = cleanUpper.split(/\s+/);
       var cA = cleanWords.length > 1 ? cleanWords.slice(0, -1).join(" ") + " " : "";
       var cB = cleanWords.length > 1 ? cleanWords[cleanWords.length - 1] : cleanUpper;
-      var cleanFont = "800 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+      var cleanFont = "900 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
       octx.font = cleanFont;
       while (octx.measureText(cA + cB).width > cleanMaxW && cleanFontSize > 22 * cU) {
         cleanFontSize -= 2 * cU;
-        cleanFont = "800 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+        cleanFont = "900 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
         octx.font = cleanFont;
       }
       var cTotalW = octx.measureText(cA + cB).width;
-      var cStartX = x + (w - cTotalW) / 2;
+      var silX = x + m.padX;
+      var silH = hdrH * 0.62;
+      var silY = y + (hdrH - silH) / 2;
+      var silW = Math.min(w - m.padX * 2, cTotalW + cleanPadX * 2);
+      var silR = 12 * cU;
+
+      // Siluet krem transparan ~75% (opasitas 25%), tanpa garis tepi
+      octx.save();
+      drawRoundedRect(octx, silX, silY, silW, silH, silR);
+      octx.fillStyle = "rgba(245, 232, 200, 0.25)";
+      octx.fill();
+      octx.restore();
+
+      var cStartX = silX + cleanPadX;
+      var cCenterY = y + hdrH / 2;
       octx.textAlign = "left";
-      octx.shadowColor = "rgba(0, 0, 0, 0.50)";
-      octx.shadowBlur = 5 * cU;
+      octx.lineJoin = "round";
+      octx.miterLimit = 2;
+      octx.shadowColor = "rgba(0, 0, 0, 0.55)";
+      octx.shadowBlur = 4 * cU;
       if (cA) {
-        octx.fillStyle = "#ffffff";
-        octx.fillText(cA, cStartX, y + hdrH / 2);
+        octx.lineWidth = 3.2 * cU;
+        octx.strokeStyle = "rgba(255, 250, 240, 0.65)";
+        octx.strokeText(cA, cStartX, cCenterY);
+        octx.fillStyle = "#800020"; // Maroon
+        octx.fillText(cA, cStartX, cCenterY);
       }
-      octx.fillStyle = t.goldOuter;
-      octx.fillText(cB, cStartX + octx.measureText(cA).width, y + hdrH / 2);
+      var cBX = cStartX + octx.measureText(cA).width;
+      octx.lineWidth = 3.2 * cU;
+      octx.strokeStyle = "rgba(20, 12, 8, 0.55)";
+      octx.strokeText(cB, cBX, cCenterY);
+      octx.fillStyle = "#f97316"; // Oranye
+      octx.fillText(cB, cBX, cCenterY);
     } else {
       var titleFont = "800 " + 38.0 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
       octx.font = titleFont;
@@ -1506,31 +1532,31 @@
       ctx.restore();
     }
 
-    var curY = m.bodyY + m.padTop + m.clockRowH * 0.52;
+    var waktuTopY = m.bodyY + m.padTop;
+    var clockMidY = waktuTopY + Math.min(m.clockRowH * 0.5, 36 * cU);
     ctx.save();
     ctx.font = m.labelFont || m.bodyFont;
-    drawReadableText("Waktu", m.cardX + m.padX, curY, t.labelGold, false);
-    drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold, false);
+    drawReadableText("Waktu", m.cardX + m.padX, clockMidY, t.labelGold, false);
+    drawReadableText(":", m.cardX + m.colonX, clockMidY, t.labelGold, false);
     ctx.font = m.clockFont || m.bodyFont;
     var clkTxt = m.clockText || "";
-    drawReadableText(clkTxt, m.cardX + m.valX, curY, "#fef08a", false);
+    drawReadableText(clkTxt, m.cardX + m.valX, clockMidY, "#fef08a", false);
     var clkW = ctx.measureText(clkTxt).width;
-    var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
-    if (dateStr) {
+    var dateLines = (m.waktuLines && m.waktuLines.length) ? m.waktuLines : [];
+    if (dateLines.length) {
       ctx.font = m.subMetaFont || m.bodyFont;
       var dateX = m.cardX + m.valX + clkW + 16 * cU;
-      var maxDateW = (m.cardX + m.cardW - m.padX - 8 * cU) - dateX;
-      if (maxDateW > 40 * cU) {
-        var clippedDate = dateStr;
-        while (clippedDate.length > 3 && ctx.measureText(clippedDate).width > maxDateW) {
-          clippedDate = clippedDate.slice(0, -1);
-        }
-        if (clippedDate !== dateStr) clippedDate += "…";
-        drawReadableText(clippedDate, dateX, curY, "#f8fafc", true);
+      var dLineH = m.dateLineH || (48 * cU);
+      var dateBlockH = dateLines.length * dLineH;
+      var dateStartY = dateLines.length === 1
+        ? clockMidY
+        : waktuTopY + Math.max(dLineH * 0.5, (m.clockRowH - dateBlockH) / 2 + dLineH * 0.5);
+      for (var dli = 0; dli < dateLines.length; dli++) {
+        drawReadableText(dateLines[dli], dateX, dateStartY + dli * dLineH, "#f8fafc", true);
       }
     }
     ctx.restore();
-    curY += m.clockRowH * 0.52 + m.rowGap * 0.65;
+    var curY = waktuTopY + m.clockRowH + m.rowGap * 1.55 + m.lineH * 0.48;
     ctx.font = m.bodyFont;
 
     function row(label, lines) {
@@ -1552,7 +1578,7 @@
         var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
         var pR = 7 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
         ctx.beginPath();
         ctx.moveTo(pX + pR, pY);
         ctx.lineTo(pX + pW - pR, pY);

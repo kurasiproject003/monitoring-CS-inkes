@@ -348,14 +348,16 @@
       font-weight: 700;
       white-space: nowrap;
       cursor: pointer;
-      border: 1.5px solid #0f766e;
-      background: #f0fdfa;
-      color: #0f766e;
+      border: 1.5px solid #115e59;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
     }
     .btn-capture.gallery {
       border-color: #cbd5e1;
       background: #f8fafc;
       color: #1e293b;
+      box-shadow: none;
     }
     .btn-video-qr {
       width: 100%;
@@ -366,14 +368,20 @@
       gap: 8px;
       padding: 13px 14px;
       border-radius: 12px;
-      border: 1.5px solid #115e59;
-      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
-      color: #ffffff;
-      font-size: 0.92rem;
-      font-weight: 700;
+      border: 2px solid #eab308;
+      background: #ffffff;
+      color: #b45309;
+      font-size: 0.94rem;
+      font-weight: 800;
       white-space: nowrap;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+      box-shadow: 0 4px 14px rgba(234, 179, 8, 0.24);
+    }
+    body.wdh-theme-dark .btn-video-qr {
+      background: #fefce8;
+      border-color: #facc15;
+      color: #92400e;
+      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.28);
     }
     .btn-video-qr-outline {
       width: 100%;
@@ -1728,7 +1736,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V53)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V54)</button>
     </div>
   </section>
 
@@ -1915,7 +1923,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V53</strong> (cache-buster <code>v=20261225-53</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V54</strong> (cache-buster <code>v=20261225-54</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1923,8 +1931,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261225-53"></script>
-  <script type="module" src="lapor.js?v=20261225-53"></script>
+  <script src="./watermark.js?v=20261225-54"></script>
+  <script type="module" src="lapor.js?v=20261225-54"></script>
   <script>
     (function () {
       try {
@@ -2411,7 +2419,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-53";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-54";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2474,7 +2482,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261225-53");
+    params.set("v", "20261225-54");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2656,7 +2664,7 @@
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
             "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V53</strong> (<code>20261225-53</code>)</p>"
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V54</strong> (<code>20261225-54</code>)</p>"
           );
         });
       }
@@ -2682,7 +2690,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261225-53");
+          url.searchParams.set("v", "20261225-54");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

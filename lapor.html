@@ -945,6 +945,76 @@
       to { transform: rotate(360deg); }
     }
 
+
+    /* Menu Navigasi Versi / Tentang Kami / Update Version (V48) */
+    .wdh-app-nav-card {
+      margin: 14px 0 6px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(15, 118, 110, 0.22);
+    }
+    .wdh-app-nav-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #0f766e;
+      margin-bottom: 8px;
+    }
+    .wdh-app-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .wdh-app-nav-btn {
+      padding: 9px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .wdh-app-nav-btn:hover { background: #f0fdfa; border-color: #0f766e; }
+    .wdh-app-nav-btn.primary { background: #0f766e; color: #ffffff; border-color: #0f766e; }
+    .wdh-info-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
+    }
+    .wdh-info-modal.hidden { display: none; }
+    .wdh-info-box {
+      width: min(400px, 94vw);
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 16px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+    }
+    .wdh-info-box h3 { margin: 0 0 8px; font-size: 1.05rem; color: #0f766e; }
+    .wdh-info-box p { margin: 0 0 10px; font-size: 0.88rem; line-height: 1.5; color: #334155; }
+    .wdh-info-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    .wdh-info-btn {
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .wdh-info-btn.ok { background: #0f766e; color: #fff; border-color: #0f766e; }
+
 </style>
 </head>
 <body>
@@ -1347,6 +1417,15 @@
     </div>
 
     <a href="index.html" class="footer-nav-link">Buka Web Monitoring Lengkap &rarr;</a>
+    <section class="wdh-app-nav-card" aria-label="Menu Navigasi Aplikasi">
+    <div class="wdh-app-nav-title">Menu Aplikasi</div>
+    <div class="wdh-app-nav-grid">
+      <button type="button" id="btnNavVersi" class="wdh-app-nav-btn">Versi Aplikasi</button>
+      <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Update Version</button>
+    </div>
+  </section>
+
   </div>
 
   <script>
@@ -1525,8 +1604,21 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261223-47"></script>
-  <script type="module" src="lapor.js?v=20261223-47"></script>
+    <!-- Modal Versi Aplikasi / Tentang Kami (V48) -->
+  <div id="wdhInfoModal" class="wdh-info-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wdhInfoTitle">
+    <div class="wdh-info-box">
+      <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
+      <div id="wdhInfoBody">
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V47</strong> (cache-buster <code>v=20261223-48</code>).</p>
+      </div>
+      <div class="wdh-info-actions">
+        <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./watermark.js?v=20261223-48"></script>
+  <script type="module" src="lapor.js?v=20261223-48"></script>
   <script>
     (function () {
       try {
@@ -1988,7 +2080,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-47";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-48";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2159,6 +2251,79 @@
   });
 })();
 </script>
+
+  <script>
+    (function () {
+      var modal = document.getElementById("wdhInfoModal");
+      var titleEl = document.getElementById("wdhInfoTitle");
+      var bodyEl = document.getElementById("wdhInfoBody");
+      var closeBtn = document.getElementById("wdhInfoClose");
+      var btnVersi = document.getElementById("btnNavVersi");
+      var btnTentang = document.getElementById("btnNavTentang");
+      var btnUpdate = document.getElementById("btnNavUpdateVersion");
+      if (!modal || !titleEl || !bodyEl) return;
+
+      function openModal(title, html) {
+        titleEl.textContent = title;
+        bodyEl.innerHTML = html;
+        modal.classList.remove("hidden");
+      }
+      function closeModal() {
+        modal.classList.add("hidden");
+      }
+      if (closeBtn) closeBtn.addEventListener("click", closeModal);
+      modal.addEventListener("click", function (e) {
+        if (e.target === modal) closeModal();
+      });
+
+      if (btnVersi) {
+        btnVersi.addEventListener("click", function () {
+          openModal(
+            "Versi Aplikasi",
+            "<p><strong>Aplikasi:</strong> Monitoring CS InKes (PWA / GitHub Pages)</p>" +
+            "<p><strong>Versi Aktif:</strong> V47 (rilis sinkron <code>v=20261223-48</code>)</p>" +
+            "<p><strong>Catatan:</strong> Watermark Waktu (jam besar + tanggal sejajar), Personil &amp; Area blok putih transparan, serta kamera Fit/Blur.</p>"
+          );
+        });
+      }
+
+      if (btnTentang) {
+        btnTentang.addEventListener("click", function () {
+          openModal(
+            "Tentang Kami",
+            "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
+            "<p>Sistem pelaporan lapangan harian, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi laporan terintegrasi Google Drive &amp; Firebase.</p>"
+          );
+        });
+      }
+
+      if (btnUpdate) {
+        btnUpdate.addEventListener("click", async function () {
+          btnUpdate.disabled = true;
+          btnUpdate.textContent = "Memperbarui...";
+          try {
+            if ("serviceWorker" in navigator) {
+              var regs = await navigator.serviceWorker.getRegistrations();
+              for (var i = 0; i < regs.length; i++) {
+                try { await regs[i].update(); } catch (e) {}
+                try { await regs[i].unregister(); } catch (e) {}
+              }
+            }
+            if ("caches" in window) {
+              var keys = await caches.keys();
+              for (var k = 0; k < keys.length; k++) {
+                try { await caches.delete(keys[k]); } catch (e) {}
+              }
+            }
+          } catch (err) {}
+          var url = new URL(window.location.href);
+          url.searchParams.set("v", "20261223-48");
+          url.searchParams.set("_upd", String(Date.now()));
+          window.location.replace(url.toString());
+        });
+      }
+    })();
+  </script>
 
 </body>
 </html>

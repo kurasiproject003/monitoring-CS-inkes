@@ -1,0 +1,15 @@
+================================================================================
+PANDUAN UPDATE monitoring-cs-inkes V48 (melanjutkan V47)
+================================================================================
+
+PERUBAHAN UTAMA:
+1. lapor.html
+   - Menambahkan blok "Menu Aplikasi" di bagian navigasi bawah dengan 3 tombol:
+     * Versi Aplikasi (menampilkan info versi aktif & ringkasan fitur)
+     * Tentang Kami (profil singkat InKes & alur pelaporan)
+     * Update Version (memperbarui/membersihkan Service Worker & Cache Storage
+       lalu memuat ulang halaman dengan cache-buster terbaru)
+   - Modal dialog ringan untuk menampilkan informasi Versi Aplikasi & Tentang Kami.
+
+2. Cache-buster
+   - Disinkronkan ke v=20261223-48 pada lapor.html dan kamera.html.

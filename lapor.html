@@ -1015,6 +1015,124 @@
     }
     .wdh-info-btn.ok { background: #0f766e; color: #fff; border-color: #0f766e; }
 
+
+    /* Setting Sistem Dropdown & Tema Gelap/Terang (V49) */
+    .wdh-setting-wrap {
+      margin: 14px 0 6px;
+    }
+    .wdh-setting-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 118, 110, 0.28);
+      background: #0f766e;
+      color: #ffffff;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .wdh-setting-toggle:hover { background: #115e59; }
+    .wdh-setting-chevron {
+      font-size: 0.78rem;
+      transition: transform 0.2s ease;
+    }
+    .wdh-setting-toggle[aria-expanded="true"] .wdh-setting-chevron {
+      transform: rotate(180deg);
+    }
+    .wdh-setting-dropdown {
+      margin-top: 6px;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid rgba(15, 118, 110, 0.22);
+      background: rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wdh-setting-dropdown.hidden { display: none; }
+    .wdh-setting-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      background: #ffffff;
+      color: #0f172a;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .wdh-setting-item:hover {
+      background: #f0fdfa;
+      border-color: #0f766e;
+    }
+    .wdh-setting-item.danger {
+      color: #b91c1c;
+      border-color: rgba(185, 28, 28, 0.22);
+    }
+    .wdh-setting-item.danger:hover {
+      background: #fef2f2;
+      border-color: #b91c1c;
+    }
+    .wdh-setting-item.hidden { display: none !important; }
+    .wdh-theme-pills {
+      display: inline-flex;
+      gap: 4px;
+    }
+    .wdh-theme-pill {
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wdh-theme-pill.active {
+      background: #0f766e;
+      color: #ffffff;
+      border-color: #0f766e;
+    }
+    .wdh-bottom-links {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    /* Tema Gelap Ringkas */
+    body.wdh-theme-dark {
+      background: #0b1220 !important;
+      color: #e2e8f0 !important;
+    }
+    body.wdh-theme-dark .wdh-setting-dropdown {
+      background: rgba(15, 23, 42, 0.78);
+      border-color: rgba(45, 212, 191, 0.28);
+    }
+    body.wdh-theme-dark .wdh-setting-item,
+    body.wdh-theme-dark .wdh-app-nav-btn:not(.primary) {
+      background: #1e293b;
+      color: #f1f5f9;
+      border-color: rgba(148, 163, 184, 0.25);
+    }
+    body.wdh-theme-dark .wdh-setting-item:hover {
+      background: #0f2936;
+      border-color: #2dd4bf;
+    }
+    body.wdh-theme-dark .wdh-info-box {
+      background: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid rgba(45, 212, 191, 0.3);
+    }
+    body.wdh-theme-dark .wdh-info-box p { color: #cbd5e1; }
+
 </style>
 </head>
 <body>
@@ -1417,12 +1535,33 @@
     </div>
 
     <a href="index.html" class="footer-nav-link">Buka Web Monitoring Lengkap &rarr;</a>
-    <section class="wdh-app-nav-card" aria-label="Menu Navigasi Aplikasi">
-    <div class="wdh-app-nav-title">Menu Aplikasi</div>
-    <div class="wdh-app-nav-grid">
-      <button type="button" id="btnNavVersi" class="wdh-app-nav-btn">Versi Aplikasi</button>
+    <section class="wdh-setting-wrap" aria-label="Setting Sistem & Informasi Aplikasi">
+    <button type="button" id="btnSettingSistemToggle" class="wdh-setting-toggle" aria-expanded="false" aria-controls="wdhSettingDropdown">
+      <span>⚙ Setting Sistem</span>
+      <span class="wdh-setting-chevron" aria-hidden="true">▼</span>
+    </button>
+    <div id="wdhSettingDropdown" class="wdh-setting-dropdown hidden" role="menu">
+      <button type="button" id="btnSettingGdrive" class="wdh-setting-item hidden" role="menuitem">
+        <span>Integrasi GDrive</span>
+        <small>SPV</small>
+      </button>
+      <button type="button" id="btnSettingEditProfil" class="wdh-setting-item" role="menuitem">
+        <span>Edit Profil</span>
+      </button>
+      <div class="wdh-setting-item" role="group" aria-label="Tema Aplikasi">
+        <span>Tema Aplikasi</span>
+        <span class="wdh-theme-pills">
+          <button type="button" id="btnThemeLight" class="wdh-theme-pill">Terang</button>
+          <button type="button" id="btnThemeDark" class="wdh-theme-pill">Gelap</button>
+        </span>
+      </div>
+      <button type="button" id="btnSettingAuth" class="wdh-setting-item danger" role="menuitem">
+        <span>Keluar / Login Akun</span>
+      </button>
+    </div>
+    <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Update Version</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V49)</button>
     </div>
   </section>
 
@@ -1609,7 +1748,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V47</strong> (cache-buster <code>v=20261223-48</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V47</strong> (cache-buster <code>v=20261224-49</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1617,8 +1756,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261223-48"></script>
-  <script type="module" src="lapor.js?v=20261223-48"></script>
+  <script src="./watermark.js?v=20261224-49"></script>
+  <script type="module" src="lapor.js?v=20261224-49"></script>
   <script>
     (function () {
       try {
@@ -2080,7 +2219,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261223-48";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261224-49";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2258,32 +2397,102 @@
       var titleEl = document.getElementById("wdhInfoTitle");
       var bodyEl = document.getElementById("wdhInfoBody");
       var closeBtn = document.getElementById("wdhInfoClose");
-      var btnVersi = document.getElementById("btnNavVersi");
+
+      var btnToggle = document.getElementById("btnSettingSistemToggle");
+      var dropdown = document.getElementById("wdhSettingDropdown");
+      var btnGdrive = document.getElementById("btnSettingGdrive");
+      var btnEditProfil = document.getElementById("btnSettingEditProfil");
+      var btnThemeLight = document.getElementById("btnThemeLight");
+      var btnThemeDark = document.getElementById("btnThemeDark");
+      var btnAuth = document.getElementById("btnSettingAuth");
       var btnTentang = document.getElementById("btnNavTentang");
       var btnUpdate = document.getElementById("btnNavUpdateVersion");
-      if (!modal || !titleEl || !bodyEl) return;
 
       function openModal(title, html) {
+        if (!modal || !titleEl || !bodyEl) return;
         titleEl.textContent = title;
         bodyEl.innerHTML = html;
         modal.classList.remove("hidden");
       }
       function closeModal() {
-        modal.classList.add("hidden");
+        if (modal) modal.classList.add("hidden");
       }
       if (closeBtn) closeBtn.addEventListener("click", closeModal);
-      modal.addEventListener("click", function (e) {
-        if (e.target === modal) closeModal();
-      });
+      if (modal) {
+        modal.addEventListener("click", function (e) {
+          if (e.target === modal) closeModal();
+        });
+      }
 
-      if (btnVersi) {
-        btnVersi.addEventListener("click", function () {
+      // Toggle dropdown Setting Sistem
+      if (btnToggle && dropdown) {
+        btnToggle.addEventListener("click", function () {
+          var isHidden = dropdown.classList.toggle("hidden");
+          btnToggle.setAttribute("aria-expanded", String(!isHidden));
+        });
+      }
+
+      // Deteksi akun SPV untuk menampilkan item "Integrasi GDrive"
+      function syncSpvVisibility() {
+        if (!btnGdrive) return;
+        var textBlob = "";
+        try {
+          var badge = document.querySelector(".user-badge, #qrUserBadge, #qrUserName, [data-role]");
+          if (badge) textBlob += " " + (badge.textContent || "") + " " + (badge.getAttribute("data-role") || "");
+          textBlob += " " + (localStorage.getItem("wdh_user_role") || "");
+          textBlob += " " + (localStorage.getItem("wdh_user_name") || "");
+          textBlob += " " + (sessionStorage.getItem("wdh_user_role") || "");
+        } catch (e) {}
+        var isSpv = /\bspv\b|supervisor|admin/i.test(textBlob);
+        btnGdrive.classList.toggle("hidden", !isSpv);
+      }
+      syncSpvVisibility();
+      setTimeout(syncSpvVisibility, 1200);
+      setTimeout(syncSpvVisibility, 3000);
+
+      if (btnGdrive) {
+        btnGdrive.addEventListener("click", function () {
+          var orig = document.getElementById("btnDriveSettings") || document.getElementById("btnGdriveConfig");
+          if (orig) { orig.click(); return; }
           openModal(
-            "Versi Aplikasi",
-            "<p><strong>Aplikasi:</strong> Monitoring CS InKes (PWA / GitHub Pages)</p>" +
-            "<p><strong>Versi Aktif:</strong> V47 (rilis sinkron <code>v=20261223-48</code>)</p>" +
-            "<p><strong>Catatan:</strong> Watermark Waktu (jam besar + tanggal sejajar), Personil &amp; Area blok putih transparan, serta kamera Fit/Blur.</p>"
+            "Integrasi GDrive",
+            "<p>Pengaturan koneksi Google Drive &amp; Google Apps Script khusus akun <strong>SPV</strong>.</p>" +
+            "<p>Gunakan halaman Web Monitoring Lengkap (<code>index.html</code>) bila ingin mengubah tautan folder Drive atau URL GAS.</p>"
           );
+        });
+      }
+
+      if (btnEditProfil) {
+        btnEditProfil.addEventListener("click", function () {
+          var orig = document.getElementById("btnEditProfile") || document.getElementById("btnProfileEdit");
+          if (orig) { orig.click(); return; }
+          openModal(
+            "Edit Profil",
+            "<p>Perbarui nama atau foto profil akun Anda melalui menu profil di <strong>Web Monitoring Lengkap</strong> (<code>index.html</code>).</p>"
+          );
+        });
+      }
+
+      // Tema Aplikasi: Gelap & Terang
+      function applyTheme(mode) {
+        var isDark = mode === "dark";
+        document.body.classList.toggle("wdh-theme-dark", isDark);
+        if (btnThemeDark) btnThemeDark.classList.toggle("active", isDark);
+        if (btnThemeLight) btnThemeLight.classList.toggle("active", !isDark);
+        try { localStorage.setItem("wdh_app_theme", isDark ? "dark" : "light"); } catch (e) {}
+      }
+      var savedTheme = "light";
+      try { savedTheme = localStorage.getItem("wdh_app_theme") || "light"; } catch (e) {}
+      applyTheme(savedTheme);
+      if (btnThemeLight) btnThemeLight.addEventListener("click", function () { applyTheme("light"); });
+      if (btnThemeDark) btnThemeDark.addEventListener("click", function () { applyTheme("dark"); });
+
+      // Keluar / Login Akun
+      if (btnAuth) {
+        btnAuth.addEventListener("click", function () {
+          var orig = document.getElementById("btnQrLogout") || document.getElementById("btnLogout");
+          if (orig) { orig.click(); return; }
+          window.location.href = "index.html";
         });
       }
 
@@ -2292,7 +2501,7 @@
           openModal(
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
-            "<p>Sistem pelaporan lapangan harian, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi laporan terintegrasi Google Drive &amp; Firebase.</p>"
+            "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>"
           );
         });
       }
@@ -2317,7 +2526,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261223-48");
+          url.searchParams.set("v", "20261224-49");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

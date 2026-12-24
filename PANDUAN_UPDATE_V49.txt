@@ -1,0 +1,18 @@
+================================================================================
+PANDUAN UPDATE monitoring-cs-inkes V49 (melanjutkan V48)
+================================================================================
+
+PERUBAHAN UTAMA:
+1. lapor.html
+   - Navigasi bawah diperbarui dengan tombol dropdown "Setting Sistem" di
+     bagian paling bawah (di atas tombol "Tentang Kami" & "Last Update (V49)").
+   - Saat "Setting Sistem" diklik, muncul dropdown berisi:
+     1) Integrasi GDrive (hanya tampil pada akun SPV/Supervisor/Admin)
+     2) Edit Profil (dipersingkat dari "edit profil/foto")
+     3) Tema Aplikasi (pilihan Terang & Gelap, tersimpan di localStorage)
+     4) Keluar / Login Akun
+   - Tombol "Tentang Kami" dan "Last Update (V49)" berada tepat di bawah
+     "Setting Sistem".
+
+2. Cache-buster
+   - Disinkronkan ke v=20261224-49 pada lapor.html dan kamera.html.

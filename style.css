@@ -1240,3 +1240,135 @@ body.wdh-theme-dark .v50-meta-btn:not(.primary) {
   color: #f1f5f9;
   border-color: rgba(148, 163, 184, 0.25);
 }
+
+/* V51 High-Specificity Sidebar Drawer & Setting Sistem Dropdown */
+.left-drawer .drawer-nav {
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+.left-drawer .drawer-footer.v51-drawer-footer {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 12px !important;
+  border-top: 1px solid rgba(15, 118, 110, 0.18) !important;
+  background: #f8fafc !important;
+}
+.left-drawer .v51-setting-toggle {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 11px 13px !important;
+  border-radius: 10px !important;
+  border: 1px solid #0f766e !important;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  font-size: 0.9rem !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+}
+.left-drawer .v51-setting-toggle[aria-expanded="true"] .v51-chevron {
+  transform: rotate(180deg);
+}
+.left-drawer .v51-setting-dropdown {
+  margin-top: 6px !important;
+  padding: 7px !important;
+  border-radius: 10px !important;
+  border: 1px solid rgba(15, 118, 110, 0.25) !important;
+  background: #eef2f6 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+.left-drawer .v51-setting-dropdown.hidden {
+  display: none !important;
+}
+.left-drawer .v51-setting-item {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 9px 11px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 0.83rem !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+}
+.left-drawer .v51-setting-item.danger {
+  color: #b91c1c !important;
+  border-color: rgba(185, 28, 28, 0.28) !important;
+  background: #fef2f2 !important;
+}
+.left-drawer .v51-setting-item.hidden {
+  display: none !important;
+}
+.left-drawer .v51-badge-spv {
+  font-size: 0.7rem !important;
+  padding: 2px 7px !important;
+  border-radius: 999px !important;
+  background: #ccfbf1 !important;
+  color: #0f766e !important;
+  font-weight: 700 !important;
+}
+.left-drawer .v51-theme-pills {
+  display: inline-flex !important;
+  gap: 4px !important;
+}
+.left-drawer .v51-theme-pill {
+  padding: 4px 9px !important;
+  border-radius: 6px !important;
+  border: 1px solid rgba(15, 23, 42, 0.18) !important;
+  background: #e2e8f0 !important;
+  color: #1e293b !important;
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+.left-drawer .v51-theme-pill.active {
+  background: #0f766e !important;
+  color: #ffffff !important;
+  border-color: #0f766e !important;
+}
+.left-drawer .v51-footer-meta-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+.left-drawer .v51-meta-btn {
+  padding: 9px 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(15, 23, 42, 0.18) !important;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+}
+.left-drawer .v51-meta-btn.primary {
+  background: #115e59 !important;
+  color: #ffffff !important;
+  border-color: #115e59 !important;
+}
+body.wdh-theme-dark .left-drawer,
+body.wdh-theme-dark .left-drawer .drawer-footer.v51-drawer-footer {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+}
+body.wdh-theme-dark .left-drawer .v51-setting-dropdown {
+  background: #1e293b !important;
+  border-color: rgba(45, 212, 191, 0.25) !important;
+}
+body.wdh-theme-dark .left-drawer .v51-setting-item,
+body.wdh-theme-dark .left-drawer .v51-meta-btn:not(.primary) {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border-color: rgba(148, 163, 184, 0.25) !important;
+}

@@ -1,0 +1,15 @@
+================================================================================
+PANDUAN UPDATE monitoring-cs-inkes V51 (hotfix tampilan sidebar V50)
+================================================================================
+
+PERBAIKAN:
+1. style.css & index.html
+   - Menambahkan styling ber-spesifisitas tinggi (.left-drawer .v51-*) agar
+     tombol Setting Sistem, dropdown 4 item, pill Tema Aplikasi, dan tombol
+     Tentang Kami / Last Update (V51) tidak tampil polos seperti default browser.
+   - Memastikan tombol aksi laporan (Foto/Kirim Laporan, Rekam Video Laporan,
+     Laporan Bulanan, Cek Keaslian Foto & Video) tetap berada di area navigasi
+     utama, tidak ikut tersedot masuk ke dalam dropdown Setting Sistem.
+
+2. sw.js & index.html
+   - Sinkron cache ke monitoring-cs-inkes-v20261224-51.

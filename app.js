@@ -3256,7 +3256,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261224-50");
+    url.searchParams.set("v", "20261224-51");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

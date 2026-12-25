@@ -57,7 +57,7 @@ const VIDEO_CAMERA_APP_URL = "./kamera.html";
 const WORKDAY_SESSIONS = [
   {
     id: "pagi-opening",
-    label: "Jadwal Pagi 1 — Opening Routine (06:00 - 08:30)",
+    label: "Jadwal Pagi 1 | Opening Routine (06:00 - 08:30)",
     startMin: 6 * 60,
     endMin: 8 * 60 + 30,
     tasks: [
@@ -71,7 +71,7 @@ const WORKDAY_SESSIONS = [
   },
   {
     id: "pagi-lanjutan",
-    label: "Jadwal Pagi 2 — Sesi Pagi Lanjutan (09:00 - 11:30)",
+    label: "Jadwal Pagi 2 | Sesi Pagi Lanjutan (09:00 - 11:30)",
     startMin: 9 * 60,
     endMin: 11 * 60 + 30,
     tasks: [
@@ -84,7 +84,7 @@ const WORKDAY_SESSIONS = [
   },
   {
     id: "siang-rutin",
-    label: "Jadwal Siang — Pembersihan & Cek AC (12:30 - 17:00)",
+    label: "Jadwal Siang | Pembersihan & Cek AC (12:30 - 17:00)",
     startMin: 12 * 60 + 30,
     endMin: 17 * 60,
     tasks: [
@@ -97,7 +97,7 @@ const WORKDAY_SESSIONS = [
   },
   {
     id: "malam-sore",
-    label: "Jadwal Malam 1 — Cek AC Kelas (18:00 - 19:00)",
+    label: "Jadwal Malam 1 | Cek AC Kelas (18:00 - 19:00)",
     startMin: 18 * 60,
     endMin: 19 * 60,
     tasks: [
@@ -107,7 +107,7 @@ const WORKDAY_SESSIONS = [
   },
   {
     id: "malam-closing",
-    label: "Jadwal Malam 2 — Closing Operasional (21:00 - 22:00)",
+    label: "Jadwal Malam 2 | Closing Operasional (21:00 - 22:00)",
     startMin: 21 * 60,
     endMin: 22 * 60,
     tasks: [
@@ -169,6 +169,7 @@ let cachedTimemarkLogos = null;
 
 let unsubMyAtt = null;
 let unsubMyRep = null;
+let latestMyTodayReports = [];
 let unsubSpvUsers = null;
 let unsubSpvAtt = null;
 let unsubSpvRep = null;
@@ -980,6 +981,8 @@ onAuthStateChanged(auth, async (user) => {
     currentProfile = null;
     isSpvUser = false;
     isLeaderUser = false;
+    latestMyTodayReports = [];
+    if (typeof renderSessionAreaChips === "function") renderSessionAreaChips();
     if (unsubSettingsGeneral) { unsubSettingsGeneral(); unsubSettingsGeneral = null; }
     infoBoardLoadedFromServer = false;
     infoBoardState = null;
@@ -1185,6 +1188,7 @@ function updateHeaderProfileUI() {
     ? "SPV / KOORDINATOR"
     : (isLeaderUser ? "LEADER CS" : "PERSONIL CS");
   document.getElementById("greetingTitle").textContent = `Halo, ${currentProfile.name}!`;
+  if (typeof renderSessionAreaChips === "function") renderSessionAreaChips();
 }
 
 function syncSpvDrawerButtonsVisibility() {
@@ -1557,17 +1561,125 @@ function getCurrentActiveSession(now = new Date()) {
   );
 }
 
+function formatMinutesHHMM(totalMins) {
+  const clamped = ((totalMins % 1440) + 1440) % 1440;
+  const h = String(Math.floor(clamped / 60)).padStart(2, "0");
+  const m = String(clamped % 60).padStart(2, "0");
+  return `${h}:${m}`;
+}
+
+function normalizeAreaText(str) {
+  return String(str || "")
+    .toLowerCase()
+    .replace(/\.\s+/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function parseProfileZones(rawZone) {
+  const txt = String(rawZone || "").trim();
+  if (!txt || txt === "-") return [];
+  const genericWhole = /^(semua(\s*area)?|seluruh\s*gedung|all\s*areas?|area\s*umum|koordinasi\s*lapangan)$/i;
+  if (genericWhole.test(txt)) return [];
+  const parts = txt
+    .split(/[,/;|]+|\s+&\s+|\s+dan\s+/i)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0 && p !== "-" && !genericWhole.test(p));
+  // Deduplikasi case-insensitive sambil mempertahankan urutan & kapitalisasi asli
+  const seen = new Set();
+  const out = [];
+  for (const p of parts) {
+    const key = normalizeAreaText(p);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+function isZoneReportedToday(zoneLabel, reports) {
+  const target = normalizeAreaText(zoneLabel);
+  if (!target || !Array.isArray(reports) || reports.length === 0) return false;
+  return reports.some((r) => {
+    const haystack = normalizeAreaText([
+      r.area || "",
+      r.location || "",
+      r.note || "",
+      Array.isArray(r.tasks) ? r.tasks.join(" ") : (r.tasks || "")
+    ].join(" "));
+    return haystack.includes(target);
+  });
+}
+
+function renderSessionAreaChips() {
+  const chipsEl = document.getElementById("activeSessionChips");
+  if (!chipsEl) return;
+  const zones = parseProfileZones(currentProfile?.zone);
+  if (!zones.length) {
+    chipsEl.innerHTML = "";
+    chipsEl.classList.add("hidden");
+    return;
+  }
+  chipsEl.innerHTML = zones.map((zone) => {
+    const done = isZoneReportedToday(zone, latestMyTodayReports);
+    const cls = done ? "session-chip is-done" : "session-chip is-pending";
+    const icon = done ? "✓" : "⏳";
+    return `<span class="${cls}" title="${done ? "Sudah ada laporan hari ini" : "Belum ada laporan hari ini"}">${icon} ${escapeHtml(zone)}</span>`;
+  }).join("");
+  chipsEl.classList.remove("hidden");
+}
+
 function updateLiveClockAndReminder(isInitial) {
   const now = new Date();
   const timeStr = formatTimeWIB(now);
-  document.getElementById("liveClockLabel").textContent = `${formatIndoDateFull(getTodayKey(now))} • ${timeStr} WIB`;
+  const clockEl = document.getElementById("liveClockLabel");
+  if (clockEl) {
+    clockEl.textContent = `${formatIndoDateFull(getTodayKey(now))} • ${timeStr} WIB`;
+  }
 
   const activeSlot = getCurrentActiveSession(now);
+  const bannerEl = document.getElementById("activeSessionBanner");
+  const pillEl = document.getElementById("activeSessionPill");
+  const clockIconEl = document.getElementById("activeSessionClockIcon");
+  const progressWrapEl = document.getElementById("activeSessionProgressWrap");
+  const timeMetaEl = document.getElementById("activeSessionTimeMeta");
+  const progressBarEl = document.getElementById("activeSessionProgressBar");
+  const progressFillEl = document.getElementById("activeSessionProgressFill");
   const titleEl = document.getElementById("activeSessionTitle");
   const descEl = document.getElementById("activeSessionDesc");
 
+  if (!titleEl || !descEl) return;
+
   if (activeSlot) {
-    titleEl.textContent = activeSlot.label;
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const totalMins = Math.max(1, activeSlot.endMin - activeSlot.startMin);
+    const elapsedMins = Math.max(0, Math.min(totalMins, nowMins - activeSlot.startMin));
+    const remainingMins = Math.max(0, activeSlot.endMin - nowMins);
+    const pct = Math.max(0, Math.min(100, Math.round((elapsedMins / totalMins) * 100)));
+    const cleanTitle = String(activeSlot.label || "")
+      .replace(/\s*\(\d{2}:\d{2}\s*-\s*\d{2}:\d{2}\)\s*$/, "")
+      .replace(/\s*—\s*/g, " | ");
+
+    bannerEl?.classList.add("is-active");
+    pillEl?.classList.remove("hidden");
+    clockIconEl?.classList.remove("hidden");
+    progressWrapEl?.classList.remove("hidden");
+
+    titleEl.textContent = cleanTitle;
+    if (timeMetaEl) {
+      const startStr = formatMinutesHHMM(activeSlot.startMin);
+      const endStr = formatMinutesHHMM(activeSlot.endMin);
+      timeMetaEl.textContent = `${startStr} – ${endStr} WIB • Sisa ${remainingMins} mnt (${pct}%)`;
+    }
+    if (progressFillEl) {
+      progressFillEl.style.width = `${pct}%`;
+      progressFillEl.classList.toggle("is-ending", remainingMins <= 15);
+    }
+    if (progressBarEl) {
+      progressBarEl.setAttribute("aria-valuenow", String(pct));
+    }
+
     descEl.textContent = "Tugas utama: " + activeSlot.tasks.slice(0, 3).join(" • ") + "...";
     if (isInitial) {
       expandedGuideIds[`guide-${activeSlot.id}`] = true;
@@ -1580,9 +1692,16 @@ function updateLiveClockAndReminder(isInitial) {
       }
     }
   } else {
-    titleEl.textContent = "Di Luar Jam Sesi Utama — Standby & Kontrol Area";
-    descEl.textContent = "Pastikan area koridor, toilet, lift, dan kelas dalam kondisi bersih serta terkendali.";
+    bannerEl?.classList.remove("is-active");
+    pillEl?.classList.add("hidden");
+    clockIconEl?.classList.add("hidden");
+    progressWrapEl?.classList.add("hidden");
+
+    titleEl.textContent = "Di Luar Jam Sesi Utama | Standby & Kontrol Area";
+    descEl.textContent = "Pastikan area tugas Anda dalam kondisi bersih serta terkendali.";
   }
+
+  renderSessionAreaChips();
 }
 
 (function initNotifDropdown() {
@@ -2908,7 +3027,7 @@ function openInfoEditorModal(mode, itemId = null) {
     bodyEl.innerHTML = `
       <div class="form-group">
         <label for="ieGuideTitle">Judul Panduan</label>
-        <input type="text" id="ieGuideTitle" value="${escapeHtml(existing?.title || "")}" placeholder="Contoh: Jadwal Pagi 1 — Opening Routine" />
+        <input type="text" id="ieGuideTitle" value="${escapeHtml(existing?.title || "")}" placeholder="Contoh: Jadwal Pagi 1 | Opening Routine" />
       </div>
       <div class="form-group" style="margin-top:10px;">
         <label for="ieGuideCat">Kategori / Waktu</label>
@@ -3200,6 +3319,8 @@ function listenMyTodayReports() {
       return (b.timeStr || "").localeCompare(a.timeStr || "");
     });
 
+    latestMyTodayReports = items;
+    if (typeof renderSessionAreaChips === "function") renderSessionAreaChips();
     document.getElementById("myReportCountBadge").textContent = `${items.length} laporan`;
     renderTimelineList(document.getElementById("myReportsList"), items);
   });
@@ -4192,7 +4313,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V66</strong> (<code>20261225-66</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V67</strong> (<code>20261226-67</code>)</p>"
     );
   });
 
@@ -4215,7 +4336,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-66");
+    url.searchParams.set("v", "20261226-67");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

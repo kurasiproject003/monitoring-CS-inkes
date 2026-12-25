@@ -1,7 +1,7 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261225-66 (V66)
- * Pembaruan V66 (v20261225-66):
+ * Versi: v20261226-67 (V66)
+ * Pembaruan V66 (v20261226-67):
  *  - Menghilangkan garis biru aksen, auto-scrim gelap, outline, dan shadow pada dua teks
  *    tepi kanan atas & tepi kanan vertikal sehingga hanya tampil teks putih polos (#ffffff).
  *  - Mengoptimalkan keterbacaan kotak Kode Asli untuk OCR cek.html: memakai font monospace
@@ -361,9 +361,9 @@
       return Promise.resolve(false);
     }
     var specs = [
-      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-66" },
-      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-66" },
-      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-66" },
+      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261226-67" },
+      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261226-67" },
+      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261226-67" },
     ];
     wmFontsPromise = Promise.all(
       specs.map(function (sp) {

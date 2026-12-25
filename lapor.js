@@ -42,11 +42,11 @@ const MAX_HASH_HISTORY_DAYS = 3;
 const MAX_HASH_HISTORY_ITEMS = 150;
 
 const WORKDAY_SESSIONS = [
-  { id: "pagi-opening", label: "Jadwal Pagi 1 — Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
-  { id: "pagi-lanjutan", label: "Jadwal Pagi 2 — Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
-  { id: "siang-rutin", label: "Jadwal Siang — Pembersihan & Cek AC (12:30 - 17:00)", startMin: 750, endMin: 1020 },
-  { id: "malam-sore", label: "Jadwal Malam 1 — Cek AC Kelas (18:00 - 19:00)", startMin: 1080, endMin: 1140 },
-  { id: "malam-closing", label: "Jadwal Malam 2 — Closing Operasional (21:00 - 22:00)", startMin: 1260, endMin: 1320 },
+  { id: "pagi-opening", label: "Jadwal Pagi 1 | Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
+  { id: "pagi-lanjutan", label: "Jadwal Pagi 2 | Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
+  { id: "siang-rutin", label: "Jadwal Siang | Pembersihan & Cek AC (12:30 - 17:00)", startMin: 750, endMin: 1020 },
+  { id: "malam-sore", label: "Jadwal Malam 1 | Cek AC Kelas (18:00 - 19:00)", startMin: 1080, endMin: 1140 },
+  { id: "malam-closing", label: "Jadwal Malam 2 | Closing Operasional (21:00 - 22:00)", startMin: 1260, endMin: 1320 },
   { id: "temuan-khusus", label: "Laporan Rutin / Temuan Sarpras / Event", startMin: -1, endMin: -1 }
 ];
 

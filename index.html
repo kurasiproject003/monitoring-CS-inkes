@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-63" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-63" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-63" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-63" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-63" />
-  <link rel="manifest" href="./manifest.json?v=20261225-63" />
-  <link rel="stylesheet" href="style.css?v=20261225-63" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-64" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-64" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-64" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-64" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-64" />
+  <link rel="manifest" href="./manifest.json?v=20261225-64" />
+  <link rel="stylesheet" href="style.css?v=20261225-64" />
   <style>
     .hidden { display: none !important; }
 
@@ -1224,14 +1224,17 @@
     .info-ack-detail {
       margin-top: 6px;
       padding: 8px 10px;
-      border-left: 3px solid #0f766e;
+      border: 1px solid rgba(217, 119, 6, 0.28);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.58);
       font-size: 0.78rem;
       line-height: 1.5;
       color: #334155;
     }
     body.wdh-theme-dark .info-ack-detail {
-      border-left-color: #5eead4;
-      color: #cbd5e1;
+      border-color: rgba(217, 119, 6, 0.34);
+      background: rgba(255, 255, 255, 0.62);
+      color: #334155;
     }
     .info-ack-time {
       font-size: 0.72rem;
@@ -1249,7 +1252,6 @@
     #infoAckModal .modal-box {
       max-width: 440px;
       width: 100%;
-      border-left: 4px solid #dc2626;
       overflow: hidden;
     }
     #infoAckModal .info-ack-modal-meta {
@@ -1301,10 +1303,7 @@
       cursor: wait;
     }
     body.wdh-theme-dark #infoAckModal .modal-box {
-      background: #111827 !important;
-      color: #f1f5f9 !important;
-      border-color: rgba(148, 163, 184, 0.25) !important;
-      border-left-color: #f87171 !important;
+      color: #0f172a !important;
     }
     body.wdh-theme-dark #infoAckModal .info-ack-counter {
       color: #f87171;
@@ -1320,6 +1319,239 @@
     }
     body.wdh-theme-dark #infoAckModal #btnConfirmInfoAck {
       background: #0d9488 !important;
+      color: #ffffff !important;
+    }
+
+    /* =====================================================================
+       V64: KARTU SERAGAM KREM + GARIS GOLD NEON KELILING + KILAU KACA 2,5s
+       Diterapkan tanpa garis warna tepi kiri pada:
+       - Popup Himbauan Penting (#infoAckModal .modal-box)
+       - Dasbor Sapaan Personil (.attendance-card)
+       - Dasbor Jadwal Aktif (#activeSessionBanner.reminder-banner)
+       - Daftar Kartu Himbauan (#infoHimbauanList .info-row)
+       - Daftar Kartu Info Personil (#infoPersonilList .info-row)
+       ===================================================================== */
+    #infoHimbauanList,
+    #infoPersonilList {
+      gap: 13px;
+      padding: 8px 3px 6px;
+    }
+
+    #infoAckModal .modal-box,
+    .attendance-card,
+    #activeSessionBanner.reminder-banner,
+    #infoHimbauanList .info-row,
+    #infoPersonilList .info-row {
+      position: relative !important;
+      overflow: hidden !important;
+      isolation: isolate;
+      border: 1.5px solid #facc15 !important;
+      border-left: 1.5px solid #facc15 !important;
+      border-top: 1.5px solid #facc15 !important;
+      border-right: 1.5px solid #facc15 !important;
+      border-bottom: 1.5px solid #facc15 !important;
+      border-radius: 16px !important;
+      background: linear-gradient(135deg, #fffdf5 0%, #fff6d1 55%, #fef3c7 100%) !important;
+      box-shadow:
+        0 0 0 1px rgba(254, 240, 138, 0.52),
+        0 0 10px rgba(250, 204, 21, 0.58),
+        0 0 22px rgba(234, 179, 8, 0.28),
+        0 4px 14px rgba(180, 83, 9, 0.08) !important;
+      color: #0f172a;
+    }
+
+    #infoHimbauanList .info-row,
+    #infoPersonilList .info-row {
+      padding: 14px 16px !important;
+      gap: 6px;
+    }
+
+    #infoHimbauanList .info-row:last-child,
+    #infoPersonilList .info-row:last-child {
+      border-bottom: 1.5px solid #facc15 !important;
+    }
+
+    #infoAckModal .modal-box {
+      box-shadow:
+        0 0 0 1px rgba(254, 240, 138, 0.62),
+        0 0 14px rgba(250, 204, 21, 0.68),
+        0 0 28px rgba(234, 179, 8, 0.34),
+        0 14px 32px rgba(15, 23, 42, 0.24) !important;
+    }
+
+    #infoAckModal .modal-body,
+    #infoAckModal .modal-foot {
+      background: transparent !important;
+      border-top-color: rgba(217, 119, 6, 0.24) !important;
+    }
+
+    /* Pastikan konten berada di lapisan aman dan kilau kaca menyapu di atas tanpa mengganggu klik */
+    #infoAckModal .modal-box > *,
+    .attendance-card > *,
+    #activeSessionBanner.reminder-banner > *,
+    #infoHimbauanList .info-row > *,
+    #infoPersonilList .info-row > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    #infoAckModal .modal-box::after,
+    .attendance-card::after,
+    #activeSessionBanner.reminder-banner::after,
+    #infoHimbauanList .info-row::after,
+    #infoPersonilList .info-row::after {
+      content: "";
+      position: absolute;
+      top: -22%;
+      left: 0;
+      width: 46%;
+      height: 144%;
+      background: linear-gradient(
+        105deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 255, 255, 0.18) 28%,
+        rgba(255, 255, 255, 0.72) 50%,
+        rgba(254, 249, 195, 0.38) 68%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      transform: translateX(-185%) skewX(-22deg);
+      pointer-events: none;
+      z-index: 2;
+      will-change: transform, opacity;
+      animation: wdhGoldGlassShimmer 2.5s ease-in-out infinite;
+    }
+
+    @keyframes wdhGoldGlassShimmer {
+      0% {
+        transform: translateX(-185%) skewX(-22deg);
+        opacity: 0;
+      }
+      6% {
+        opacity: 0.95;
+      }
+      38% {
+        transform: translateX(350%) skewX(-22deg);
+        opacity: 0.9;
+      }
+      42%, 100% {
+        transform: translateX(350%) skewX(-22deg);
+        opacity: 0;
+      }
+    }
+
+    /* Aksen pemisah halus senada krem di dalam kartu Himbauan */
+    #infoHimbauanList .info-ack-bar {
+      border-top-color: rgba(217, 119, 6, 0.26);
+    }
+
+    /* Mode Gelap: kartu tetap krem dengan neon gold lebih menonjol & teks gelap kontras tinggi */
+    body.wdh-theme-dark #infoAckModal .modal-box,
+    body.wdh-theme-dark .attendance-card,
+    body.wdh-theme-dark #activeSessionBanner.reminder-banner,
+    body.wdh-theme-dark #infoHimbauanList .info-row,
+    body.wdh-theme-dark #infoPersonilList .info-row {
+      border: 1.5px solid #fde047 !important;
+      border-left: 1.5px solid #fde047 !important;
+      border-top: 1.5px solid #fde047 !important;
+      border-right: 1.5px solid #fde047 !important;
+      border-bottom: 1.5px solid #fde047 !important;
+      background: linear-gradient(135deg, #fffdf5 0%, #fff6d1 55%, #fef3c7 100%) !important;
+      box-shadow:
+        0 0 0 1px rgba(254, 240, 138, 0.45),
+        0 0 13px rgba(250, 204, 21, 0.68),
+        0 0 26px rgba(234, 179, 8, 0.34),
+        0 6px 18px rgba(0, 0, 0, 0.32) !important;
+      color: #0f172a !important;
+    }
+
+    body.wdh-theme-dark #infoHimbauanList .info-row:last-child,
+    body.wdh-theme-dark #infoPersonilList .info-row:last-child {
+      border-bottom: 1.5px solid #fde047 !important;
+    }
+
+    body.wdh-theme-dark .attendance-card #greetingTitle,
+    body.wdh-theme-dark #activeSessionBanner #activeSessionTitle,
+    body.wdh-theme-dark #infoAckModal #infoAckTitle,
+    body.wdh-theme-dark #infoHimbauanList .info-row-title,
+    body.wdh-theme-dark #infoPersonilList .info-row-title {
+      color: #0f172a !important;
+    }
+
+    body.wdh-theme-dark .attendance-card #attendanceStatusText,
+    body.wdh-theme-dark #activeSessionBanner #activeSessionDesc,
+    body.wdh-theme-dark #infoAckModal #infoAckBody,
+    body.wdh-theme-dark #infoHimbauanList .info-row-body,
+    body.wdh-theme-dark #infoPersonilList .info-row-body {
+      color: #1e293b !important;
+    }
+
+    body.wdh-theme-dark #infoAckModal .info-ack-date,
+    body.wdh-theme-dark #infoHimbauanList .info-row-sub,
+    body.wdh-theme-dark #infoPersonilList .info-row-sub,
+    body.wdh-theme-dark #infoHimbauanList .info-ack-status,
+    body.wdh-theme-dark #infoHimbauanList .info-ack-time {
+      color: #475569 !important;
+    }
+
+    body.wdh-theme-dark .attendance-card .date-pill {
+      color: #0f766e !important;
+      background: rgba(15, 118, 110, 0.1) !important;
+    }
+
+    body.wdh-theme-dark .attendance-card .clock-in-box {
+      background: rgba(15, 118, 110, 0.1) !important;
+      border-color: rgba(15, 118, 110, 0.25) !important;
+      color: #0f172a !important;
+    }
+    body.wdh-theme-dark .attendance-card .clock-in-box span {
+      color: #0f766e !important;
+    }
+    body.wdh-theme-dark .attendance-card .clock-in-box strong {
+      color: #065f46 !important;
+    }
+
+    body.wdh-theme-dark #activeSessionBanner .reminder-label {
+      color: #92400e !important;
+    }
+
+    body.wdh-theme-dark .attendance-card #btnClockIn,
+    body.wdh-theme-dark #activeSessionBanner #btnJumpToJadwal,
+    body.wdh-theme-dark #infoHimbauanList .info-text-btn,
+    body.wdh-theme-dark #infoPersonilList .info-text-btn,
+    body.wdh-theme-dark #infoPersonilList .info-role-plain,
+    body.wdh-theme-dark #infoHimbauanList .info-priority-plain.info {
+      color: #0f766e !important;
+    }
+
+    body.wdh-theme-dark .attendance-card #btnClockIn:disabled,
+    body.wdh-theme-dark #infoHimbauanList .info-ack-status.done,
+    body.wdh-theme-dark #infoPersonilList .info-text-btn.wa {
+      color: #15803d !important;
+    }
+
+    body.wdh-theme-dark #infoHimbauanList .info-text-btn.secondary,
+    body.wdh-theme-dark #infoPersonilList .info-text-btn.secondary {
+      color: #475569 !important;
+    }
+
+    body.wdh-theme-dark #infoHimbauanList .info-text-btn.danger,
+    body.wdh-theme-dark #infoPersonilList .info-text-btn.danger,
+    body.wdh-theme-dark #infoAckModal .info-ack-counter,
+    body.wdh-theme-dark #infoHimbauanList .info-priority-plain.penting,
+    body.wdh-theme-dark #infoHimbauanList .info-ack-status.unread {
+      color: #dc2626 !important;
+    }
+
+    body.wdh-theme-dark #infoHimbauanList .info-priority-plain.pengingat {
+      color: #b45309 !important;
+    }
+
+    body.wdh-theme-dark #infoHimbauanList .info-ack-bar {
+      border-top-color: rgba(217, 119, 6, 0.3) !important;
+    }
+
+    body.wdh-theme-dark #infoAckModal #btnConfirmInfoAck {
+      background: #0f766e !important;
       color: #ffffff !important;
     }
   </style>
@@ -1503,7 +1735,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V63)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V64)</button>
         </div>
       </div>
     </aside>
@@ -1826,7 +2058,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V63) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V64) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -1873,6 +2105,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-63"></script>
+  <script type="module" src="app.js?v=20261225-64"></script>
 </body>
 </html>

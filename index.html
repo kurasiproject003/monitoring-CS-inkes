@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-61" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-61" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-61" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-61" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-61" />
-  <link rel="manifest" href="./manifest.json?v=20261225-61" />
-  <link rel="stylesheet" href="style.css?v=20261225-61" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-62" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-62" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-62" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-62" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-62" />
+  <link rel="manifest" href="./manifest.json?v=20261225-62" />
+  <link rel="stylesheet" href="style.css?v=20261225-62" />
   <style>
     .hidden { display: none !important; }
 
@@ -399,41 +399,99 @@
       color: #f87171 !important;
     }
 
-    /* Drawer navigasi: semua tombol teks tanpa kartu */
-    #leftDrawer .drawer-nav .nav-tab,
-    #leftDrawer .drawer-nav .nav-tab.active,
-    #leftDrawer .drawer-nav .nav-tab:hover,
-    #leftDrawer .drawer-nav .nav-tab:focus-visible {
+    /* Drawer navigasi (V62): tanpa blok hijau, penanda aktif garis aksen vertikal 3px di tepi kiri */
+    html body #leftDrawer .drawer-nav .nav-tab,
+    html body #leftDrawer .drawer-nav .nav-tab.active,
+    html body #leftDrawer .drawer-nav .nav-tab:hover,
+    html body #leftDrawer .drawer-nav .nav-tab:focus-visible {
+      position: relative !important;
       background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
       border: none !important;
+      border-left: none !important;
       border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
       border-radius: 0 !important;
       box-shadow: none !important;
-      padding: 11px 4px !important;
+      outline: none !important;
+      padding: 11px 6px 11px 12px !important;
       color: #1e293b !important;
       font-weight: 600 !important;
       justify-content: flex-start !important;
       text-align: left !important;
     }
-    #leftDrawer .drawer-nav .nav-tab.active {
+    html body #leftDrawer .drawer-nav .nav-tab *,
+    html body #leftDrawer .drawer-nav .nav-tab.active *,
+    html body #leftDrawer .drawer-nav .nav-tab:hover *,
+    html body #leftDrawer .drawer-nav .nav-tab:focus-visible *,
+    html body #leftDrawer .drawer-nav .nav-tab span,
+    html body #leftDrawer .drawer-nav .nav-tab.active span,
+    html body #leftDrawer .drawer-nav .nav-tab.active > span:last-child,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab *,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active *,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab span,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active span,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active > span:last-child {
+      background: transparent !important;
+      background-color: transparent !important;
+      background-image: none !important;
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+      color: inherit !important;
+    }
+    html body #leftDrawer .drawer-nav .nav-tab span:not(.nav-icon),
+    html body #leftDrawer .drawer-nav .nav-tab.active span:not(.nav-icon),
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active span:not(.nav-icon) {
+      padding: 0 !important;
+    }
+    html body #leftDrawer .drawer-nav .nav-tab::before,
+    html body #leftDrawer .drawer-nav .nav-tab::after,
+    html body #leftDrawer .drawer-nav .nav-tab.active::after,
+    html body #leftDrawer .drawer-nav .nav-tab span::before,
+    html body #leftDrawer .drawer-nav .nav-tab span::after {
+      content: none !important;
+      display: none !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    html body #leftDrawer .drawer-nav .nav-tab.active {
       color: #0f766e !important;
       font-weight: 800 !important;
     }
-    #leftDrawer .drawer-nav .nav-tab:hover {
+    html body #leftDrawer .drawer-nav .nav-tab.active::before {
+      content: "" !important;
+      display: block !important;
+      position: absolute !important;
+      left: 0 !important;
+      top: 22% !important;
+      bottom: 22% !important;
+      width: 3px !important;
+      height: auto !important;
+      border-radius: 999px !important;
+      background: #0f766e !important;
+      box-shadow: none !important;
+      pointer-events: none !important;
+    }
+    html body #leftDrawer .drawer-nav .nav-tab:hover {
       color: #0f766e !important;
     }
-    #leftDrawer .drawer-nav .nav-tab:last-child {
+    html body #leftDrawer .drawer-nav .nav-tab:last-child {
       border-bottom: none !important;
     }
-    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab,
-    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
-    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
       border-bottom-color: rgba(148, 163, 184, 0.14) !important;
       color: #e2e8f0 !important;
     }
-    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
-    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
       color: #5eead4 !important;
+    }
+    html body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active::before {
+      background: #5eead4 !important;
     }
 
     /* Drawer footer: Setting Sistem, dropdown, Tema, Tentang Kami, Last Update tanpa kartu */
@@ -1051,6 +1109,79 @@
       color: #f8fafc !important;
       border-color: rgba(148, 163, 184, 0.3) !important;
     }
+
+    /* =====================================================================
+       V62: KONTRAS INPUT TANGGAL (#spvDateFilter) DI MODE TERANG & GELAP
+       ===================================================================== */
+    #spvDateFilter,
+    .date-filter-box input,
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"] {
+      color-scheme: light;
+      background-color: #ffffff;
+      color: #0f172a;
+      -webkit-text-fill-color: #0f172a;
+    }
+    #spvDateFilter::-webkit-datetime-edit,
+    #spvDateFilter::-webkit-datetime-edit-fields-wrapper,
+    #spvDateFilter::-webkit-datetime-edit-text,
+    #spvDateFilter::-webkit-datetime-edit-month-field,
+    #spvDateFilter::-webkit-datetime-edit-day-field,
+    #spvDateFilter::-webkit-datetime-edit-year-field,
+    input[type="date"]::-webkit-datetime-edit,
+    input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+    input[type="date"]::-webkit-datetime-edit-text,
+    input[type="date"]::-webkit-datetime-edit-month-field,
+    input[type="date"]::-webkit-datetime-edit-day-field,
+    input[type="date"]::-webkit-datetime-edit-year-field {
+      color: #0f172a;
+      -webkit-text-fill-color: #0f172a;
+    }
+    html body.wdh-theme-dark #spvDateFilter,
+    html body.wdh-theme-dark .date-filter-box input,
+    html body.wdh-theme-dark input[type="date"],
+    html body.wdh-theme-dark input[type="time"],
+    html body.wdh-theme-dark input[type="datetime-local"] {
+      color-scheme: dark !important;
+      background: #1e293b !important;
+      background-color: #1e293b !important;
+      color: #f8fafc !important;
+      -webkit-text-fill-color: #f8fafc !important;
+      border: 1px solid rgba(148, 163, 184, 0.34) !important;
+    }
+    html body.wdh-theme-dark #spvDateFilter:focus,
+    html body.wdh-theme-dark .date-filter-box input:focus,
+    html body.wdh-theme-dark input[type="date"]:focus,
+    html body.wdh-theme-dark input[type="time"]:focus,
+    html body.wdh-theme-dark input[type="datetime-local"]:focus {
+      border-color: #5eead4 !important;
+      outline: none !important;
+      box-shadow: 0 0 0 2px rgba(94, 234, 212, 0.2) !important;
+    }
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit,
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit-fields-wrapper,
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit-text,
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit-month-field,
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit-day-field,
+    html body.wdh-theme-dark #spvDateFilter::-webkit-datetime-edit-year-field,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit-text,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit-month-field,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit-day-field,
+    html body.wdh-theme-dark input[type="date"]::-webkit-datetime-edit-year-field {
+      color: #f8fafc !important;
+      -webkit-text-fill-color: #f8fafc !important;
+    }
+    html body.wdh-theme-dark #spvDateFilter::-webkit-calendar-picker-indicator,
+    html body.wdh-theme-dark input[type="date"]::-webkit-calendar-picker-indicator,
+    html body.wdh-theme-dark input[type="time"]::-webkit-calendar-picker-indicator,
+    html body.wdh-theme-dark input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      filter: none !important;
+      opacity: 0.9 !important;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -1232,7 +1363,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V61)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V62)</button>
         </div>
       </div>
     </aside>
@@ -1555,7 +1686,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V61) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V62) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -1585,6 +1716,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-61"></script>
+  <script type="module" src="app.js?v=20261225-62"></script>
 </body>
 </html>

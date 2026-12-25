@@ -1,34 +1,78 @@
-# Monitoring CS InKes (`monitoring-cs-inkes`)
+# Monitoring CS In-House InKes WDH (`monitoring-cs-inkes`)
 
-Aplikasi web monitoring lapangan, inspeksi fasilitas, kamera *timestamp watermark*, dan verifikasi laporan untuk tim *Cleaning Service* / *Building Coordinator* di **Institut Widya Dharma Husada (InKes)**, Tangerang Selatan. Aplikasi ini berjalan ringan di browser mobile (PWA / GitHub Pages) dengan dukungan **Firebase (`monitoring-db057`)**, **Google Apps Script**, dan **Google Drive**.
+Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapangan, absensi harian, inspeksi fasilitas, pengambilan foto/video ber-*timestamp watermark*, papan informasi & panduan kerja, serta verifikasi keaslian media untuk tim *Cleaning Service* / *Building Coordinator* di **Institut Widya Dharma Husada (InKes WDH)**, Tangerang Selatan.
+
+* **Versi aktif**: `V67` (`20261226-67`)
+* **Cache Service Worker**: `monitoring-cs-inkes-v20261226-67-r1`
+* **Backend**: Firebase (`monitoring-db057`), Google Apps Script (`Code_GAS_Drive.txt`, versi `2026.12.23`), dan Google Drive
+* **Riwayat perubahan lengkap**: lihat [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
 
-## Ringkasan Fitur & Menu Navigasi
+## Ringkasan Fitur & Alur Halaman
 
-### 1. Navigasi Antar-Halaman (Multi-View / PWA)
-* **Beranda (`index.html`)**: Halaman masuk utama untuk mengarahkan operator ke alur pelaporan, kamera lapangan, maupun verifikasi kode.
-* **Laporan (`lapor.html`)**: Alur pelaporan 4 tahap dengan *step bar* navigasi (`Akun` → `Area` → `Foto/Video` → `Keterangan`), dilengkapi tombol kembali antar-tahap (`← Kembali`), tombol `Ubah Foto`, banner peringatan status upload Google Drive, serta tautan **Buka Web Monitoring Lengkap →**.
-* **Kamera (`kamera.html`, `kamera.js`, `kamera.css`)**: Antarmuka pengambilan foto/video lapangan langsung dengan *watermark* sebelum diteruskan ke alur laporan.
-* **Verifikasi / Cek (`cek.html`, `cek.js`)**: Pencarian/pembacaan kode verifikasi unik (`WDH-...`), tampilan status keaslian laporan, rincian metadata (personil, tanggal & jam WIB, area, sesi jadwal, keterangan), pratinjau media ber-*watermark*, serta tautan **Buka File Asli di Google Drive**.
+### 1. Halaman Utama & Dasbor (`index.html`, `app.js`, `style.css`)
+* **Navigasi Drawer Samping (`#leftDrawer`)**: Menu teks ringkas tanpa bungkus kartu dengan penanda aktif garis vertikal `3px` di tepi kiri (`Dasbor`, `Info & Panduan Kerja`, `Monitoring Tim (SPV)`, serta menu aksi cepat berkartu: Foto/Kirim Laporan, Rekam Video Laporan, Laporan Bulanan CS-INKES, dan Cek Keaslian Foto & Video).
+* **Kartu Jadwal Rutin Aktif (`V67`)**:
+  * **Standby**: Kartu putih polos saat di luar jam jadwal rutin.
+  * **Aktif**: Garis tepi hijau neon ketika sesi rutin sedang berlangsung, dilengkapi bilah progres waktu (`Sisa X mnt (Y%)`) yang berubah penanda saat sisa waktu `≤ 15 menit`.
+  * **Chip Area Profil**: Menampilkan daftar area tugas dari profil pengguna dengan status pelaporan hari ini (`is-done` / `is-pending`), sambil melewati label area umum seperti `Semua Area` atau `Seluruh Gedung`.
+  * **Sesi Kerja Terjadwal**:
+    * `Jadwal Pagi 1 | Opening Routine (06:00 - 08:30)`
+    * `Jadwal Pagi 2 | Sesi Pagi Lanjutan (09:00 - 11:30)`
+    * `Jadwal Siang | Pembersihan & Cek AC (12:30 - 17:00)`
+    * `Jadwal Malam 1 | Cek AC Kelas (18:00 - 19:00)`
+    * `Jadwal Malam 2 | Closing Operasional (21:00 - 22:00)`
+    * `Laporan Khusus / Temuan Kerusakan Sarpras / Event`
+* **Info & Panduan Kerja (`#viewJadwal`)**:
+  * Terbagi atas tab **Info Personil**, **Himbauan**, dan **Panduan Kerja**.
+  * **Kartu Urgensi Himbauan**: Garis keliling menyesuaikan prioritas (`PENTING`, `PENGINGAT`, `INFO`).
+  * **Kartu Profil SPV**: Sorotan aksen krem + *gold stabilo* + efek kilau kaca `2,5s` (terbatas pada sapaan dasbor, popup himbauan penting, header/tab halaman Info, dan kartu SPV).
+  * **Notifikasi Real-Time & Konfirmasi Wajib Dibaca (`#infoAckModal`)**: Himbauan prioritas `PENTING` yang belum dikonfirmasi tampil otomatis dalam antrean popup dan menyimpan tanda baca per pengguna ke Firestore (`users/{uid}.ackAnnouncements`) serta `localStorage` (`wdh_ack_ann_<uid>`).
+* **Monitoring Tim (SPV)**: Panel pemantauan kehadiran/laporan harian per tanggal (`#spvDateFilter` dengan kontras penuh di mode terang & gelap), cetak/unduh poster QR Laporan, serta pengaturan integrasi Google Drive.
+* **Setting Sistem (Footer Drawer)**:
+  * **Integrasi GDrive** (khusus SPV), **Edit Profil**, **Tema Terang / Gelap** (`wdh_app_theme`), **Tentang Kami**, dan **Last Update (V67)**.
 
-### 2. Kontrol & Menu di Dalam `lapor.html`
-* **Pemilih Template Watermark**: Pilihan cepat antar-tema **`Armor Polos`**, **`Armor InKes`**, dan **`Lama Soft`**.
-* **Panel *Collapsible* `⚙️ Atur Transparansi, Judul & Lokasi GMaps` (`<details>`)**:
-  * **Transparansi Kepala Iron Man**: Slider `0% (Solid)` – `100% (Hilang)`.
-  * **Transparansi Latar Kartu**: Slider `0% (Solid)` – `100% (Tembus)`.
-  * **Judul Header Kartu**: Input teks kustom (default `LAPORAN HARIAN`) + tombol **Reset**.
-  * **Toggle Tampilan Baris**: Checkbox ON/OFF **Tampilkan Alamat** dan **Tampilkan Koordinat**.
-  * **Koordinat / Link Google Maps**: Input *paste* link GMaps (`@lat,lng`, `?q=lat,lng`, `ll=`) atau pasangan `lat, lng` manual, tombol **📍 Refresh GPS** (konversi ke format DMS), tombol **🔎 Ambil Alamat** (*reverse geocoding*), serta teks status lokasi.
-* **Tahap 4 (Keterangan & Pengiriman)**:
-  * Dropdown template **`#qrTemplateSelect`** (mencakup opsi standar operasional dan **`Done ✅`**) yang menggantikan tampilan *chips* lama.
-  * **Sinkronisasi dua arah / pengaman**: Mengisi otomatis ke `#qrOptionalNote` saat pilihan berubah, saat halaman/tab dimuat (`load` & `pageshow`), serta *safety net* pada fase *capture* klik **🚀 Upload ke Drive & Kirim**.
-  * **Edit manual & *skip* opsional**: Pengguna tetap bebas mengetik/mengedit catatan manual dan **tetap dapat mengunggah/membagikan laporan tanpa mengisi keterangan**.
+### 2. Alur Pelaporan 4 Tahap (`lapor.html`, `lapor.js`)
+* **Navigasi 4 Tahap**: `Akun` → `Area` → `Foto/Video` → `Keterangan`, dilengkapi tombol **Langsung Rekam Video Area Ini**, **Ubah Foto**, toggle pratinjau **Tampilkan Foto Tersimpan**, serta tombol **Upload ke Drive & Kirim**.
+* **Template Watermark**: Pilihan cepat antara **`Armor Polos`**, **`Armor InKes`**, dan **`Lama Soft`**.
+* **Panel *Collapsible* Pengaturan Watermark & Lokasi (`<details>`)**:
+  * Slider **Transparansi Kepala Iron Man** (`0%–100%`) dan **Transparansi Latar Kartu** (`0%–100%`).
+  * Input **Judul Header Kartu** kustom (default: `LAPORAN HARIAN`) + tombol **Reset**.
+  * Toggle ON/OFF **Tampilkan Alamat** dan **Tampilkan Koordinat**.
+  * Input koordinat / tautan Google Maps (`@lat,lng`, `?q=lat,lng`, `ll=`), tombol **Refresh GPS** (konversi ke format DMS), dan **Ambil Alamat** (*reverse geocoding*).
+* **Keterangan Opsional & Pengaman Kirim**: Dropdown template `#qrTemplateSelect` (mencakup opsi operasional dan `Done ✅`) tersinkronisasi dua arah dengan `#qrOptionalNote` serta tetap mengizinkan pengiriman tanpa keterangan.
+* **Subfolder Video Otomatis**: Menandai pengiriman video ke subfolder `Video_Laporan` (`wdh_video_subfolder_v1`).
+* **Bebas Peringatan Keluar Palsu (`wdh-no-leave-warn-v60`)**: Menekan dialog `beforeunload` / `onbeforeunload` yang tidak diperlukan saat berpindah antar-halaman di perangkat mobile.
 
-### 3. Mesin Watermark & Timestamp (`watermark.js` — `v20261222-20`, `cacheKey: v20`)
-* **Struktur bingkai**: Garis tepi kuning emas difokuskan pada kotak header, garis pemisah emas tipis di bawah header (`divGrad`) dipertahankan, sedangkan bingkai luar/dalam di sekitar papan keterangan dihapus agar latar menyatu.
-* **Batas & *wrapping***: Batas kanan kartu dikunci agar tidak menabrak teks vertikal di tepi kanan, dengan *wrapping* baris otomatis untuk alamat/koordinat panjang.
-* **Tipografi**: Menggunakan *Roboto Condensed* (dengan *fallback* *condensed* & sans-serif) agar padat dan mudah dibaca di layar kecil.
+### 3. Kamera Foto & Video Terpadu (`kamera.html`, `kamera.js`, `kamera.css`)
+* **Mode FOTO**: Memakai kamera bawaan HP (`<input type="file" capture="environment">`) tanpa *crop*/*zoom* WebRTC, lalu distempel watermark sesuai rasio asli foto.
+* **Mode VIDEO**: Perekaman langsung via `MediaRecorder` + WebRTC *live canvas* dengan output utama `.mp4` (kompatibel WhatsApp) dan fallback `.webm`.
+* **Parameter URL**: `?area=<NAMA_AREA_ENCODE>&from=<index|lapor>&mode=<photo|video>`.
+
+### 4. Mesin Watermark & Timestamp (`watermark.js`)
+* **Tipografi Offline**: Menggunakan font lokal **`Noto Sans ExtraCondensed`** (`Medium 500`, `SemiBold 600`, `Bold 700`) dalam format `.woff2` yang di-*precache* oleh `sw.js`.
+* **Strip Kaca Gelap Adaptif (`V59`)**: Latar strip gelap mengikuti panjang teks tiap baris dengan opasitas adaptif (`0.48–0.72`) berdasarkan *luminance* foto.
+* **Teks Tepi Kanan Polos (`V66`)**: Dua teks tepi kanan atas dan vertikal tampil putih polos (`#ffffff`) tanpa garis aksen biru, scrim, outline, maupun bayangan.
+* **Kotak Kode Asli Ramah OCR (`V66`)**: Memakai font monospace lebar normal (`Bold 34 cU`) dengan *padding* putih kiri/kanan lebih lega di dalam kotak putih solid agar terbaca akurat oleh pemindai OCR.
+* **Template**:
+  * `armor_clean` (*Armor Polos*): Tema Iron Man tanpa nama/logo institusi.
+  * `armor` (*Armor InKes*): Tema futuristik dengan logo InKes WDH & K3.
+  * `classic` (*Lama Soft*): Desain lama semi-transparan.
+
+### 5. Verifikasi Keaslian Media (`cek.html`, `cek.js`)
+* **Pencarian Kode Manual**: Memvalidasi kode unik `WDH-...` langsung ke Firestore (`photo_verifications` & `reports`).
+* **Pemindai OCR Otomatis**: Menggunakan *worker* Tesseract.js (`eng`) multi-pass pada beberapa potongan dan praproses citra (`preprocessForOcr`, invert/binarize/scale), disertai perbaikan karakter ambigu (`VALID_SUFFIX_CHARS`).
+* **Bantuan Potongan Manual (`#manualCropWrap`)**: Menampilkan hasil *crop* kotak kode saat pemindaian perlu diperiksa ulang oleh pengguna.
+* **Tautan Media Asli**: Menampilkan rincian laporan dan tautan langsung **Buka File Asli di Google Drive** (`driveUrl`).
+
+### 6. Dukungan PWA & Service Worker (`manifest.json`, `sw.js`)
+* Nama aplikasi: **`Monitoring CS In-House InKes WDH`** (`short_name: CS-InKes`, mode `standalone`, `theme_color: #0f766e`).
+* **Pre-cache Terkelompok**:
+  * `OFFLINE_APP_ASSETS`: `cek.html`, `cek.js`, `watermark.js`, `kamera.html`, `kamera.js`, `firebase-config.js`
+  * `FONT_ASSETS`: 3 berkas `.woff2` `NotoSansExtraCondensed`
+  * `ICON_ASSETS`: `manifest.json`, `ironman-head.webp`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `notif-icon.png`
+* **Notifikasi Upload**: Menggunakan `UPLOAD_NOTIF_TAG` dan *handler* `notificationclick` pada Service Worker, disertai tombol **Hapus Cache & Muat Ulang** (`#btnResetSwCache`).
 
 ---
 
@@ -36,53 +80,64 @@ Aplikasi web monitoring lapangan, inspeksi fasilitas, kamera *timestamp watermar
 
 | File / Aset | Fungsi |
 | :--- | :--- |
-| `index.html` | Beranda dan navigasi utama aplikasi. |
-| `lapor.html` | Alur laporan 4 tahap, kontrol watermark, GPS/GMaps, dan tombol kirim. |
-| `watermark.js` | Renderer Canvas, tema armor/klasik, *frame cache*, dan API `localStorage`. |
-| `kamera.html`, `kamera.js`, `kamera.css` | Mode kamera lapangan dan gaya kontrolnya. |
-| `cek.html`, `cek.js` | Verifikasi kode `WDH-...` dan tautan file asli Google Drive. |
-| `firebase-config.js` | Inisialisasi SDK Firebase (`monitoring-db057`). |
-| `firestore.rules` | Aturan akses baca/tulis/ubah/hapus koleksi Firestore. |
-| `manifest.json`, `sw.js` | Konfigurasi PWA dan *service worker* cache. |
-| `ironman-head.webp` | Aset overlay visual template armor. |
-| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Ikon PWA untuk *shortcut*, *splash screen*, dan *safe-zone maskable*. |
+| `index.html`, `app.js`, `style.css` | Beranda, dasbor jadwal rutin V67, papan info & konfirmasi wajib dibaca, panel SPV, dan drawer navigasi. |
+| `lapor.html`, `lapor.js` | Alur pelaporan 4 tahap, kontrol watermark, parser GMaps/GPS, dan pengiriman laporan. |
+| `kamera.html`, `kamera.js`, `kamera.css` | Modul kamera foto (native capture) dan video (live canvas `MediaRecorder`). |
+| `watermark.js` | Renderer Canvas 3 template (`armor_clean`, `armor`, `classic`), strip adaptif, dan API `localStorage`. |
+| `cek.html`, `cek.js` | Verifikasi kode `WDH-...`, pemindai OCR Tesseract.js multi-pass, dan pratinjau *crop* manual. |
+| `qrcode-gen.js` | Generator QR Code di sisi klien untuk poster QR laporan. |
+| `firebase-config.js` | Konfigurasi Firebase terpusat (`monitoring-db057`). |
+| `manifest.json`, `sw.js` | Konfigurasi instalasi PWA dan *service worker* cache (`monitoring-cs-inkes-v20261226-67-r1`). |
+| `Code_GAS_Drive.txt` | Kode Google Apps Script (*Drive Bridge* versi `2026.12.23`) untuk foto, `Video_Laporan`, ZIP, dan foto profil. |
+| `Code_GAS_Drive_PATCH_v28.txt` | Arsip potongan patch pemisahan subfolder `Video_Laporan` (v28). |
+| `NotoSansExtraCondensed-{Medium,SemiBold,Bold}.woff2` | Font lokal offline untuk teks isi kartu watermark. |
+| `logo-INKES.webp`, `logo-CS-INHOUSE.webp`, `logo-K3.png`, `ironman-head.webp` | Aset logo institusi dan overlay visual template armor. |
+| `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `notif-icon.png`, `notif-badge.png` | Ikon PWA, shortcut, splash screen, dan notifikasi. |
+| `README.md`, `CHANGELOG.md` | Dokumentasi proyek dan riwayat pembaruan versi. |
+
+> **Catatan Kebersihan Repositori**: Jika melakukan unggah manual dari arsip cadangan lokal, pastikan tidak ada berkas duplikat berawalan tanda kurung (mis. `(icon-192.png`, `((icon-512.png`, `(((ironman-head.webp`) yang ikut terunggah ke root repositori.
 
 ---
 
-## Integrasi Backend: Google Apps Script (`script.google.com`)
+## Integrasi Backend & Struktur Data
 
-Google Apps Script berperan sebagai *endpoint serverless* antara klien GitHub Pages dan **Google Drive**:
+### 1. Koleksi Firestore (`monitoring-db057`)
+* `users`: Profil personil, area tugas, peran, serta objek `ackAnnouncements` (tanda konfirmasi baca himbauan `PENTING`).
+* `attendance`: Catatan absensi harian.
+* `reports`: Metadata laporan harian/khusus, tautan media (`photos[]`, `videos[]`), serta array `verifyCodes`.
+* `photo_verifications`: Dokumen kode verifikasi unik `WDH-...` (`status: "captured"` → `"archived"`).
+* `settings/general`: Pengaturan URL Google Apps Script (`gasUrl`), folder induk Google Drive (`driveFolderUrl`), dan daftar email SPV (`spvEmails`).
 
-* **Alur data**:
-  1. Klien (`lapor.html` / `kamera.html`) mengirim payload media ber-*watermark* beserta metadata (`kodeAsli`, `personil`, `area`, `sesi`, `waktuWib`, `keterangan`).
-  2. `doPost(e)` menyimpan berkas ke folder Google Drive yang dituju dan mengembalikan tautan/ID file untuk disimpan di metadata verifikasi (`cek.html`).
-* **Praktik operasional**:
-  * Publikasikan sebagai **Web App** (*Execute as: Me*) dan buat **Deployment Version baru** setiap ada perubahan skrip.
-  * Validasi tipe/ukuran payload, tangani *timeout* jaringan mobile, dan hindari menaruh kredensial sensitif di kode sisi klien.
+> **Catatan Keamanan (`firestore.rules`)**: Berkas aturan Firestore tidak dibundel dalam paket rilis statis web, namun tetap harus dipelihara di Firebase Console / CLI untuk membatasi akses tulis/hapus per peran dan memastikan `cek.html` hanya membaca data verifikasi yang diperlukan.
 
----
-
-## Keamanan Data: Firestore Rules (`firestore.rules`)
-
-`firestore.rules` mengontrol hak akses dokumen laporan di proyek `monitoring-db057`:
-
-* **Pemisahan hak akses**: Batasi `create`/`update`/`delete` agar tidak terbuka bebas untuk penimpaan massal; jika `cek.html` memerlukan pengecekan kode tanpa login, batasi pembacaan pada dokumen/proyeksi yang memang diperlukan.
-* **Validasi skema**: Periksa keberadaan *field* wajib, tipe data (string/timestamp/number), dan batas panjang teks.
-* **Siklus rilis**: Uji skenario di **Rules Playground**, deploy via Firebase CLI/Console, lalu pastikan `firebase-config.js` menunjuk ke proyek yang sama.
+### 2. Google Apps Script Bridge (`Code_GAS_Drive.txt`)
+* Berfungsi sebagai *endpoint serverless* (`doGet`, `doPost`) untuk menerima payload Base64 (`text/plain;charset=utf-8`), membuat subfolder tujuan (`resolveTargetFolder`, termasuk pemisahan otomatis `Video_Laporan`), menyimpan berkas ke Google Drive dengan izin *Anyone with link*, dan mengembalikan tautan berkas ke klien.
+* **Prosedur Pembaruan**: Simpan perubahan di `Kode.gs`, lalu buka **Terapkan → Kelola deployment → Edit → Versi baru** (tetap gunakan *Execute as: Me*).
 
 ---
 
 ## Kunci `localStorage`
 
-* `wdh_wm_header_title_v1`: Judul header kartu (default: `LAPORAN HARIAN`).
-* `wdh_wm_custom_coords_v1`: Koordinat kustom hasil GPS/parser GMaps (format DMS).
-* `wdh_wm_custom_address_v1`: Alamat kustom hasil *reverse geocoding* atau input manual.
-* `wdh_wm_show_address_v1` & `wdh_wm_show_coords_v1`: Status ON/OFF baris Alamat dan Koordinat.
+| Kunci | Fungsi |
+| :--- | :--- |
+| `wdh_wm_template_v2` | Template watermark aktif (`armor_clean` / `armor` / `classic`). |
+| `wdh_wm_helmet_alpha_v2` | Opasitas overlay kepala Iron Man. |
+| `wdh_wm_panel_alpha_v1` | Opasitas latar kartu watermark. |
+| `wdh_wm_card_scale_v2` | Skala ukuran kartu watermark. |
+| `wdh_wm_header_title_v1` | Judul header kustom (default: `LAPORAN HARIAN`). |
+| `wdh_wm_custom_bg_v1` | Data URL gambar latar kustom (helm/overlay). |
+| `wdh_wm_show_address_v1` | Status ON/OFF baris Alamat (`"1"` / `"0"`). |
+| `wdh_wm_show_coords_v1` | Status ON/OFF baris Koordinat (`"1"` / `"0"`). |
+| `wdh_wm_custom_address_v1` | Alamat kustom hasil *reverse geocoding* atau input manual. |
+| `wdh_wm_custom_coords_v1` | Koordinat kustom hasil GPS/parser GMaps (format DMS). |
+| `wdh_app_theme` | Preferensi tema UI (`light` / `dark`). |
+| `wdh_video_subfolder_v1` | Penanda subfolder video Google Drive (`Video_Laporan`). |
+| `wdh_ack_ann_<uid>` | Cache lokal riwayat konfirmasi baca himbauan `PENTING` per pengguna. |
 
 ---
 
 ## Deployment & Troubleshooting Cache
 
-1. **Unggah & sinkronkan**: Timpa file di GitHub Pages dan pastikan versi query `watermark.js` di `lapor.html` (`v20261222-20`) serta `cacheKey` di `watermark.js` (`v20`) selaras.
-2. **Bersihkan cache HP**: Jika tampilan lama masih muncul, lakukan *hard refresh*, pakai **Hapus Cache & Muat Ulang**, atau naikkan versi cache di `sw.js`.
-3. **Catatan baseline lokal**: Jika memelihara cabang/catatan revisi lokal (misalnya seri `V33`), audit ulang *handler* submit/share di `lapor.html` sebelum menimpa rilis produksi.
+1. **Unggah Berkas Rilis**: Timpa 11 berkas inti dari paket pembaruan aplikasi (`app.js`, `cek.html`, `cek.js`, `firebase-config.js`, `index.html`, `kamera.html`, `lapor.html`, `lapor.js`, `manifest.json`, `sw.js`, `watermark.js`) ke root repositori GitHub Pages.
+2. **Sinkronisasi Versi**: Pastikan parameter query `?v=20261226-67` pada berkas HTML/manifest/watermark konsisten dengan `CACHE_NAME` di `sw.js` (`monitoring-cs-inkes-v20261226-67-r1`).
+3. **Pembaruan di HP Pengguna**: Jika tampilan lama masih muncul setelah deploy, lakukan *hard refresh*, tekan **Hapus Cache & Muat Ulang** (`#btnResetSwCache`), atau pastikan versi `CACHE_NAME` di `sw.js` sudah dinaikkan.

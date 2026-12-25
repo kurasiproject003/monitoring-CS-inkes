@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261225-59";
+const CACHE_NAME = "monitoring-cs-inkes-v20261225-60";
 const FONT_ASSETS = [
   "./NotoSansExtraCondensed-Medium.woff2",
   "./NotoSansExtraCondensed-SemiBold.woff2",
@@ -15,6 +15,7 @@ const ICON_ASSETS = [
   "./icon-192.png",
   "./icon-512.png",
   "./icon-maskable-512.png",
+  "./notif-icon.png",
   ...FONT_ASSETS
 ];
 const ICON_FILENAMES = [
@@ -22,7 +23,8 @@ const ICON_FILENAMES = [
   "/ironman-head.webp",
   "/icon-192.png",
   "/icon-512.png",
-  "/icon-maskable-512.png"
+  "/icon-maskable-512.png",
+  "/notif-icon.png"
 ];
 const UPLOAD_NOTIF_TAG = "cs-qr-upload-progress";
 const FIRESTORE_BASE_URL =

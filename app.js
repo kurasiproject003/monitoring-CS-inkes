@@ -444,26 +444,114 @@ function readFileAsDataUrl(file) {
   });
 }
 
-function playReminderChime() {
+const NOTIF_ENABLED_KEY = "wdh_notif_enabled";
+const NOTIF_SOUND_KEY = "wdh_notif_sound";
+const NOTIF_SOUND_OPTIONS = {
+  chime: {
+    label: "Chime Lembut",
+    notes: [
+      { freq: 523.25, t: 0, dur: 0.28, type: "sine", vol: 0.18 },
+      { freq: 659.25, t: 0.14, dur: 0.28, type: "sine", vol: 0.18 },
+      { freq: 783.99, t: 0.28, dur: 0.34, type: "sine", vol: 0.2 }
+    ]
+  },
+  bell: {
+    label: "Lonceng Kampus",
+    notes: [
+      { freq: 880, t: 0, dur: 0.52, type: "triangle", vol: 0.18 },
+      { freq: 1318.5, t: 0.18, dur: 0.65, type: "sine", vol: 0.15 }
+    ]
+  },
+  pulse: {
+    label: "Beep Ganda",
+    notes: [
+      { freq: 1174.66, t: 0, dur: 0.14, type: "triangle", vol: 0.17 },
+      { freq: 1479.98, t: 0.22, dur: 0.18, type: "triangle", vol: 0.18 }
+    ]
+  },
+  radar: {
+    label: "Nada Cepat",
+    notes: [
+      { freq: 659.25, t: 0, dur: 0.1, type: "sine", vol: 0.15 },
+      { freq: 783.99, t: 0.11, dur: 0.1, type: "sine", vol: 0.16 },
+      { freq: 987.77, t: 0.22, dur: 0.1, type: "sine", vol: 0.17 },
+      { freq: 1318.5, t: 0.33, dur: 0.24, type: "sine", vol: 0.19 }
+    ]
+  },
+  silent: {
+    label: "Senyap",
+    notes: []
+  }
+};
+
+function isNotifEnabled() {
+  try {
+    return localStorage.getItem(NOTIF_ENABLED_KEY) !== "0";
+  } catch (_) {
+    return true;
+  }
+}
+
+function setNotifEnabled(enabled) {
+  try {
+    localStorage.setItem(NOTIF_ENABLED_KEY, enabled ? "1" : "0");
+  } catch (_) {}
+}
+
+function getSelectedNotifSound() {
+  try {
+    const val = localStorage.getItem(NOTIF_SOUND_KEY) || "chime";
+    return Object.prototype.hasOwnProperty.call(NOTIF_SOUND_OPTIONS, val) ? val : "chime";
+  } catch (_) {
+    return "chime";
+  }
+}
+
+function setSelectedNotifSound(soundKey) {
+  const validKey = Object.prototype.hasOwnProperty.call(NOTIF_SOUND_OPTIONS, soundKey) ? soundKey : "chime";
+  try {
+    localStorage.setItem(NOTIF_SOUND_KEY, validKey);
+  } catch (_) {}
+  return validKey;
+}
+
+function playReminderChime(force = false, soundOverride = null) {
+  if (!force && !isNotifEnabled()) return;
+  const soundKey = soundOverride && Object.prototype.hasOwnProperty.call(NOTIF_SOUND_OPTIONS, soundOverride)
+    ? soundOverride
+    : getSelectedNotifSound();
+  const preset = NOTIF_SOUND_OPTIONS[soundKey] || NOTIF_SOUND_OPTIONS.chime;
+  if (!preset.notes || preset.notes.length === 0) return;
+
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, idx) => {
+    let maxEnd = 0.5;
+    preset.notes.forEach((n) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const start = ctx.currentTime + idx * 0.14;
+      osc.type = n.type || "sine";
+      osc.frequency.value = n.freq;
+      const start = ctx.currentTime + (n.t || 0);
+      const dur = n.dur || 0.25;
+      const end = start + dur;
+      if ((n.t || 0) + dur > maxEnd) maxEnd = (n.t || 0) + dur;
       gain.gain.setValueAtTime(0.001, start);
-      gain.gain.exponentialRampToValueAtTime(0.18, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+      gain.gain.exponentialRampToValueAtTime(n.vol || 0.18, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.001, end);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(start);
-      osc.stop(start + 0.3);
+      osc.stop(end + 0.03);
     });
+    setTimeout(() => {
+      try {
+        if (ctx.state !== "closed" && typeof ctx.close === "function") {
+          ctx.close().catch(() => {});
+        }
+      } catch (_) {}
+    }, Math.ceil((maxEnd + 0.35) * 1000));
   } catch (_) {}
 }
 
@@ -483,7 +571,8 @@ document.getElementById("btnCloseToast").addEventListener("click", () => {
   document.getElementById("inAppToast").classList.add("hidden");
 });
 
-async function showSystemNotification(title, body) {
+async function showSystemNotification(title, body, force = false) {
+  if (!force && !isNotifEnabled()) return;
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const assets = await getNotificationAssets();
   try {
@@ -507,12 +596,33 @@ async function showSystemNotification(title, body) {
 
 function updateNotifButtonState() {
   const btn = document.getElementById("btnEnableNotif");
-  if (!btn) return;
-  const granted = "Notification" in window && Notification.permission === "granted";
-  btn.classList.toggle("notif-active-btn", granted);
-  btn.title = granted
-    ? "Pengingat Notifikasi & Suara Aktif (Ketuk untuk cek pengingat)"
-    : "Ketuk untuk Mengaktifkan Pengingat Suara & Notifikasi";
+  const enabled = isNotifEnabled();
+  const hasPerm = !("Notification" in window) || Notification.permission === "granted";
+  const soundKey = getSelectedNotifSound();
+  const soundMeta = NOTIF_SOUND_OPTIONS[soundKey] || NOTIF_SOUND_OPTIONS.chime;
+
+  if (btn) {
+    btn.classList.toggle("notif-active-btn", enabled && hasPerm);
+    btn.classList.toggle("notif-muted-btn", !enabled);
+    btn.title = enabled
+      ? `Notifikasi Aktif • Suara: ${soundMeta.label} (Ketuk untuk menu)`
+      : "Notifikasi Dimatikan (Ketuk untuk menu)";
+  }
+
+  const toggleState = document.getElementById("notifToggleState");
+  if (toggleState) {
+    toggleState.textContent = enabled ? "ON" : "OFF";
+    toggleState.classList.toggle("off", !enabled);
+  }
+
+  const soundLabel = document.getElementById("notifSoundLabel");
+  if (soundLabel) {
+    soundLabel.textContent = `Suara: ${soundMeta.label}`;
+  }
+
+  document.querySelectorAll(".notif-sound-option").forEach((opt) => {
+    opt.classList.toggle("active", opt.dataset.sound === soundKey);
+  });
 }
 
 // =========================================================================
@@ -1402,8 +1512,10 @@ function updateLiveClockAndReminder(isInitial) {
     }
     if (lastNotifiedSlotId !== activeSlot.id) {
       lastNotifiedSlotId = activeSlot.id;
-      playReminderChime();
-      triggerBrowserReminder(activeSlot.label, descEl.textContent);
+      if (isNotifEnabled()) {
+        playReminderChime();
+        triggerBrowserReminder(activeSlot.label, descEl.textContent);
+      }
     }
   } else {
     titleEl.textContent = "Di Luar Jam Sesi Utama — Standby & Kontrol Area";
@@ -1429,52 +1541,155 @@ function renderSessionChecklist(sessionId) {
     .join("");
 }
 
-document.getElementById("btnEnableNotif").addEventListener("click", async () => {
-  playReminderChime();
+(function initNotifDropdown() {
+  const wrap = document.getElementById("notifDropdownWrap");
+  const bellBtn = document.getElementById("btnEnableNotif");
+  const menu = document.getElementById("notifDropdownMenu");
+  const btnCheck = document.getElementById("btnNotifCheckTask");
+  const btnToggle = document.getElementById("btnNotifToggle");
+  const btnSoundToggle = document.getElementById("btnNotifSoundToggle");
+  const soundList = document.getElementById("notifSoundList");
+  const soundChevron = document.getElementById("notifSoundChevron");
+  if (!bellBtn || !menu) return;
 
-  const activeSlot = getCurrentActiveSession(new Date());
-  const sessionSummary = activeSlot
-    ? `<b>Jadwal Aktif:</b> ${escapeHtml(activeSlot.label)}`
-    : `<b>Status Jadwal:</b> Di Luar Jam Sesi Utama (Standby & Kontrol Area)`;
+  function positionMenu() {
+    const rect = bellBtn.getBoundingClientRect();
+    const topPx = Math.max(52, Math.round(rect.bottom + 8));
+    const rightPx = Math.max(12, Math.round(window.innerWidth - rect.right - 24));
+    const maxRight = Math.max(12, window.innerWidth - 272);
+    menu.style.top = `${topPx}px`;
+    menu.style.right = `${Math.min(rightPx, maxRight)}px`;
+  }
 
-  const attBtn = document.getElementById("btnClockIn");
-  const attInfo = attBtn && attBtn.disabled
-    ? "✅ Absen masuk hari ini sudah tercatat."
-    : "⚠️ Anda belum klik <b>Absen Masuk Sekarang</b> hari ini.";
+  function closeMenu() {
+    menu.classList.add("hidden");
+    bellBtn.setAttribute("aria-expanded", "false");
+    if (soundList) soundList.classList.add("hidden");
+    if (btnSoundToggle) btnSoundToggle.setAttribute("aria-expanded", "false");
+    if (soundChevron) soundChevron.textContent = "▾";
+  }
 
-  if (!("Notification" in window)) {
+  bellBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const willOpen = menu.classList.contains("hidden");
+    if (willOpen) {
+      updateNotifButtonState();
+      positionMenu();
+      menu.classList.remove("hidden");
+      bellBtn.setAttribute("aria-expanded", "true");
+    } else {
+      closeMenu();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (!menu.classList.contains("hidden")) positionMenu();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (wrap && !wrap.contains(e.target)) closeMenu();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeMenu();
+  });
+
+  btnCheck?.addEventListener("click", () => {
+    closeMenu();
+    const now = new Date();
+    const activeSlot = getCurrentActiveSession(now);
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const nextSlot = !activeSlot
+      ? WORKDAY_SESSIONS.find((s) => s.startMin > nowMins)
+      : null;
+
+    let sessionHtml = "";
+    if (activeSlot) {
+      const taskItems = activeSlot.tasks.map((t) => `• ${escapeHtml(t)}`).join("<br>");
+      sessionHtml = `<b>Jadwal Aktif:</b> ${escapeHtml(activeSlot.label)}<br><div style="margin-top:4px; color:#e2e8f0;">${taskItems}</div>`;
+    } else {
+      sessionHtml = `<b>Status Jadwal:</b> Di Luar Jam Sesi Utama (Standby &amp; Kontrol Area)`;
+      if (nextSlot) {
+        sessionHtml += `<br><b>Sesi Berikutnya:</b> ${escapeHtml(nextSlot.label)}`;
+      }
+    }
+
+    const attBtn = document.getElementById("btnClockIn");
+    const attInfo = attBtn && attBtn.disabled
+      ? "✅ Absen masuk hari ini sudah tercatat."
+      : "⚠️ Anda belum klik <b>Absen Masuk Sekarang</b> hari ini.";
+
+    if (isNotifEnabled()) playReminderChime();
+    showInAppToast("📋 Cek Tugas / Pekerjaan Sekarang", `${sessionHtml}<div style="margin-top:6px;">${attInfo}</div>`, 10000);
+  });
+
+  btnToggle?.addEventListener("click", async () => {
+    const nextEnabled = !isNotifEnabled();
+    setNotifEnabled(nextEnabled);
+
+    if (!nextEnabled) {
+      updateNotifButtonState();
+      showInAppToast("🔕 Notifikasi Dimatikan", "Pengingat suara & notifikasi otomatis sementara OFF.", 4500);
+      return;
+    }
+
+    let permMsg = "";
+    if ("Notification" in window) {
+      let perm = Notification.permission;
+      if (perm === "default") {
+        try {
+          perm = await Notification.requestPermission();
+        } catch (_) {}
+      }
+      if (perm === "granted") {
+        const activeSlot = getCurrentActiveSession(new Date());
+        await showSystemNotification(
+          "🔔 Pengingat CS In-House Aktif",
+          activeSlot ? `Sesi saat ini: ${activeSlot.label}` : "Notifikasi jadwal rutin & absensi CS In-House aktif.",
+          true
+        );
+      } else {
+        permMsg = '<br><small style="color:#fbbf24;">Izin popup sistem browser diblokir. Aktifkan di ikon setelan/gembok browser bila ingin popup HP.</small>';
+      }
+    }
+
+    updateNotifButtonState();
+    playReminderChime(true);
+    const soundMeta = NOTIF_SOUND_OPTIONS[getSelectedNotifSound()] || NOTIF_SOUND_OPTIONS.chime;
     showInAppToast(
-      "🔔 Pengingat Suara Aktif",
-      `${sessionSummary}<br>${attInfo}<br><small style="color:#94a3b8;">Browser ini menggunakan pengingat suara & banner dalam aplikasi.</small>`
+      "🔔 Notifikasi Diaktifkan",
+      `Pengingat otomatis ON • Suara: <b>${escapeHtml(soundMeta.label)}</b>.${permMsg}`,
+      6000
     );
-    return;
-  }
+  });
 
-  let perm = Notification.permission;
-  if (perm === "default") {
-    perm = await Notification.requestPermission();
-  }
+  btnSoundToggle?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (!soundList) return;
+    const isHidden = soundList.classList.toggle("hidden");
+    btnSoundToggle.setAttribute("aria-expanded", String(!isHidden));
+    if (soundChevron) soundChevron.textContent = isHidden ? "▾" : "▴";
+  });
+
+  document.querySelectorAll(".notif-sound-option").forEach((opt) => {
+    opt.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const chosen = setSelectedNotifSound(opt.dataset.sound || "chime");
+      updateNotifButtonState();
+      playReminderChime(true, chosen);
+      const soundMeta = NOTIF_SOUND_OPTIONS[chosen] || NOTIF_SOUND_OPTIONS.chime;
+      showInAppToast(
+        "🎵 Suara Notifikasi Diubah",
+        chosen === "silent"
+          ? "Dering notifikasi diatur ke <b>Senyap</b> (tanpa suara)."
+          : `Dering aktif: <b>${escapeHtml(soundMeta.label)}</b>.`,
+        3500
+      );
+    });
+  });
+
   updateNotifButtonState();
-
-  if (perm === "granted") {
-    await showSystemNotification(
-      "🔔 Pengingat CS In-House Aktif",
-      activeSlot
-        ? `Sesi saat ini: ${activeSlot.label}`
-        : "Notifikasi jadwal rutin & absensi CS In-House aktif."
-    );
-    showInAppToast(
-      "🔔 Notifikasi & Suara Pengingat Aktif",
-      `${sessionSummary}<br>${attInfo}`
-    );
-  } else {
-    showInAppToast(
-      "🔕 Izin Notifikasi Browser Diblokir",
-      `${sessionSummary}<br>${attInfo}<br><small style="color:#fbbf24;">Untuk memunculkan popup sistem HP, ketuk ikon gembok/setelan di sebelah alamat web browser lalu izinkan Notifikasi.</small>`,
-      9000
-    );
-  }
-});
+})();
 
 function triggerBrowserReminder(title, body) {
   showInAppToast(`⏰ ${escapeHtml(title)}`, escapeHtml(body), 8000);
@@ -3238,7 +3453,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V59</strong> (<code>20261225-59</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V60</strong> (<code>20261225-60</code>)</p>"
     );
   });
 
@@ -3261,7 +3476,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-59");
+    url.searchParams.set("v", "20261225-60");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

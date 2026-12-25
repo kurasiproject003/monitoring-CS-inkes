@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261221-4" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="manifest" href="./manifest.json?v=20261221-4" />
-  <link rel="stylesheet" href="style.css?v=20261225-59" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-60" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-60" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-60" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-60" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-60" />
+  <link rel="manifest" href="./manifest.json?v=20261225-60" />
+  <link rel="stylesheet" href="style.css?v=20261225-60" />
   <style>
     .hidden { display: none !important; }
 
@@ -86,9 +86,9 @@
       box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 24px rgba(234, 179, 8, 0.34);
     }
     .btn-quick-video {
-      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
-      color: #ffffff;
-      border: 1.5px solid #115e59;
+      background: #ffffff;
+      color: #1e293b;
+      border: 1.5px solid #cbd5e1;
       border-radius: 10px;
       padding: 10px 13px;
       font-weight: 700;
@@ -98,10 +98,32 @@
       align-items: center;
       gap: 6px;
       white-space: nowrap;
-      transition: opacity 0.15s ease;
+      box-shadow: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn-quick-video:hover {
-      opacity: 0.92;
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    body.wdh-theme-dark .btn-quick-video {
+      background: #111827 !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.34) !important;
+      box-shadow: none !important;
+    }
+    #btnDrawerVideoCam,
+    .v52-slot-btn-video {
+      background: #ffffff !important;
+      color: #1e293b !important;
+      border: 1.5px solid #cbd5e1 !important;
+      box-shadow: none !important;
+    }
+    body.wdh-theme-dark #btnDrawerVideoCam,
+    body.wdh-theme-dark .v52-slot-btn-video {
+      background: #111827 !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.34) !important;
+      box-shadow: none !important;
     }
 
     /* Thumbnail & Badge Video di Lini Masa */
@@ -172,6 +194,131 @@
       height: 8px;
       border-radius: 50%;
       background: #16a34a;
+    }
+    .notif-muted-btn {
+      opacity: 0.62;
+    }
+    body.wdh-theme-dark .notif-active-btn {
+      background: rgba(22, 163, 74, 0.22) !important;
+      border-color: rgba(74, 222, 128, 0.55) !important;
+    }
+    .notif-dropdown-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .notif-dropdown-menu {
+      position: fixed;
+      top: 62px;
+      right: 12px;
+      width: min(260px, calc(100vw - 24px));
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+      z-index: 1200;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      text-align: left;
+    }
+    .notif-dropdown-menu.hidden {
+      display: none !important;
+    }
+    .notif-plain-item,
+    .notif-sound-option {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none;
+      margin: 0;
+      padding: 10px 2px;
+      font-family: inherit;
+      font-size: 0.87rem;
+      font-weight: 600;
+      color: #0f172a;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      line-height: 1.35;
+    }
+    .notif-plain-item + .notif-plain-item,
+    .notif-plain-group {
+      border-top: 1px solid rgba(15, 23, 42, 0.08);
+    }
+    .notif-plain-item:hover,
+    .notif-plain-item:active,
+    .notif-sound-option:hover,
+    .notif-sound-option:active {
+      color: #0f766e;
+      background: transparent !important;
+    }
+    .notif-plain-status {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #0f766e;
+    }
+    .notif-plain-status.off {
+      color: #64748b;
+    }
+    .notif-sound-list {
+      display: flex;
+      flex-direction: column;
+      padding: 0 0 6px 12px;
+      gap: 0;
+    }
+    .notif-sound-list.hidden {
+      display: none !important;
+    }
+    .notif-sound-option {
+      padding: 6px 2px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: #475569;
+      justify-content: flex-start;
+    }
+    .notif-sound-option.active {
+      color: #0f766e;
+      font-weight: 700;
+    }
+    .notif-sound-option.active::before {
+      content: "✓";
+      margin-right: 4px;
+    }
+    body.wdh-theme-dark .notif-dropdown-menu {
+      background: #111827 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48) !important;
+    }
+    body.wdh-theme-dark .notif-plain-item {
+      color: #f1f5f9;
+    }
+    body.wdh-theme-dark .notif-plain-item + .notif-plain-item,
+    body.wdh-theme-dark .notif-plain-group {
+      border-top-color: rgba(148, 163, 184, 0.16);
+    }
+    body.wdh-theme-dark .notif-plain-item:hover,
+    body.wdh-theme-dark .notif-plain-item:active,
+    body.wdh-theme-dark .notif-sound-option:hover,
+    body.wdh-theme-dark .notif-sound-option.active {
+      color: #5eead4;
+    }
+    body.wdh-theme-dark .notif-plain-status {
+      color: #5eead4;
+    }
+    body.wdh-theme-dark .notif-plain-status.off {
+      color: #94a3b8;
+    }
+    body.wdh-theme-dark .notif-sound-option {
+      color: #cbd5e1;
     }
     .inapp-toast {
       position: fixed;
@@ -289,7 +436,29 @@
         </div>
 
         <div class="user-chip-wrap">
-          <button type="button" id="btnEnableNotif" class="btn-icon" title="Aktifkan Pengingat Suara & Notifikasi">🔔</button>
+          <div id="notifDropdownWrap" class="notif-dropdown-wrap">
+            <button type="button" id="btnEnableNotif" class="btn-icon" aria-haspopup="true" aria-expanded="false" aria-controls="notifDropdownMenu" title="Menu Pengingat &amp; Notifikasi">🔔</button>
+            <div id="notifDropdownMenu" class="notif-dropdown-menu hidden" role="menu" aria-label="Menu Notifikasi">
+              <button type="button" id="btnNotifCheckTask" class="notif-plain-item" role="menuitem">Cek Tugas / Pekerjaan Sekarang</button>
+              <button type="button" id="btnNotifToggle" class="notif-plain-item" role="menuitem">
+                <span>Notifikasi Aplikasi</span>
+                <span id="notifToggleState" class="notif-plain-status">ON</span>
+              </button>
+              <div class="notif-plain-group" role="group" aria-label="Suara / Dering Notifikasi">
+                <button type="button" id="btnNotifSoundToggle" class="notif-plain-item" aria-expanded="false" aria-controls="notifSoundList" role="menuitem">
+                  <span id="notifSoundLabel">Suara: Chime Lembut</span>
+                  <span id="notifSoundChevron" aria-hidden="true" style="font-size:0.75rem; opacity:0.7;">▾</span>
+                </button>
+                <div id="notifSoundList" class="notif-sound-list hidden">
+                  <button type="button" class="notif-sound-option" data-sound="chime">Chime Lembut</button>
+                  <button type="button" class="notif-sound-option" data-sound="bell">Lonceng Kampus</button>
+                  <button type="button" class="notif-sound-option" data-sound="pulse">Beep Ganda</button>
+                  <button type="button" class="notif-sound-option" data-sound="radar">Nada Cepat</button>
+                  <button type="button" class="notif-sound-option" data-sound="silent">Senyap (Tanpa Suara)</button>
+                </div>
+              </div>
+            </div>
+          </div>
           <button type="button" id="btnOpenProfile" class="user-chip" title="Edit Profil & Foto">
             <img id="headerAvatar" src="" alt="Profil" />
             <div class="user-chip-info">
@@ -372,7 +541,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V59)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V60)</button>
         </div>
       </div>
     </aside>
@@ -723,7 +892,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V59) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V60) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -737,6 +906,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-59"></script>
+  <script type="module" src="app.js?v=20261225-60"></script>
 </body>
 </html>

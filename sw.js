@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261225-57";
+const CACHE_NAME = "monitoring-cs-inkes-v20261225-58";
 const FONT_ASSETS = [
   "./NotoSansExtraCondensed-Medium.woff2",
   "./NotoSansExtraCondensed-SemiBold.woff2",

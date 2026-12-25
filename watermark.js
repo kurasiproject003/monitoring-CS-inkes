@@ -1,6 +1,18 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261225-57 (V57)
+ * Versi: v20261225-58 (V58)
+ *
+ * Pembaruan V58 (v20261225-58):
+ *  - Auto-Scrim Cerdas 2D (grid 4x2 halus) berbasis sampling luminance foto asli & overlay
+ *    (helm / logo custom berlatar putih). Independen dari panelAlpha sehingga latar kartu tetap
+ *    bisa transparan penuh tanpa membuat tulisan hilang di atas area putih/silau.
+ *  - Dual-Layer Soft Halo + Micro-Stroke super tipis + Tight Shadow di drawReadableText()
+ *    agar font ramping Noto Sans ExtraCondensed tetap tajam di atas latar terang maupun gelap.
+ *  - Alas Personil & Area diganti kaca gelap transparan (DARK_GLASS_PILL_BG) agar biru stabilo
+ *    (#00e5ff) tetap kontras tinggi (> 6:1) di atas area putih/stempel.
+ *  - Penyangga gelap tipis di balik pembatas vertikal neon, outer dark stroke pada kata kedua
+ *    judul header armor_clean (mis. "HARIAN"), serta auto-scrim lembut di stempel kanan atas
+ *    & teks vertikal tepi kanan.
  *
  * Pembaruan V57 (v20261225-57):
  *  - Font teks isi papan diubah ke Noto Sans ExtraCondensed lokal (.woff2 offline via sw.js)
@@ -127,7 +139,211 @@
   };
 
   var STABILO_BLUE = "#00e5ff";
-  var CREAM_PILL_BG = "rgba(245, 232, 200, 0.40)"; // 60% tembus pandang (opasitas 40%)
+  var CREAM_PILL_BG = "rgba(245, 232, 200, 0.40)"; // 60% tembus pandang (opasitas 40%, header armor_clean)
+  var DARK_GLASS_PILL_BG = "rgba(10, 16, 28, 0.56)"; // kaca gelap lembut untuk teks biru stabilo Personil/Area
+  var DARK_GLASS_BORDER = "rgba(125, 211, 252, 0.28)";
+
+  // V58: Auto-scrim cerdas 2D (grid 4x2) berbasis sampling luminance foto & overlay logo
+  var _sampleCanvas = null;
+  var _sampleCtx = null;
+  var _scrimGridCanvas = null;
+  var _scrimGridCtx = null;
+  var _lumaCache = {
+    ts: 0, w: 0, h: 0,
+    hdr: 0.45,
+    grid: [0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45, 0.45],
+    tr: 0.35,
+    edge: 0.35,
+  };
+  var _overlayGridCache = { key: "", luma: null, cov: null };
+
+  function getSampleCtx(w, h) {
+    if (typeof document === "undefined") return null;
+    if (!_sampleCanvas) {
+      _sampleCanvas = document.createElement("canvas");
+      _sampleCtx = _sampleCanvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (!_sampleCtx) return null;
+    if (_sampleCanvas.width !== w) _sampleCanvas.width = w;
+    if (_sampleCanvas.height !== h) _sampleCanvas.height = h;
+    return _sampleCtx;
+  }
+
+  function getScrimGridCtx(cols, rows) {
+    if (typeof document === "undefined") return null;
+    if (!_scrimGridCanvas) {
+      _scrimGridCanvas = document.createElement("canvas");
+      _scrimGridCtx = _scrimGridCanvas.getContext("2d");
+    }
+    if (!_scrimGridCtx) return null;
+    if (_scrimGridCanvas.width !== cols) _scrimGridCanvas.width = cols;
+    if (_scrimGridCanvas.height !== rows) _scrimGridCanvas.height = rows;
+    return _scrimGridCtx;
+  }
+
+  function calcBlendedLuma(values) {
+    if (!values || !values.length) return 0.45;
+    var sum = 0;
+    for (var i = 0; i < values.length; i++) sum += values[i];
+    var mean = sum / values.length;
+    values.sort(function (a, b) { return a - b; });
+    var p80 = values[Math.min(values.length - 1, Math.floor(values.length * 0.80))];
+    return 0.45 * mean + 0.55 * p80;
+  }
+
+  function sampleGridLuma(ctx, x, y, w, h, cols, rows) {
+    var sw = Math.max(cols * 4, 4);
+    var sh = Math.max(rows * 4, 4);
+    var sctx = getSampleCtx(sw, sh);
+    if (!sctx || !ctx || !ctx.canvas || w <= 2 || h <= 2) return null;
+    try {
+      var cw = ctx.canvas.width;
+      var ch = ctx.canvas.height;
+      if (cw <= 0 || ch <= 0) return null;
+      var sx = Math.max(0, Math.min(cw - 1, x));
+      var sy = Math.max(0, Math.min(ch - 1, y));
+      var rx = Math.max(1, Math.min(cw - sx, w));
+      var ry = Math.max(1, Math.min(ch - sy, h));
+      sctx.clearRect(0, 0, sw, sh);
+      sctx.drawImage(ctx.canvas, sx, sy, rx, ry, 0, 0, sw, sh);
+      var data = sctx.getImageData(0, 0, sw, sh).data;
+      var cellW = sw / cols;
+      var cellH = sh / rows;
+      var out = [];
+      for (var r = 0; r < rows; r++) {
+        var y0 = Math.floor(r * cellH);
+        var y1 = Math.floor((r + 1) * cellH);
+        for (var c = 0; c < cols; c++) {
+          var x0 = Math.floor(c * cellW);
+          var x1 = Math.floor((c + 1) * cellW);
+          var vals = [];
+          for (var py = y0; py < y1; py++) {
+            for (var px = x0; px < x1; px++) {
+              var idx = (py * sw + px) * 4;
+              var l = (0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2]) / 255;
+              vals.push(l);
+            }
+          }
+          out.push(calcBlendedLuma(vals));
+        }
+      }
+      return out;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getOverlayGridStats(img, bodyW, bodyH, cU) {
+    var empty = {
+      luma: [0, 0, 0, 0, 0, 0, 0, 0],
+      cov: [0, 0, 0, 0, 0, 0, 0, 0],
+    };
+    if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight || bodyW <= 2 || bodyH <= 2) {
+      return empty;
+    }
+    var srcId = (img.currentSrc || img.src || "");
+    if (srcId.length > 96) srcId = srcId.length + ":" + srcId.slice(0, 48) + ":" + srcId.slice(-24);
+    var key = [
+      srcId,
+      img.naturalWidth,
+      img.naturalHeight,
+      Math.round((bodyW / bodyH) * 20),
+    ].join("|");
+    if (_overlayGridCache.key === key && _overlayGridCache.luma) {
+      return _overlayGridCache;
+    }
+    var cols = 4;
+    var rows = 2;
+    var sw = 24;
+    var sh = 12;
+    var sctx = getSampleCtx(sw, sh);
+    if (!sctx) return empty;
+    try {
+      var targetH = bodyH * 0.92;
+      var ratio = img.naturalWidth / img.naturalHeight;
+      var dw = targetH * ratio;
+      var dh = targetH;
+      var dx = bodyW - dw - 14 * cU;
+      var dy = (bodyH - dh) / 2;
+
+      sctx.clearRect(0, 0, sw, sh);
+      sctx.drawImage(
+        img,
+        (dx / bodyW) * sw,
+        (dy / bodyH) * sh,
+        (dw / bodyW) * sw,
+        (dh / bodyH) * sh
+      );
+      var data = sctx.getImageData(0, 0, sw, sh).data;
+      var cellW = sw / cols;
+      var cellH = sh / rows;
+      var lumas = [];
+      var covs = [];
+      for (var r = 0; r < rows; r++) {
+        var y0 = Math.floor(r * cellH);
+        var y1 = Math.floor((r + 1) * cellH);
+        for (var c = 0; c < cols; c++) {
+          var x0 = Math.floor(c * cellW);
+          var x1 = Math.floor((c + 1) * cellW);
+          var vals = [];
+          var opqSum = 0;
+          var tot = 0;
+          for (var py = y0; py < y1; py++) {
+            for (var px = x0; px < x1; px++) {
+              var idx = (py * sw + px) * 4;
+              var a = data[idx + 3] / 255;
+              tot++;
+              if (a > 0.12) {
+                opqSum += a;
+                vals.push((0.2126 * data[idx] + 0.7152 * data[idx + 1] + 0.0722 * data[idx + 2]) / 255);
+              }
+            }
+          }
+          lumas.push(vals.length ? calcBlendedLuma(vals) : 0);
+          covs.push(tot ? (opqSum / tot) : 0);
+        }
+      }
+      _overlayGridCache = { key: key, luma: lumas, cov: covs };
+      return _overlayGridCache;
+    } catch (_) {
+      _overlayGridCache = { key: key, luma: empty.luma, cov: empty.cov };
+      return _overlayGridCache;
+    }
+  }
+
+  function calcScrimAlpha(effLuma, targetCeil, maxAlpha) {
+    if (effLuma <= targetCeil) return 0;
+    return Math.min(maxAlpha, Math.max(0, 1 - (targetCeil / effLuma)));
+  }
+
+  function getSceneLuma(ctx, width, height, m) {
+    var now = Date.now();
+    var sameSize = (_lumaCache.w === width && _lumaCache.h === height);
+    var dt = now - _lumaCache.ts;
+    if (sameSize && dt >= 0 && dt < 75) return _lumaCache;
+
+    var hdrArr = sampleGridLuma(ctx, m.cardX, m.cardY, m.cardW, m.headerH, 1, 1) || [0.55];
+    var gridArr = sampleGridLuma(ctx, m.cardX, m.bodyY, m.cardW, m.bodyH, 4, 2) || [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55];
+    var trArr = sampleGridLuma(ctx, width * 0.58, 0, width * 0.42, Math.max(40, height * 0.085), 1, 1) || [0.40];
+    var edgeArr = sampleGridLuma(ctx, Math.max(0, width - 72), height * 0.14, 72, height * 0.58, 1, 1) || [0.40];
+
+    var isLive = sameSize && dt >= 0 && dt < 450;
+    function smoothVal(oldV, newV) {
+      if (!isLive || Math.abs(newV - oldV) > 0.20) return newV;
+      return oldV + (newV - oldV) * 0.45;
+    }
+
+    _lumaCache.ts = now;
+    _lumaCache.w = width;
+    _lumaCache.h = height;
+    _lumaCache.hdr = smoothVal(_lumaCache.hdr, hdrArr[0]);
+    for (var i = 0; i < 8; i++) {
+      _lumaCache.grid[i] = smoothVal(_lumaCache.grid[i], gridArr[i]);
+    }
+    _lumaCache.tr = smoothVal(_lumaCache.tr, trArr[0]);
+    _lumaCache.edge = smoothVal(_lumaCache.edge, edgeArr[0]);
+    return _lumaCache;
+  }
   var EXTRA_COND_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   var CLOCK_FONT_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   var CODE_FONT_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -140,9 +356,9 @@
       return Promise.resolve(false);
     }
     var specs = [
-      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-57" },
-      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-57" },
-      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-57" },
+      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-58" },
+      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58" },
+      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-58" },
     ];
     wmFontsPromise = Promise.all(
       specs.map(function (sp) {
@@ -873,11 +1089,13 @@
   // =========================================================================
   // STAMP KANAN ATAS & TEKS VERTIKAL TEPI KANAN
   // =========================================================================
-  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName) {
+  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName, sceneLuma) {
     var isArmor = isArmorTemplate(tplName);
     var isClean = tplName === "armor_clean";
     var sU = u * DEFAULT_CONFIG.stampScale;
     var vU = u * DEFAULT_CONFIG.vertScale;
+    var trLuma = (sceneLuma && typeof sceneLuma.tr === "number") ? sceneLuma.tr : 0.35;
+    var edgeLuma = (sceneLuma && typeof sceneLuma.edge === "number") ? sceneLuma.edge : 0.35;
 
     // 1) Stempel kanan atas
     var trRight = width - 22 * u;
@@ -886,16 +1104,42 @@
     var line1Font = "800 " + 28 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     var line2Font = "700 " + 13.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
 
+    ctx.font = line2Font;
+    var subText = isArmor ? "100% ASLI • TERVERIFIKASI SISTEM" : "100% Asli • Terverifikasi Sistem";
+    var subW = ctx.measureText(subText).width;
+
+    // V58: Auto-scrim lembut bila sudut kanan atas terang/putih
+    var trScrimA = calcScrimAlpha(trLuma, 0.28, 0.52);
+    if (trScrimA > 0.01) {
+      var trCx = trRight - subW * 0.45;
+      var trCy = (isClean ? trLine2Y : (trLine1Y + trLine2Y) * 0.5);
+      var trR = Math.max(subW * 0.85, 110 * u);
+      ctx.save();
+      var trGrad = ctx.createRadialGradient(trCx, trCy, trR * 0.10, trCx, trCy, trR);
+      trGrad.addColorStop(0.0, rgbaStr(8, 12, 20, trScrimA));
+      trGrad.addColorStop(0.65, rgbaStr(8, 12, 20, trScrimA * 0.55));
+      trGrad.addColorStop(1.0, "rgba(8, 12, 20, 0)");
+      ctx.fillStyle = trGrad;
+      ctx.fillRect(Math.max(0, trCx - trR), 0, trR * 2, trCy + trR * 0.65);
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
-    ctx.shadowBlur = 7 * u;
-    ctx.shadowOffsetY = 2 * u;
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.86)";
+    ctx.shadowBlur = 8 * u;
+    ctx.shadowOffsetY = 1.6 * u;
 
     if (!isClean) {
       ctx.font = line1Font;
       var wdhW = ctx.measureText("WDH").width;
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
+      ctx.lineWidth = 2.0 * u;
+      ctx.strokeText("WDH", trRight, trLine1Y);
+      ctx.strokeText("CS-INKES ", trRight - wdhW, trLine1Y);
       ctx.fillStyle = "#ffffff";
       ctx.fillText("WDH", trRight, trLine1Y);
       ctx.fillStyle = isArmor ? "#facc15" : "#fde047";
@@ -903,8 +1147,9 @@
     }
 
     ctx.font = line2Font;
-    var subText = isArmor ? "100% ASLI • TERVERIFIKASI SISTEM" : "100% Asli • Terverifikasi Sistem";
-    var subW = ctx.measureText(subText).width;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
+    ctx.lineWidth = 1.5 * u;
+    ctx.strokeText(subText, trRight, trLine2Y);
     ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     ctx.fillText(subText, trRight, trLine2Y);
 
@@ -945,6 +1190,22 @@
 
     var edgeX = width - 22 * u;
 
+    // V58: Auto-scrim pita lembut bila tepi kanan terang/putih
+    var edgeScrimA = calcScrimAlpha(edgeLuma, 0.28, 0.50);
+    if (edgeScrimA > 0.01) {
+      var eBandW = Math.max(66 * u, 52 * vU);
+      var eTop = Math.max(0, centerY - vertHalf - 46 * u);
+      var eBot = Math.min(height, centerY + vertHalf + 46 * u);
+      ctx.save();
+      var eGrad = ctx.createLinearGradient(width - eBandW, 0, width, 0);
+      eGrad.addColorStop(0.0, "rgba(8, 12, 20, 0)");
+      eGrad.addColorStop(0.55, rgbaStr(8, 12, 20, edgeScrimA * 0.72));
+      eGrad.addColorStop(1.0, rgbaStr(8, 12, 20, edgeScrimA));
+      ctx.fillStyle = eGrad;
+      ctx.fillRect(width - eBandW, eTop, eBandW, eBot - eTop);
+      ctx.restore();
+    }
+
     if (isArmor) {
       var railTop = centerY - vertHalf - 22 * u;
       var railBot = centerY + vertHalf + 22 * u;
@@ -966,9 +1227,14 @@
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
     ctx.font = vertFont;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-    ctx.shadowBlur = 6 * u;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
+    ctx.shadowBlur = 8 * u;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
+    ctx.lineWidth = 1.5 * u;
+    ctx.strokeText(vertText, 0, 0);
     ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     ctx.fillText(vertText, 0, 0);
     ctx.restore();
@@ -1279,10 +1545,16 @@
     var clsMainTxt = m.clockMainText || m.clockText || "";
     ctx.save();
     ctx.font = m.clockMainFont || m.clockFont || m.bodyFont;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.52)";
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.62)";
+    ctx.shadowBlur = 6.5 * cU;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.42)";
+    ctx.lineWidth = 2.0 * cU;
+    ctx.strokeText(clsMainTxt, m.cardX + m.valX, clsMidY);
     ctx.shadowBlur = 2.8 * cU;
-    ctx.shadowOffsetX = 0.8 * cU;
-    ctx.shadowOffsetY = 1.4 * cU;
+    ctx.shadowOffsetX = 0.7 * cU;
+    ctx.shadowOffsetY = 1.3 * cU;
     ctx.fillStyle = STABILO_BLUE;
     ctx.fillText(clsMainTxt, m.cardX + m.valX, clsMidY);
     var clkW = ctx.measureText(clsMainTxt).width;
@@ -1357,8 +1629,11 @@
         var pR = 8 * cU;
         ctx.save();
         drawRoundedRect(ctx, pX, pY, pW, pH, pR);
-        ctx.fillStyle = CREAM_PILL_BG;
+        ctx.fillStyle = DARK_GLASS_PILL_BG;
         ctx.fill();
+        ctx.strokeStyle = DARK_GLASS_BORDER;
+        ctx.lineWidth = 1.2 * cU;
+        ctx.stroke();
         ctx.restore();
 
         ctx.save();
@@ -1419,7 +1694,7 @@
     var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v57",
+      "v58",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1500,14 +1775,6 @@
         );
       }
 
-      // Lapisan gelap pelindung baca (scrim) agar teks keterangan tetap jelas terbaca
-      var scrimStrength = Math.min(0.68, 0.24 + alpha * 0.40) * panelAlpha;
-      var scrimGrad = octx.createLinearGradient(x, bodyY, x + w, bodyY);
-      scrimGrad.addColorStop(0.0, rgbaStr(24, 4, 9, scrimStrength * 0.92));
-      scrimGrad.addColorStop(0.60, rgbaStr(24, 4, 9, scrimStrength * 0.78));
-      scrimGrad.addColorStop(1.0, rgbaStr(24, 4, 9, scrimStrength * 0.28));
-      octx.fillStyle = scrimGrad;
-      octx.fillRect(x, bodyY, w, bodyInnerH);
     }
 
     // Garis pemisah metalik tipis di bawah header
@@ -1674,9 +1941,16 @@
         octx.restore();
       }
 
-      // Kata kedua: Krem tegas + outline emas menyala berlapis
+      // Kata kedua: Krem tegas + outer shadow gelap tipis (V58 anti silau putih) + outline emas menyala
       var cBX = cStartX + cAW + cGap;
       octx.save();
+      octx.save();
+      octx.lineWidth = 10.6 * cU;
+      octx.strokeStyle = "rgba(15, 23, 42, 0.56)";
+      octx.shadowColor = "rgba(0, 0, 0, 0.74)";
+      octx.shadowBlur = 8 * cU;
+      octx.strokeText(cB, cBX, cCenterY);
+      octx.restore();
       octx.lineWidth = 8.4 * cU;
       octx.strokeStyle = "rgba(69, 26, 3, 0.55)";
       octx.shadowColor = "rgba(250, 204, 21, 0.95)";
@@ -1724,26 +1998,110 @@
     return frameCache;
   }
 
-  function drawArmorCard(ctx, m, meta, logos, tplName) {
+  function drawArmorCard(ctx, m, meta, logos, tplName, sceneLuma) {
     var t = tplName === "armor_clean" ? TEMPLATES.armor_clean : TEMPLATES.armor;
     var cU = m.cU;
-    var layer = getOrBuildArmorStaticLayer(m, logos, tplName, meta.headerTitle);
+    var cut = 24 * cU;
+    var panelAlpha = getPanelAlpha();
+    var hAlpha = getHelmetAlpha();
+    getCustomBg();
+    var activeBgImg = (customBgImg && customBgImg.complete && customBgImg.naturalWidth > 0) ? customBgImg : logos.helmet;
+    var luma = sceneLuma || { hdr: 0.55, grid: [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55] };
+    var gridL = (luma.grid && luma.grid.length === 8) ? luma.grid : [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55];
 
+    // 1) V58 Auto-Scrim HEADER (di bawah layer.canvas agar judul LAPORAN HARIAN tetap utuh & terbaca di jendela putih)
+    var pCoverHdr = 0.85 * panelAlpha;
+    var effHdrLuma = luma.hdr * (1 - pCoverHdr) + 0.08 * pCoverHdr;
+    var hdrScrimA = calcScrimAlpha(effHdrLuma, 0.20, 0.62);
+    if (hdrScrimA > 0.01) {
+      ctx.save();
+      drawChamferRect(ctx, m.cardX + 2.5 * cU, m.cardY + 2.5 * cU, m.cardW - 5 * cU, m.cardH - 5 * cU, cut - 2 * cU);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.rect(m.cardX, m.cardY, m.cardW, m.headerH + 1 * cU);
+      ctx.clip();
+      ctx.fillStyle = rgbaStr(8, 12, 20, hdrScrimA);
+      ctx.fillRect(m.cardX, m.cardY, m.cardW, m.headerH + 1 * cU);
+      ctx.restore();
+    }
+
+    var layer = getOrBuildArmorStaticLayer(m, logos, tplName, meta.headerTitle);
     ctx.drawImage(layer.canvas, m.cardX - layer.pad, m.cardY - layer.pad);
 
+    // 2) V58 Auto-Scrim BODY 2D (grid 4x2 halus, independen dari panelAlpha & berada di ATAS logo/helm putih)
+    var ovStats = (hAlpha > 0.02 && activeBgImg)
+      ? getOverlayGridStats(activeBgImg, m.cardW, m.bodyH, cU)
+      : { luma: [0, 0, 0, 0, 0, 0, 0, 0], cov: [0, 0, 0, 0, 0, 0, 0, 0] };
+    var pCoverBody = 0.88 * panelAlpha;
+    var cellScrims = [];
+    var maxBodyScrim = 0;
+    for (var gi = 0; gi < 8; gi++) {
+      var l1 = gridL[gi] * (1 - pCoverBody) + 0.06 * pCoverBody;
+      var ovCov = ovStats.cov[gi] || 0;
+      var ovL = ovStats.luma[gi] || 0;
+      var effOvA = Math.min(1, hAlpha * ovCov);
+      var l2 = (ovCov > 0.01) ? (l1 * (1 - effOvA) + ovL * effOvA) : l1;
+      var sa = calcScrimAlpha(l2, 0.185, 0.64);
+      cellScrims.push(sa);
+      if (sa > maxBodyScrim) maxBodyScrim = sa;
+    }
+    if (maxBodyScrim > 0.01) {
+      var gctx = getScrimGridCtx(4, 2);
+      if (gctx) {
+        gctx.clearRect(0, 0, 4, 2);
+        for (var gr = 0; gr < 2; gr++) {
+          for (var gc = 0; gc < 4; gc++) {
+            var csa = cellScrims[gr * 4 + gc];
+            gctx.fillStyle = rgbaStr(8, 12, 20, csa);
+            gctx.fillRect(gc, gr, 1, 1);
+          }
+        }
+        ctx.save();
+        drawChamferRect(ctx, m.cardX + 2.5 * cU, m.cardY + 2.5 * cU, m.cardW - 5 * cU, m.cardH - 5 * cU, cut - 2 * cU);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.rect(m.cardX, m.bodyY + 1.5 * cU, m.cardW, m.bodyH);
+        ctx.clip();
+        ctx.imageSmoothingEnabled = true;
+        if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(_scrimGridCanvas, m.cardX, m.bodyY, m.cardW, m.bodyH);
+        ctx.restore();
+      }
+    }
+
+    // 3) V58: Dual-layer Soft Halo + Micro-Stroke super tipis + Tight Shadow (font tetap ramping)
+    var brightBoost = Math.min(1, maxBodyScrim / 0.55);
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.font = m.bodyFont;
     ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
 
-    // V57: Tanpa outline, cukup shadow hitam tipis agar font ramping & bersih
     function drawReadableText(txt, tx, ty, fillColor, isSub) {
+      // Lapis 1: Halo gelap lebar lembut (bantalan baca seperti acuan gambar 2)
       ctx.save();
-      ctx.shadowColor = isSub ? "rgba(0, 0, 0, 0.58)" : "rgba(0, 0, 0, 0.62)";
-      ctx.shadowBlur = (isSub ? 2.6 : 3.2) * cU;
-      ctx.shadowOffsetX = 0.8 * cU;
-      ctx.shadowOffsetY = 1.4 * cU;
+      ctx.shadowColor = rgbaStr(0, 0, 0, 0.50 + 0.24 * brightBoost);
+      ctx.shadowBlur = (isSub ? 9 : 11) * cU;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.fillStyle = fillColor;
+      ctx.fillText(txt, tx, ty);
+      ctx.restore();
+
+      // Lapis 2: Micro-stroke tipis di belakang fill (~0.75-1.0 cU keluar dari tepi huruf)
+      ctx.save();
+      ctx.strokeStyle = rgbaStr(2, 6, 23, 0.30 + 0.30 * brightBoost);
+      ctx.lineWidth = (isSub ? 1.5 : 2.05) * cU;
+      ctx.strokeText(txt, tx, ty);
+      ctx.restore();
+
+      // Lapis 3: Tight shadow + isi warna tajam
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+      ctx.shadowBlur = 2.8 * cU;
+      ctx.shadowOffsetX = 0.7 * cU;
+      ctx.shadowOffsetY = 1.3 * cU;
       ctx.fillStyle = fillColor;
       ctx.fillText(txt, tx, ty);
       ctx.restore();
@@ -1772,6 +2130,19 @@
       var dLineH = m.dateLineH || (48 * cU);
       var dateBlockH = dateLines.length * dLineH;
       var divHalf = Math.min(m.clockRowH * 0.45, Math.max(mainSz * 0.39, dateBlockH * 0.46));
+
+      // V58: Penyangga gelap tipis agar pembatas vertikal biru neon tetap terlihat di jendela putih
+      ctx.save();
+      ctx.strokeStyle = rgbaStr(2, 6, 23, 0.44 + 0.16 * brightBoost);
+      ctx.lineWidth = divW + 3.2 * cU;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
+      ctx.shadowBlur = 6 * cU;
+      ctx.beginPath();
+      ctx.moveTo(divX, clockMidY - divHalf);
+      ctx.lineTo(divX, clockMidY + divHalf);
+      ctx.stroke();
+      ctx.restore();
 
       // Pembatas vertikal biru neon transparan (serasi dengan aksen garis kanan tanggal)
       ctx.save();
@@ -1835,8 +2206,11 @@
         var pR = 8 * cU;
         ctx.save();
         drawRoundedRect(ctx, pX, pY, pW, pH, pR);
-        ctx.fillStyle = CREAM_PILL_BG;
+        ctx.fillStyle = DARK_GLASS_PILL_BG;
         ctx.fill();
+        ctx.strokeStyle = DARK_GLASS_BORDER;
+        ctx.lineWidth = 1.2 * cU;
+        ctx.stroke();
         ctx.restore();
       }
       for (var i = 0; i < ar.lines.length; i++) {
@@ -1915,13 +2289,15 @@
       coordsText: (meta.coordsText != null && String(meta.coordsText).trim()) ? String(meta.coordsText).trim() : getCustomCoords(),
     };
 
-    drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName);
-
     var metrics = computeCardMetrics(ctx, width, height, u, resolvedMeta, tplName);
+    var sceneLuma = getSceneLuma(ctx, width, height, metrics);
+
+    drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName, sceneLuma);
+
     if (isArmorTemplate(tplName)) {
-      drawArmorCard(ctx, metrics, resolvedMeta, logos, tplName);
+      drawArmorCard(ctx, metrics, resolvedMeta, logos, tplName, sceneLuma);
     } else {
-      drawClassicCard(ctx, metrics, resolvedMeta, logos);
+      drawClassicCard(ctx, metrics, resolvedMeta, logos, sceneLuma);
     }
   }
 

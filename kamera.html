@@ -11,28 +11,28 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
   <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
   <link rel="manifest" href="./manifest.json?v=20261221-4" />
-  <link rel="stylesheet" href="./kamera.css?v=20261225-57" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Medium.woff2?v=20261225-57" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-57" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Bold.woff2?v=20261225-57" />
+  <link rel="stylesheet" href="./kamera.css?v=20261225-58" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Medium.woff2?v=20261225-58" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Bold.woff2?v=20261225-58" />
   <style id="wdh-wm-fonts">
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-Medium.woff2?v=20261225-57") format("woff2");
+      src: url("./NotoSansExtraCondensed-Medium.woff2?v=20261225-58") format("woff2");
       font-weight: 500;
       font-style: normal;
       font-display: block;
     }
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-57") format("woff2");
+      src: url("./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58") format("woff2");
       font-weight: 600;
       font-style: normal;
       font-display: block;
     }
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-Bold.woff2?v=20261225-57") format("woff2");
+      src: url("./NotoSansExtraCondensed-Bold.woff2?v=20261225-58") format("woff2");
       font-weight: 700;
       font-style: normal;
       font-display: block;
@@ -432,6 +432,7 @@
         <div class="wm-settings-box">
           <label class="field-label" for="wmTemplateSelect" style="margin-top:0;">Template Watermark</label>
           <select id="wmTemplateSelect" class="field-input">
+            <option value="armor_clean">Armor Polos (Header Editable)</option>
             <option value="armor">Baru — Armor Futuristik (Emas–Maroon–Cyan)</option>
             <option value="classic">Lama — Soft Maroon–Biru Muda</option>
           </select>
@@ -439,10 +440,16 @@
           <div id="wmArmorControls">
             <div class="wm-range-head">
               <label for="wmHelmetAlphaRange">Transparansi Kepala Iron Man</label>
-              <strong id="wmHelmetAlphaVal">28%</strong>
+              <strong id="wmHelmetAlphaVal">75%</strong>
             </div>
-            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="0.60" step="0.02" value="0.28" />
-            <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo.</p>
+            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="75" />
+
+            <div class="wm-range-head" style="margin-top:8px;">
+              <label for="wmPanelAlphaRange">Transparansi Latar Kartu</label>
+              <strong id="wmPanelAlphaVal">28%</strong>
+            </div>
+            <input type="range" id="wmPanelAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="28" />
+            <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo. Teks tetap terbaca di latar putih berkat Auto-Scrim V58.</p>
           </div>
 
           <div class="wm-range-head">
@@ -497,7 +504,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Opsional: letakkan firebase-config.js (salin dari app.js web induk) agar config terpusat -->
-  <script src="./firebase-config.js?v=20261225-57"></script>
+  <script src="./firebase-config.js?v=20261225-58"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
     <!-- Overlay loading lingkaran berputar saat Kirim Laporan / Simpan HP (V41) -->
@@ -509,8 +516,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261225-57"></script>
-  <script src="./kamera.js?v=20261225-57"></script>
+  <script src="./watermark.js?v=20261225-58"></script>
+  <script src="./kamera.js?v=20261225-58"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

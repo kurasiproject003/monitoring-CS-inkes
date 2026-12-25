@@ -176,6 +176,15 @@ let unsubMyRep = null;
 let unsubSpvUsers = null;
 let unsubSpvAtt = null;
 let unsubSpvRep = null;
+let unsubSettingsGeneral = null;
+
+// State Informasi Personil, Himbauan & Panduan Kerja (V61)
+let activeInfoTab = "personil";
+let infoBoardLoadedFromServer = false;
+let infoBoardState = null;
+let expandedGuideIds = {};
+let infoEditorCtx = null; // { mode: "personil"|"himbauan"|"panduan", id: string|null }
+let infoBoardUiBound = false;
 
 // =========================================================================
 // 3. UTILITAS TANGGAL, JAM, SUARA & IKON NOTIFIKASI PROPORSIONAL
@@ -206,15 +215,6 @@ function openQuickPhotoReportApp() {
   window.location.href = targetUrl;
 }
 
-const btnQuickOpenPhotoReport = document.getElementById("btnQuickOpenPhotoReport");
-if (btnQuickOpenPhotoReport) {
-  btnQuickOpenPhotoReport.addEventListener("click", openQuickPhotoReportApp);
-}
-
-const btnOpenVideoCamFromForm = document.getElementById("btnOpenVideoCamFromForm");
-if (btnOpenVideoCamFromForm) {
-  btnOpenVideoCamFromForm.addEventListener("click", openVideoCameraApp);
-}
 
 function loadImageElement(src) {
   return new Promise((resolve, reject) => {
@@ -935,6 +935,7 @@ document.getElementById("btnLogout").addEventListener("click", () => {
   if (unsubSpvUsers) unsubSpvUsers();
   if (unsubSpvAtt) unsubSpvAtt();
   if (unsubSpvRep) unsubSpvRep();
+  if (unsubSettingsGeneral) { unsubSettingsGeneral(); unsubSettingsGeneral = null; }
   signOut(auth);
 });
 
@@ -944,6 +945,9 @@ onAuthStateChanged(auth, async (user) => {
     currentProfile = null;
     isSpvUser = false;
     isLeaderUser = false;
+    if (unsubSettingsGeneral) { unsubSettingsGeneral(); unsubSettingsGeneral = null; }
+    infoBoardLoadedFromServer = false;
+    infoBoardState = null;
     try {
       localStorage.removeItem("wdh_user_role");
       sessionStorage.removeItem("wdh_user_role");
@@ -995,6 +999,10 @@ async function loadSystemConfig() {
       if (data.driveFolderUrl !== undefined) systemConfig.driveFolderUrl = data.driveFolderUrl;
       if (Array.isArray(data.spvEmails) && data.spvEmails.length) {
         systemConfig.spvEmails = sanitizeSpvEmails(data.spvEmails);
+      }
+      if (data.infoBoard && typeof data.infoBoard === "object") {
+        infoBoardState = normalizeInfoBoard(data.infoBoard);
+        infoBoardLoadedFromServer = true;
       }
     }
   } catch (err) {
@@ -1195,6 +1203,9 @@ function applyRoleAccess() {
     document.getElementById("cfgSpvEmails").value = "";
 
     switchActiveView("viewKerja");
+  }
+  if (typeof renderInfoBoard === "function") {
+    renderInfoBoard();
   }
 }
 
@@ -1460,13 +1471,8 @@ function initWorkspace() {
   const todayKey = getTodayKey();
   document.getElementById("todayDateLabel").textContent = formatIndoDateFull(todayKey);
 
-  const select = document.getElementById("reportSessionSelect");
   if (!workspaceInitialized) {
-    select.innerHTML = WORKDAY_SESSIONS.map(
-      (s) => `<option value="${s.id}">${escapeHtml(s.label)}</option>`
-    ).join("");
-    select.addEventListener("change", () => renderSessionChecklist(select.value));
-
+    initInfoBoardControls();
     updateLiveClockAndReminder(true);
     setInterval(() => updateLiveClockAndReminder(false), 30000);
     workspaceInitialized = true;
@@ -1474,6 +1480,8 @@ function initWorkspace() {
     updateLiveClockAndReminder(true);
   }
 
+  listenSettingsGeneral();
+  renderInfoBoard();
   listenTodayAttendance();
   listenMyTodayReports();
 
@@ -1501,14 +1509,12 @@ function updateLiveClockAndReminder(isInitial) {
   const activeSlot = getCurrentActiveSession(now);
   const titleEl = document.getElementById("activeSessionTitle");
   const descEl = document.getElementById("activeSessionDesc");
-  const select = document.getElementById("reportSessionSelect");
 
   if (activeSlot) {
     titleEl.textContent = activeSlot.label;
     descEl.textContent = "Tugas utama: " + activeSlot.tasks.slice(0, 3).join(" • ") + "...";
-    if (isInitial && select) {
-      select.value = activeSlot.id;
-      renderSessionChecklist(activeSlot.id);
+    if (isInitial) {
+      expandedGuideIds[`guide-${activeSlot.id}`] = true;
     }
     if (lastNotifiedSlotId !== activeSlot.id) {
       lastNotifiedSlotId = activeSlot.id;
@@ -1520,25 +1526,7 @@ function updateLiveClockAndReminder(isInitial) {
   } else {
     titleEl.textContent = "Di Luar Jam Sesi Utama — Standby & Kontrol Area";
     descEl.textContent = "Pastikan area koridor, toilet, lift, dan kelas dalam kondisi bersih serta terkendali.";
-    if (isInitial && select) {
-      renderSessionChecklist(select.value);
-    }
   }
-}
-
-function renderSessionChecklist(sessionId) {
-  const slot = WORKDAY_SESSIONS.find((s) => s.id === sessionId) || WORKDAY_SESSIONS[0];
-  const box = document.getElementById("sessionChecklistBox");
-  box.innerHTML = slot.tasks
-    .map(
-      (task, idx) => `
-      <label class="check-item">
-        <input type="checkbox" value="${escapeHtml(task)}" ${idx === 0 ? "checked" : ""} />
-        <span>${escapeHtml(task)}</span>
-      </label>
-    `
-    )
-    .join("");
 }
 
 (function initNotifDropdown() {
@@ -1753,171 +1741,6 @@ document.getElementById("btnClockIn").addEventListener("click", async () => {
 // =========================================================================
 // 7. KOMPRESI FOTO (WATERMARK CS-INKES WDH + KODE KEASLIAN), ZIP & DRIVE
 // =========================================================================
-document.getElementById("btnPickReportPhoto").addEventListener("click", () => {
-  document.getElementById("reportPhotoInput").click();
-});
-
-async function registerPhotoVerificationApp(meta) {
-  if (!meta || !meta.verifyCode || !currentUser) return;
-  try {
-    await setDoc(
-      doc(db, "photo_verifications", meta.verifyCode),
-      {
-        code: meta.verifyCode,
-        uid: currentUser.uid,
-        personName: meta.personil || currentProfile?.name || "Personil CS",
-        dateKey: meta.dateKey || getTodayKey(new Date()),
-        timeStr: meta.timeStr || formatTimeWIB(new Date()),
-        waktuLabel: meta.waktu || "",
-        area: meta.area || "-",
-        status: "captured",
-        driveUrl: "",
-        photoUrl: "",
-        sessionLabel: "",
-        note: "",
-        capturedAt: serverTimestamp()
-      },
-      { merge: true }
-    );
-  } catch (err) {
-    console.warn("Gagal mencatat kode keaslian otomatis:", err);
-  }
-}
-
-async function removePhotoVerificationApp(code) {
-  if (!code || !currentUser) return;
-  try {
-    await deleteDoc(doc(db, "photo_verifications", code));
-  } catch (_) {}
-}
-
-document.getElementById("reportPhotoInput").addEventListener("change", async (e) => {
-  const files = Array.from(e.target.files || []);
-  if (!files.length) return;
-
-  const previewList = document.getElementById("reportMultiPreviewList");
-  const previewWrap = document.getElementById("reportPhotoPreviewWrap");
-  const nameLabel = document.getElementById("reportPhotoName");
-
-  const zipFiles = files.filter(
-    (f) => f.name.toLowerCase().endsWith(".zip") || f.type.includes("zip")
-  );
-  const imageFiles = files.filter((f) => f.type.startsWith("image/"));
-
-  if (zipFiles.length > 0) {
-    const zf = zipFiles[0];
-    if (zf.size > 25 * 1024 * 1024) {
-      alert("Ukuran file ZIP maksimal 25 MB agar unggahan ke Google Drive tidak gagal.");
-      e.target.value = "";
-      return;
-    }
-    nameLabel.textContent = `Membaca file ZIP: ${zf.name}...`;
-    const zipDataUrl = await readFileAsDataUrl(zf);
-    pendingReportAttachments = [
-      { kind: "zip", name: zf.name, mimeType: "application/zip", dataUrl: zipDataUrl }
-    ];
-    nameLabel.textContent = `1 File ZIP: ${zf.name} (${(zf.size / (1024 * 1024)).toFixed(2)} MB)`;
-    previewList.innerHTML = `<div class="badge-teal">📦 ${escapeHtml(zf.name)}</div>`;
-    previewWrap.classList.remove("hidden");
-    return;
-  }
-
-  if (!imageFiles.length) {
-    alert("Pilih minimal satu file gambar atau satu file .zip.");
-    return;
-  }
-
-  nameLabel.textContent = `Mengompresi ${imageFiles.length} foto...`;
-  const now = new Date();
-  const areaInputVal = (document.getElementById("reportAreaInput")?.value || "").trim();
-  const areaLabel = areaInputVal || currentProfile.zone || "Area Umum";
-  const waktuLabel = formatTimemarkDateTime(now);
-
-  const processed = [];
-  for (const file of imageFiles) {
-    const authCode = generatePhotoAuthCode(now);
-    const timemarkMeta = {
-      waktu: waktuLabel,
-      personil: currentProfile.name,
-      area: areaLabel,
-      alamat: CAMPUS_ADDRESS,
-      verifyCode: authCode
-    };
-    const compressedUrl = await compressImage(file, 1080, 0.78, timemarkMeta);
-    await registerPhotoVerificationApp({
-      ...timemarkMeta,
-      dateKey: getTodayKey(now),
-      timeStr: formatTimeWIB(now)
-    });
-    processed.push({
-      kind: "image",
-      name: file.name,
-      mimeType: "image/jpeg",
-      dataUrl: compressedUrl,
-      verifyCode: authCode
-    });
-  }
-
-  pendingReportAttachments = processed;
-  nameLabel.textContent = `${processed.length} foto siap dikirim (Kode Asli terpasang)`;
-  const waShareBtnHtml = `
-    <div style="width:100%; margin-top:8px;">
-      <button
-        type="button"
-        id="btnSharePendingReportWa"
-        style="padding:8px 12px; border-radius:9px; border:1px solid #16a34a; background:#f0fdf4; color:#15803d; font-weight:700; font-size:12.5px; cursor:pointer;"
-      >
-        📤 Bagikan ${processed.length > 1 ? `Semua Foto (${processed.length})` : "Foto"} ke WhatsApp
-      </button>
-    </div>
-  `;
-
-  previewList.innerHTML =
-    processed
-      .map(
-        (p) => `
-      <div style="display:flex; flex-direction:column; align-items:center; gap:3px;">
-        <img
-          src="${escapeHtml(p.dataUrl)}"
-          alt="${escapeHtml(p.name)}"
-          style="width:104px; height:76px; object-fit:cover; border-radius:8px; border:1px solid #cbd5e1;"
-        />
-        <span style="font-size:10px; font-weight:700; color:#0f766e; font-family:monospace;">${escapeHtml(p.verifyCode)}</span>
-      </div>
-    `
-      )
-      .join("") + waShareBtnHtml;
-  previewWrap.classList.remove("hidden");
-
-  const sharePendingBtn = document.getElementById("btnSharePendingReportWa");
-  if (sharePendingBtn) {
-    sharePendingBtn.addEventListener("click", (ev) => {
-      shareMultipleImagesToWaApp(
-        pendingReportAttachments,
-        {
-          personName: currentProfile?.name,
-          area: (document.getElementById("reportAreaInput")?.value || "").trim() || currentProfile?.zone,
-          timeStr: formatTimeWIB(new Date())
-        },
-        ev.currentTarget
-      );
-    });
-  }
-});
-
-document.getElementById("btnClearReportPhoto").addEventListener("click", () => {
-  if (Array.isArray(pendingReportAttachments) && pendingReportAttachments.length) {
-    pendingReportAttachments.forEach((att) => {
-      if (att && att.verifyCode) removePhotoVerificationApp(att.verifyCode);
-    });
-  }
-  pendingReportAttachments = [];
-  document.getElementById("reportPhotoInput").value = "";
-  document.getElementById("reportPhotoName").textContent = "Belum ada file dipilih";
-  document.getElementById("reportMultiPreviewList").innerHTML = "";
-  document.getElementById("reportPhotoPreviewWrap").classList.add("hidden");
-});
-
 function drawRoundRectPath(ctx, x, y, w, h, r) {
   const rad = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
@@ -2294,156 +2117,684 @@ function compressImage(file, maxWidth, quality, timemarkMeta) {
   });
 }
 
-document.getElementById("btnSubmitReport").addEventListener("click", async () => {
-  const feedback = document.getElementById("submitProgressText");
-  const btn = document.getElementById("btnSubmitReport");
+// =========================================================================
+// 7B. INFO PERSONIL, HIMBAUAN & PANDUAN KERJA (V61 — settings/general.infoBoard)
+// =========================================================================
+function buildDefaultInfoBoard() {
+  const workdayGuides = WORKDAY_SESSIONS.map((s) => ({
+    id: `guide-${s.id}`,
+    title: s.label,
+    category: s.startMin >= 0 ? "Jadwal Rutin" : "Kondisi Khusus",
+    sessionId: s.id,
+    steps: [...s.tasks]
+  }));
 
-  const sessionId = document.getElementById("reportSessionSelect").value;
-  const sessionObj = WORKDAY_SESSIONS.find((s) => s.id === sessionId) || WORKDAY_SESSIONS[0];
-  const area = document.getElementById("reportAreaInput").value.trim();
-  const note = document.getElementById("reportNoteInput").value.trim();
-  const checkedTasks = Array.from(
-    document.querySelectorAll("#sessionChecklistBox input[type='checkbox']:checked")
-  ).map((el) => el.value);
+  workdayGuides.push({
+    id: "guide-pelaporan",
+    title: "Alur Pelaporan Bukti Foto, Video & Lokasi Kampus",
+    category: "SOP Pelaporan",
+    sessionId: "",
+    steps: [
+      "Gunakan menu Foto / Kirim Laporan di drawer untuk mengirim bukti utama (live watermark & kode keaslian otomatis).",
+      "Gunakan menu Rekam Video Laporan bila memerlukan dokumentasi video sebagai pelengkap.",
+      "Pastikan selalu melakukan Absen Masuk di Dasbor sebelum memulai operasional.",
+      `Alamat resmi kampus: ${CAMPUS_ADDRESS}`
+    ]
+  });
 
-  if (!area) {
-    alert("Isi terlebih dahulu lokasi / lantai pekerjaan (misalnya: Koridor Lt.3 atau Toilet Lt.8).");
-    return;
+  return {
+    personnel: [],
+    announcements: [
+      {
+        id: "ann-default-bukti",
+        title: "Prioritas Bukti Foto & Video Laporan",
+        priority: "penting",
+        dateLabel: "Bawaan Sistem",
+        content:
+          "Gunakan menu Foto / Kirim Laporan di menu navigasi sebagai bukti utama pekerjaan lapangan (watermark & kode keaslian otomatis tersimpan ke Drive). Rekam Video Laporan digunakan sebagai pelengkap saat dibutuhkan.",
+        pinned: true
+      },
+      {
+        id: "ann-default-opening",
+        title: "Disiplin Absen Masuk & Kontrol Operasional",
+        priority: "pengingat",
+        dateLabel: "Bawaan Sistem",
+        content:
+          "Lakukan Absen Masuk di Dasbor setiap awal kerja. Pastikan pembukaan kampus mulai pukul 06:00 WIB, pengecekan lampu koridor, AC kelas, kondisi lift, dan pompa air limbah B2 berjalan tertib.",
+        pinned: false
+      },
+      {
+        id: "ann-default-sarpras",
+        title: "Pelaporan Temuan Kerusakan Sarpras & K3",
+        priority: "info",
+        dateLabel: "Bawaan Sistem",
+        content:
+          "Jika menemukan kebocoran, lampu/AC bermasalah, gangguan lift, atau lantai licin, segera amankan area lalu dokumentasikan melalui foto/video dengan keterangan lokasi lantai yang jelas.",
+        pinned: false
+      }
+    ],
+    guides: workdayGuides,
+    updatedAt: "",
+    updatedBy: ""
+  };
+}
+
+function normalizeInfoBoard(raw) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const personnel = Array.isArray(src.personnel)
+    ? src.personnel
+        .filter((p) => p && typeof p === "object" && String(p.name || "").trim())
+        .map((p, idx) => ({
+          id: String(p.id || `p_${idx}`),
+          name: String(p.name || "").trim(),
+          role: String(p.role || "Personil CS").trim(),
+          shift: String(p.shift || "-").trim(),
+          zone: String(p.zone || "-").trim(),
+          whatsapp: String(p.whatsapp || "").trim(),
+          note: String(p.note || "").trim()
+        }))
+    : [];
+
+  const announcements = Array.isArray(src.announcements)
+    ? src.announcements
+        .filter((a) => a && typeof a === "object" && String(a.title || "").trim())
+        .map((a, idx) => ({
+          id: String(a.id || `a_${idx}`),
+          title: String(a.title || "").trim(),
+          priority: ["penting", "pengingat", "info"].includes(a.priority) ? a.priority : "info",
+          dateLabel: String(a.dateLabel || "").trim(),
+          content: String(a.content || "").trim(),
+          pinned: Boolean(a.pinned)
+        }))
+    : [];
+
+  const guides = Array.isArray(src.guides)
+    ? src.guides
+        .filter((g) => g && typeof g === "object" && String(g.title || "").trim())
+        .map((g, idx) => ({
+          id: String(g.id || `g_${idx}`),
+          title: String(g.title || "").trim(),
+          category: String(g.category || "Panduan Kerja").trim(),
+          sessionId: String(g.sessionId || "").trim(),
+          steps: Array.isArray(g.steps)
+            ? g.steps.map((st) => String(st || "").trim()).filter(Boolean)
+            : String(g.steps || "")
+                .split(/\n+/)
+                .map((st) => st.trim())
+                .filter(Boolean)
+        }))
+    : [];
+
+  return {
+    personnel,
+    announcements,
+    guides,
+    updatedAt: String(src.updatedAt || "").trim(),
+    updatedBy: String(src.updatedBy || "").trim()
+  };
+}
+
+function getCurrentInfoBoard() {
+  if (infoBoardLoadedFromServer && infoBoardState) {
+    return infoBoardState;
   }
-  if (!pendingReportAttachments.length) {
-    alert("Silakan pilih minimal satu foto bukti atau file .zip terlebih dahulu.");
-    return;
+  return buildDefaultInfoBoard();
+}
+
+function cloneBoardForEdit() {
+  const cur = getCurrentInfoBoard();
+  return {
+    personnel: cur.personnel.map((p) => ({ ...p })),
+    announcements: cur.announcements.map((a) => ({ ...a })),
+    guides: cur.guides.map((g) => ({ ...g, steps: [...g.steps] })),
+    updatedAt: cur.updatedAt,
+    updatedBy: cur.updatedBy
+  };
+}
+
+function listenSettingsGeneral() {
+  if (unsubSettingsGeneral) {
+    unsubSettingsGeneral();
+    unsubSettingsGeneral = null;
+  }
+  unsubSettingsGeneral = onSnapshot(
+    doc(db, "settings", "general"),
+    (snap) => {
+      if (!snap.exists()) return;
+      const data = snap.data() || {};
+      if (data.gasUrl) systemConfig.gasUrl = data.gasUrl;
+      if (data.driveFolderUrl !== undefined) systemConfig.driveFolderUrl = data.driveFolderUrl;
+      if (Array.isArray(data.spvEmails) && data.spvEmails.length) {
+        systemConfig.spvEmails = sanitizeSpvEmails(data.spvEmails);
+      }
+      if (data.infoBoard && typeof data.infoBoard === "object") {
+        infoBoardState = normalizeInfoBoard(data.infoBoard);
+        infoBoardLoadedFromServer = true;
+      }
+      renderInfoBoard();
+    },
+    (err) => {
+      console.warn("Gagal sinkronisasi real-time settings/general:", err);
+    }
+  );
+}
+
+async function saveInfoBoardToFirestore(nextBoard) {
+  if (!isSpvUser) {
+    throw new Error("Hanya akun SPV yang dapat mengubah informasi ini.");
+  }
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const yyyy = now.getFullYear();
+  const payload = {
+    personnel: nextBoard.personnel,
+    announcements: nextBoard.announcements,
+    guides: nextBoard.guides,
+    updatedAt: `${dd}-${mm}-${yyyy} ${formatTimeWIB(now)} WIB`,
+    updatedBy: currentProfile?.name || "SPV"
+  };
+
+  await setDoc(doc(db, "settings", "general"), { infoBoard: payload }, { merge: true });
+  infoBoardState = normalizeInfoBoard(payload);
+  infoBoardLoadedFromServer = true;
+  renderInfoBoard();
+}
+
+function setActiveInfoTab(tabKey) {
+  activeInfoTab = ["personil", "himbauan", "panduan"].includes(tabKey) ? tabKey : "personil";
+  const tabMap = {
+    personil: { btn: "infoTabPersonil", pane: "infoPanePersonil" },
+    himbauan: { btn: "infoTabHimbauan", pane: "infoPaneHimbauan" },
+    panduan: { btn: "infoTabPanduan", pane: "infoPanePanduan" }
+  };
+  Object.entries(tabMap).forEach(([key, ids]) => {
+    const isAct = key === activeInfoTab;
+    const b = document.getElementById(ids.btn);
+    const p = document.getElementById(ids.pane);
+    if (b) {
+      b.classList.toggle("active", isAct);
+      b.setAttribute("aria-selected", String(isAct));
+    }
+    if (p) {
+      p.classList.toggle("hidden", !isAct);
+    }
+  });
+}
+
+function formatWaLink(rawPhone, name) {
+  const digits = String(rawPhone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  const phone = digits.startsWith("0") ? "62" + digits.slice(1) : digits;
+  const msg = encodeURIComponent(`Halo ${name || "rekan"}, koordinasi tugas CS In-House InKes WDH.`);
+  return `https://wa.me/${phone}?text=${msg}`;
+}
+
+function renderInfoBoard() {
+  const metaEl = document.getElementById("infoBoardUpdatedMeta");
+  const selfEl = document.getElementById("infoSelfSummary");
+  const pList = document.getElementById("infoPersonilList");
+  const hList = document.getElementById("infoHimbauanList");
+  const gList = document.getElementById("infoPanduanList");
+  if (!pList || !hList || !gList) return;
+
+  const board = getCurrentInfoBoard();
+  const canEdit = Boolean(isSpvUser);
+
+  ["infoPersonilToolbar", "infoHimbauanToolbar", "infoPanduanToolbar"].forEach((tid) => {
+    const tb = document.getElementById(tid);
+    if (tb) tb.classList.toggle("hidden", !canEdit);
+  });
+
+  if (metaEl) {
+    metaEl.textContent =
+      infoBoardLoadedFromServer && board.updatedAt
+        ? `Diperbarui: ${board.updatedAt}${board.updatedBy ? ` oleh ${board.updatedBy}` : ""}`
+        : "Menampilkan data awal sistem — SPV dapat mengedit langsung dari halaman ini.";
   }
 
-  btn.disabled = true;
-  feedback.style.color = "#0f766e";
-  feedback.textContent = "⏳ Mengunggah file & menyimpan laporan...";
+  // Update tab label counts concisely (plain text)
+  const tabH = document.getElementById("infoTabHimbauan");
+  if (tabH) tabH.textContent = `Himbauan (${board.announcements.length})`;
+  const tabP = document.getElementById("infoTabPersonil");
+  if (tabP) tabP.textContent = board.personnel.length ? `Info Personil (${board.personnel.length})` : "Info Personil";
+  const tabG = document.getElementById("infoTabPanduan");
+  if (tabG) tabG.textContent = `Panduan Kerja (${board.guides.length})`;
+
+  // Self summary line
+  if (selfEl && currentProfile) {
+    const roleText = isSpvUser ? "SPV" : isLeaderUser ? "Leader CS" : "Personil CS";
+    selfEl.innerHTML = `
+      <div>
+        <strong>${escapeHtml(currentProfile.name)}</strong> (${escapeHtml(roleText)}) • ${escapeHtml(currentProfile.shift || "-")} • ${escapeHtml(currentProfile.zone || "-")}
+      </div>
+      <button type="button" id="btnInfoEditSelfProfile" class="info-text-btn">Edit Profil</button>
+    `;
+    document.getElementById("btnInfoEditSelfProfile")?.addEventListener("click", openProfileModal);
+  }
+
+  // 1. Render Informasi Personil
+  if (!board.personnel.length) {
+    pList.innerHTML = canEdit
+      ? `<div class="info-empty">Belum ada daftar personil yang dipublikasikan. Klik <strong>+ Tambah Personil</strong> atau <strong>↺ Tarik dari Akun Login</strong> di atas untuk mengisi daftar tim agar bisa dilihat semua personil.</div>`
+      : `<div class="info-empty">Daftar informasi personil belum dipublikasikan oleh SPV.</div>`;
+  } else {
+    pList.innerHTML = board.personnel
+      .map((p) => {
+        const waUrl = formatWaLink(p.whatsapp, p.name);
+        const waHtml = waUrl
+          ? `<a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="info-text-btn wa">Chat WA (${escapeHtml(p.whatsapp)})</a>`
+          : "";
+        const spvActions = canEdit
+          ? `<button type="button" class="info-text-btn secondary" data-info-action="edit" data-mode="personil" data-id="${escapeHtml(p.id)}">Edit</button>
+             <button type="button" class="info-text-btn danger" data-info-action="delete" data-mode="personil" data-id="${escapeHtml(p.id)}">Hapus</button>`
+          : "";
+        return `
+          <div class="info-row">
+            <div class="info-row-head">
+              <span class="info-row-title">${escapeHtml(p.name)}</span>
+              <span class="info-role-plain">${escapeHtml(p.role || "Personil CS")}</span>
+            </div>
+            <div class="info-row-sub">${escapeHtml(p.shift || "-")} • Area: ${escapeHtml(p.zone || "-")}</div>
+            ${p.note ? `<div class="info-row-body">${escapeHtml(p.note)}</div>` : ""}
+            ${waHtml || spvActions ? `<div class="info-row-actions">${waHtml}${spvActions}</div>` : ""}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // 2. Render Himbauan
+  if (!board.announcements.length) {
+    hList.innerHTML = `<div class="info-empty">Belum ada himbauan aktif saat ini.</div>`;
+  } else {
+    const prioRank = { penting: 0, pengingat: 1, info: 2 };
+    const prioLabel = { penting: "PENTING", pengingat: "PENGINGAT", info: "INFO" };
+    const sorted = [...board.announcements].sort((a, b) => {
+      if (Boolean(b.pinned) !== Boolean(a.pinned)) return b.pinned ? 1 : -1;
+      return (prioRank[a.priority] ?? 2) - (prioRank[b.priority] ?? 2);
+    });
+    hList.innerHTML = sorted
+      .map((a) => {
+        const spvActions = canEdit
+          ? `<div class="info-row-actions">
+               <button type="button" class="info-text-btn secondary" data-info-action="edit" data-mode="himbauan" data-id="${escapeHtml(a.id)}">Edit</button>
+               <button type="button" class="info-text-btn danger" data-info-action="delete" data-mode="himbauan" data-id="${escapeHtml(a.id)}">Hapus</button>
+             </div>`
+          : "";
+        return `
+          <div class="info-row">
+            <div class="info-row-head">
+              <span class="info-priority-plain ${escapeHtml(a.priority)}">${a.pinned ? "📌 " : ""}${escapeHtml(prioLabel[a.priority] || "INFO")}</span>
+              ${a.dateLabel ? `<span class="info-row-sub">${escapeHtml(a.dateLabel)}</span>` : ""}
+            </div>
+            <div class="info-row-title">${escapeHtml(a.title)}</div>
+            <div class="info-row-body">${escapeHtml(a.content)}</div>
+            ${spvActions}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  // 3. Render Panduan Kerja (collapsible mobile-friendly accordion)
+  if (!board.guides.length) {
+    gList.innerHTML = `<div class="info-empty">Belum ada panduan kerja yang ditambahkan.</div>`;
+  } else {
+    const activeSlot = getCurrentActiveSession(new Date());
+    const hasAnyExpanded = board.guides.some((g) => expandedGuideIds[g.id]);
+    if (!hasAnyExpanded && board.guides.length > 0) {
+      const matchActive = activeSlot ? board.guides.find((g) => g.sessionId === activeSlot.id) : null;
+      expandedGuideIds[(matchActive || board.guides[0]).id] = true;
+    }
+
+    gList.innerHTML = board.guides
+      .map((g) => {
+        const isOpen = Boolean(expandedGuideIds[g.id]);
+        const isActiveNow = activeSlot && g.sessionId && g.sessionId === activeSlot.id;
+        const stepsHtml = g.steps.length
+          ? `<ol class="info-guide-steps">${g.steps.map((st) => `<li>${escapeHtml(st)}</li>`).join("")}</ol>`
+          : `<div class="info-row-sub">Belum ada rincian langkah.</div>`;
+        const spvActions = canEdit
+          ? `<div class="info-row-actions">
+               <button type="button" class="info-text-btn secondary" data-info-action="edit" data-mode="panduan" data-id="${escapeHtml(g.id)}">Edit</button>
+               <button type="button" class="info-text-btn danger" data-info-action="delete" data-mode="panduan" data-id="${escapeHtml(g.id)}">Hapus</button>
+             </div>`
+          : "";
+        return `
+          <div class="info-row">
+            <button type="button" class="info-accordion-btn" data-guide-toggle="${escapeHtml(g.id)}" aria-expanded="${String(isOpen)}">
+              <div>
+                <div class="info-row-title">${escapeHtml(g.title)}${isActiveNow ? `<span class="info-active-tag">• Aktif sekarang</span>` : ""}</div>
+                <div class="info-row-sub">${escapeHtml(g.category || "Panduan Kerja")} • ${g.steps.length} poin</div>
+              </div>
+              <span class="info-accordion-chevron" aria-hidden="true">${isOpen ? "▴" : "▾"}</span>
+            </button>
+            <div class="${isOpen ? "" : "hidden"}">
+              ${stepsHtml}
+              ${spvActions}
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+}
+
+function openInfoEditorModal(mode, itemId = null) {
+  if (!isSpvUser) return;
+  const modal = document.getElementById("infoBoardEditorModal");
+  const titleEl = document.getElementById("infoEditorTitle");
+  const bodyEl = document.getElementById("infoEditorBody");
+  const fbEl = document.getElementById("infoEditorFeedback");
+  if (!modal || !titleEl || !bodyEl) return;
+
+  infoEditorCtx = { mode, id: itemId };
+  if (fbEl) {
+    fbEl.textContent = "";
+    fbEl.style.color = "";
+  }
+
+  const board = getCurrentInfoBoard();
+
+  if (mode === "personil") {
+    const existing = itemId ? board.personnel.find((p) => p.id === itemId) : null;
+    titleEl.textContent = existing ? "Edit Informasi Personil" : "Tambah Informasi Personil";
+    bodyEl.innerHTML = `
+      <div class="form-group">
+        <label for="ieName">Nama Personil</label>
+        <input type="text" id="ieName" value="${escapeHtml(existing?.name || "")}" placeholder="Nama lengkap / panggilan kerja" />
+      </div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label for="ieRole">Peran / Jabatan</label>
+          <input type="text" id="ieRole" value="${escapeHtml(existing?.role || "Personil CS")}" placeholder="SPV / Leader CS / Personil CS" />
+        </div>
+        <div class="form-group">
+          <label for="ieShift">Shift / Jam Kerja</label>
+          <input type="text" id="ieShift" value="${escapeHtml(existing?.shift || "")}" placeholder="Contoh: Long Shift (06:00)" />
+        </div>
+      </div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label for="ieZone">Area / Zona Tugas</label>
+          <input type="text" id="ieZone" value="${escapeHtml(existing?.zone || "")}" placeholder="Contoh: Lt.1 - Lt.4 / Gedung RK" />
+        </div>
+        <div class="form-group">
+          <label for="ieWa">Nomor WhatsApp (opsional)</label>
+          <input type="tel" id="ieWa" value="${escapeHtml(existing?.whatsapp || "")}" placeholder="0812..." />
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label for="ieNote">Catatan / Info Tambahan (opsional)</label>
+        <textarea id="ieNote" rows="2" placeholder="Contoh: Penanggung jawab kunci Lt.1 & B2 / Status aktif">${escapeHtml(existing?.note || "")}</textarea>
+      </div>
+    `;
+  } else if (mode === "himbauan") {
+    const existing = itemId ? board.announcements.find((a) => a.id === itemId) : null;
+    const todayDmy = (() => {
+      const d = new Date();
+      return `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}`;
+    })();
+    titleEl.textContent = existing ? "Edit Himbauan" : "Tambah Himbauan";
+    bodyEl.innerHTML = `
+      <div class="form-group">
+        <label for="ieAnnTitle">Judul Himbauan</label>
+        <input type="text" id="ieAnnTitle" value="${escapeHtml(existing?.title || "")}" placeholder="Judul singkat pengumuman" />
+      </div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="form-group">
+          <label for="ieAnnPrio">Prioritas</label>
+          <select id="ieAnnPrio">
+            <option value="penting" ${existing?.priority === "penting" ? "selected" : ""}>Penting</option>
+            <option value="pengingat" ${!existing || existing?.priority === "pengingat" ? "selected" : ""}>Pengingat</option>
+            <option value="info" ${existing?.priority === "info" ? "selected" : ""}>Info Umum</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="ieAnnDate">Label Tanggal</label>
+          <input type="text" id="ieAnnDate" value="${escapeHtml(existing?.dateLabel || todayDmy)}" placeholder="Contoh: 25-12-2026" />
+        </div>
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label for="ieAnnContent">Isi Himbauan</label>
+        <textarea id="ieAnnContent" rows="4" placeholder="Tulis himbauan atau arahan operasional untuk seluruh personil...">${escapeHtml(existing?.content || "")}</textarea>
+      </div>
+      <label style="display:flex; align-items:center; gap:8px; margin-top:10px; font-size:0.86rem; cursor:pointer;">
+        <input type="checkbox" id="ieAnnPinned" ${existing?.pinned ? "checked" : ""} />
+        <span>Sematkan di bagian paling atas</span>
+      </label>
+    `;
+  } else {
+    const existing = itemId ? board.guides.find((g) => g.id === itemId) : null;
+    titleEl.textContent = existing ? "Edit Panduan Kerja" : "Tambah Panduan Kerja";
+    bodyEl.innerHTML = `
+      <div class="form-group">
+        <label for="ieGuideTitle">Judul Panduan</label>
+        <input type="text" id="ieGuideTitle" value="${escapeHtml(existing?.title || "")}" placeholder="Contoh: Jadwal Pagi 1 — Opening Routine" />
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label for="ieGuideCat">Kategori / Waktu</label>
+        <input type="text" id="ieGuideCat" value="${escapeHtml(existing?.category || "Panduan Kerja")}" placeholder="Contoh: Jadwal Rutin / SOP Kebersihan / K3" />
+      </div>
+      <div class="form-group" style="margin-top:10px;">
+        <label for="ieGuideSteps">Poin Panduan (1 baris = 1 langkah)</label>
+        <textarea id="ieGuideSteps" rows="6" placeholder="Tulis setiap langkah di baris terpisah...">${escapeHtml((existing?.steps || []).join("\n"))}</textarea>
+      </div>
+    `;
+  }
+
+  modal.classList.remove("hidden");
+}
+
+function closeInfoEditorModal() {
+  infoEditorCtx = null;
+  document.getElementById("infoBoardEditorModal")?.classList.add("hidden");
+}
+
+async function handleSaveInfoEditor() {
+  if (!isSpvUser || !infoEditorCtx) return;
+  const fbEl = document.getElementById("infoEditorFeedback");
+  const saveBtn = document.getElementById("btnSaveInfoEditor");
+  const { mode, id } = infoEditorCtx;
+  const next = cloneBoardForEdit();
+
+  if (mode === "personil") {
+    const name = (document.getElementById("ieName")?.value || "").trim();
+    if (!name) {
+      if (fbEl) { fbEl.style.color = "#b91c1c"; fbEl.textContent = "Nama personil wajib diisi."; }
+      return;
+    }
+    const entry = {
+      id: id || `p_${Date.now()}`,
+      name,
+      role: (document.getElementById("ieRole")?.value || "").trim() || "Personil CS",
+      shift: (document.getElementById("ieShift")?.value || "").trim() || "-",
+      zone: (document.getElementById("ieZone")?.value || "").trim() || "-",
+      whatsapp: (document.getElementById("ieWa")?.value || "").trim(),
+      note: (document.getElementById("ieNote")?.value || "").trim()
+    };
+    const idx = id ? next.personnel.findIndex((p) => p.id === id) : -1;
+    if (idx >= 0) next.personnel[idx] = entry;
+    else next.personnel.push(entry);
+  } else if (mode === "himbauan") {
+    const title = (document.getElementById("ieAnnTitle")?.value || "").trim();
+    const content = (document.getElementById("ieAnnContent")?.value || "").trim();
+    if (!title || !content) {
+      if (fbEl) { fbEl.style.color = "#b91c1c"; fbEl.textContent = "Judul dan isi himbauan wajib diisi."; }
+      return;
+    }
+    const entry = {
+      id: id || `a_${Date.now()}`,
+      title,
+      priority: document.getElementById("ieAnnPrio")?.value || "info",
+      dateLabel: (document.getElementById("ieAnnDate")?.value || "").trim(),
+      content,
+      pinned: Boolean(document.getElementById("ieAnnPinned")?.checked)
+    };
+    const idx = id ? next.announcements.findIndex((a) => a.id === id) : -1;
+    if (idx >= 0) next.announcements[idx] = entry;
+    else next.announcements.unshift(entry);
+  } else {
+    const title = (document.getElementById("ieGuideTitle")?.value || "").trim();
+    const steps = (document.getElementById("ieGuideSteps")?.value || "")
+      .split(/\n+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (!title || !steps.length) {
+      if (fbEl) { fbEl.style.color = "#b91c1c"; fbEl.textContent = "Judul dan minimal 1 poin panduan wajib diisi."; }
+      return;
+    }
+    const existing = id ? next.guides.find((g) => g.id === id) : null;
+    const entry = {
+      id: id || `g_${Date.now()}`,
+      title,
+      category: (document.getElementById("ieGuideCat")?.value || "").trim() || "Panduan Kerja",
+      sessionId: existing?.sessionId || "",
+      steps
+    };
+    const idx = id ? next.guides.findIndex((g) => g.id === id) : -1;
+    if (idx >= 0) next.guides[idx] = entry;
+    else next.guides.push(entry);
+    expandedGuideIds[entry.id] = true;
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Menyimpan...";
+  }
+  if (fbEl) {
+    fbEl.style.color = "#0f766e";
+    fbEl.textContent = "⏳ Menyimpan ke server...";
+  }
 
   try {
-    const now = new Date();
-    const todayKey = getTodayKey(now);
-    const timeStr = formatTimeWIB(now);
-    const uploadedPhotos = [];
-    const verifyCodes = [];
-    let zipDriveUrl = "";
-    let zipFileName = "";
-
-    for (let i = 0; i < pendingReportAttachments.length; i++) {
-      const att = pendingReportAttachments[i];
-      feedback.textContent = `⏳ Mengunggah ${i + 1}/${pendingReportAttachments.length}: ${att.name}...`;
-
-      if (att.kind === "zip" && (!systemConfig.gasUrl || !systemConfig.driveFolderUrl)) {
-        throw new Error(
-          "Untuk mengirim file ZIP, pastikan SPV sudah mengisi Link Folder Induk Google Drive di menu Pengaturan Sistem."
-        );
-      }
-
-      let finalUrl = att.dataUrl;
-      let driveUrl = "";
-
-      if (systemConfig.gasUrl && systemConfig.driveFolderUrl) {
-        const suffix = pendingReportAttachments.length > 1 ? `_${i + 1}` : "";
-        const ext = att.kind === "zip" ? ".zip" : ".jpg";
-        const safeFileName = `${timeStr.replace(":", "-")}_${currentProfile.name}_${area}${suffix}${ext}`;
-
-        const res = await fetch(systemConfig.gasUrl, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            parentFolderUrl: systemConfig.driveFolderUrl,
-            monthFolder: getMonthFolderLabel(todayKey),
-            dateFolder: formatIndoDateFull(todayKey),
-            personName: currentProfile.name,
-            fileName: safeFileName,
-            mimeType: att.mimeType,
-            base64Data: att.dataUrl
-          })
-        });
-
-        const rawText = await res.text();
-        const result = parseJsonSafe(
-          rawText,
-          "Respon Google Apps Script tidak valid. Pastikan saat Deploy dipilih 'Yang memiliki akses: Siapa saja (Anyone)'."
-        );
-
-        if (result.status === "success") {
-          driveUrl = result.driveUrl || "";
-          if (att.kind === "zip") {
-            zipDriveUrl = driveUrl;
-            zipFileName = safeFileName;
-          } else if (result.imageUrl) {
-            finalUrl = result.imageUrl;
-          }
-        } else {
-          throw new Error(result.message || "Gagal mengunggah file ke Google Drive.");
-        }
-      }
-
-      if (att.kind === "image") {
-        const code = att.verifyCode || generatePhotoAuthCode(now);
-        verifyCodes.push(code);
-        uploadedPhotos.push({
-          photoUrl: finalUrl,
-          driveUrl: driveUrl,
-          fileName: att.name,
-          verifyCode: code
-        });
-      }
+    await saveInfoBoardToFirestore(next);
+    closeInfoEditorModal();
+    showInAppToast("✅ Tersimpan", "Pembaruan informasi telah dipublikasikan untuk seluruh personil.", 4000);
+  } catch (err) {
+    if (fbEl) {
+      fbEl.style.color = "#b91c1c";
+      fbEl.textContent = "Gagal menyimpan: " + (err?.code || err?.message || err);
     }
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Simpan";
+    }
+  }
+}
 
-    const primaryPhotoUrl = uploadedPhotos[0]?.photoUrl || "";
-    const primaryDriveUrl = zipDriveUrl || uploadedPhotos[0]?.driveUrl || "";
+async function handleDeleteInfoItem(mode, id) {
+  if (!isSpvUser || !id) return;
+  const labelMap = { personil: "data personil", himbauan: "himbauan", panduan: "panduan kerja" };
+  if (!confirm(`Hapus ${labelMap[mode] || "item"} ini dari tampilan seluruh personil?`)) return;
 
-    await addDoc(collection(db, "reports"), {
-      uid: currentUser.uid,
-      personName: currentProfile.name,
-      dateKey: todayKey,
-      timeStr: timeStr,
-      sessionId: sessionObj.id,
-      sessionLabel: sessionObj.label,
-      area: area,
-      tasks: checkedTasks,
-      note: note || "-",
-      photoUrl: primaryPhotoUrl,
-      photos: uploadedPhotos,
-      verifyCodes: verifyCodes,
-      driveUrl: primaryDriveUrl,
-      zipFileName: zipFileName,
-      createdAt: serverTimestamp()
+  const next = cloneBoardForEdit();
+  if (mode === "personil") next.personnel = next.personnel.filter((p) => p.id !== id);
+  else if (mode === "himbauan") next.announcements = next.announcements.filter((a) => a.id !== id);
+  else next.guides = next.guides.filter((g) => g.id !== id);
+
+  try {
+    await saveInfoBoardToFirestore(next);
+    showInAppToast("🗑️ Dihapus", "Item berhasil dihapus dan disinkronkan.", 3500);
+  } catch (err) {
+    alert("Gagal menghapus: " + (err?.code || err?.message || err));
+  }
+}
+
+async function handleSyncPersonnelFromUsers() {
+  if (!isSpvUser) return;
+  const users = Object.values(allUsersMap || {});
+  if (!users.length) {
+    alert("Data akun personil belum selesai dimuat. Tunggu beberapa saat lalu coba lagi.");
+    return;
+  }
+
+  const next = cloneBoardForEdit();
+  const existingNoteMap = {};
+  next.personnel.forEach((p) => {
+    existingNoteMap[p.id] = p.note || "";
+  });
+
+  const synced = users
+    .filter((u) => {
+      const email = (u.email || "").toLowerCase().trim();
+      return email && !EXCLUDED_SPV_EMAILS.includes(email);
+    })
+    .map((u) => {
+      const email = (u.email || "").toLowerCase().trim();
+      const isSpvAcc = email === PRIMARY_SPV_EMAIL;
+      const isLeaderAcc = LEADER_EMAILS.includes(email);
+      const role = isSpvAcc ? "Supervisor (SPV)" : isLeaderAcc ? "Leader CS" : "Personil CS";
+      const pid = `u_${u.uid}`;
+      return {
+        id: pid,
+        name: u.name || email.split("@")[0] || "Personil",
+        role,
+        shift: isSpvAcc ? "Supervisor (SPV)" : isLeaderAcc ? "Leader" : (u.shift || "-"),
+        zone: u.zone || "-",
+        whatsapp: u.whatsapp || "",
+        note: existingNoteMap[pid] || ""
+      };
     });
 
-    for (const up of uploadedPhotos) {
-      if (up.verifyCode) {
-        setDoc(
-          doc(db, "photo_verifications", up.verifyCode),
-          {
-            status: "archived",
-            area: area,
-            sessionLabel: sessionObj.label,
-            note: note || "-",
-            driveUrl: up.driveUrl || "",
-            photoUrl: up.photoUrl || "",
-            archivedAt: serverTimestamp()
-          },
-          { merge: true }
-        ).catch(() => {});
+  const roleRank = (r) => (r.includes("SPV") ? 0 : r.includes("Leader") ? 1 : 2);
+  synced.sort((a, b) => roleRank(a.role) - roleRank(b.role) || a.name.localeCompare(b.name, "id"));
+
+  const manualEntries = next.personnel.filter((p) => !String(p.id || "").startsWith("u_"));
+  if (!confirm(`Tarik ${synced.length} akun terdaftar ke daftar Info Personil untuk dilihat semua pengguna?`)) return;
+
+  next.personnel = [...synced, ...manualEntries];
+  try {
+    await saveInfoBoardToFirestore(next);
+    showInAppToast("✅ Tersinkron", `${synced.length} akun berhasil ditarik ke Info Personil.`, 4000);
+  } catch (err) {
+    alert("Gagal menyinkronkan: " + (err?.code || err?.message || err));
+  }
+}
+
+function initInfoBoardControls() {
+  if (infoBoardUiBound) return;
+  infoBoardUiBound = true;
+
+  document.querySelectorAll(".info-tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setActiveInfoTab(btn.dataset.infoTab || "personil"));
+  });
+
+  document.getElementById("btnAddInfoPersonil")?.addEventListener("click", () => openInfoEditorModal("personil"));
+  document.getElementById("btnSyncInfoPersonil")?.addEventListener("click", handleSyncPersonnelFromUsers);
+  document.getElementById("btnAddInfoHimbauan")?.addEventListener("click", () => openInfoEditorModal("himbauan"));
+  document.getElementById("btnAddInfoPanduan")?.addEventListener("click", () => openInfoEditorModal("panduan"));
+
+  document.getElementById("btnCloseInfoEditor")?.addEventListener("click", closeInfoEditorModal);
+  document.getElementById("btnCancelInfoEditor")?.addEventListener("click", closeInfoEditorModal);
+  document.getElementById("btnSaveInfoEditor")?.addEventListener("click", handleSaveInfoEditor);
+  document.getElementById("infoBoardEditorModal")?.addEventListener("click", (e) => {
+    if (e.target.id === "infoBoardEditorModal") closeInfoEditorModal();
+  });
+
+  const viewJadwal = document.getElementById("viewJadwal");
+  viewJadwal?.addEventListener("click", (e) => {
+    const toggleBtn = e.target.closest("[data-guide-toggle]");
+    if (toggleBtn) {
+      const gid = toggleBtn.getAttribute("data-guide-toggle");
+      if (gid) {
+        expandedGuideIds[gid] = !expandedGuideIds[gid];
+        renderInfoBoard();
       }
+      return;
     }
 
-    pendingReportAttachments = [];
-    document.getElementById("reportAreaInput").value = "";
-    document.getElementById("reportNoteInput").value = "";
-    document.getElementById("btnClearReportPhoto").click();
-
-    feedback.style.color = "#15803d";
-    feedback.textContent = "✅ Laporan & kode keaslian foto berhasil tersimpan di dashboard SPV!";
-  } catch (err) {
-    feedback.style.color = "#b91c1c";
-    feedback.textContent = "❌ Gagal mengirim laporan: " + (err.code || err.message || err);
-  } finally {
-    btn.disabled = false;
-  }
-});
+    const actBtn = e.target.closest("[data-info-action]");
+    if (!actBtn) return;
+    const action = actBtn.getAttribute("data-info-action");
+    const mode = actBtn.getAttribute("data-mode");
+    const id = actBtn.getAttribute("data-id");
+    if (action === "edit") openInfoEditorModal(mode, id);
+    else if (action === "delete") handleDeleteInfoItem(mode, id);
+  });
+}
 
 function listenMyTodayReports() {
   if (unsubMyRep) unsubMyRep();
@@ -2463,7 +2814,7 @@ function listenMyTodayReports() {
       return (b.timeStr || "").localeCompare(a.timeStr || "");
     });
 
-    document.getElementById("myReportCountBadge").textContent = `${items.length} Laporan`;
+    document.getElementById("myReportCountBadge").textContent = `${items.length} laporan`;
     renderTimelineList(document.getElementById("myReportsList"), items);
   });
 }
@@ -2559,8 +2910,8 @@ function renderTimelineList(container, items) {
           ? `<div style="margin-top:8px;">
               <button
                 type="button"
+                class="btn-plain-wa"
                 onclick="window.shareReportPhotosToWa('${escapeHtml(item.id)}', this)"
-                style="padding:7px 12px; border-radius:8px; border:1px solid #16a34a; background:#f0fdf4; color:#15803d; font-weight:700; font-size:12px; cursor:pointer;"
               >
                 ${shareLabel}
               </button>
@@ -3040,7 +3391,7 @@ window.openVideoPlayer = (playUrl, driveUrl, title) => {
     viewport.innerHTML = `
       <div style="color:#fff; text-align:center; padding:24px;">
         <p style="margin-bottom:12px;">Tautan video tersedia di Google Drive:</p>
-        <a href="${escapeHtml(externalLink)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="text-decoration:none;">
+        <a href="${escapeHtml(externalLink)}" target="_blank" rel="noopener noreferrer" class="btn-plain-video-link" style="text-decoration:none;">
           ▶️ Buka Video Sekarang
         </a>
       </div>
@@ -3453,7 +3804,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V60</strong> (<code>20261225-60</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V61</strong> (<code>20261225-61</code>)</p>"
     );
   });
 
@@ -3476,7 +3827,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-60");
+    url.searchParams.set("v", "20261225-61");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-60" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-60" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-60" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-60" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-60" />
-  <link rel="manifest" href="./manifest.json?v=20261225-60" />
-  <link rel="stylesheet" href="style.css?v=20261225-60" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-61" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-61" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-61" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-61" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-61" />
+  <link rel="manifest" href="./manifest.json?v=20261225-61" />
+  <link rel="stylesheet" href="style.css?v=20261225-61" />
   <style>
     .hidden { display: none !important; }
 
@@ -360,6 +360,697 @@
       from { opacity: 0; transform: translateY(-10px); }
       to { opacity: 1; transform: translateY(0); }
     }
+  
+    /* =====================================================================
+       V61: TOMBOL TEKS TANPA BUNGKUS KARTU (KECUALI 4 TOMBOL AKSI DRAWER)
+       4 tombol yang TETAP berkartu:
+         - #btnDrawerQuickPhoto   (Foto / Kirim Laporan)
+         - #btnDrawerVideoCam     (Rekam Video Laporan)
+         - #btnDrawerMonthlyReport (Laporan Bulanan CS-INKES)
+         - #btnDrawerCheckPhoto   (Cek Keaslian Foto & Video)
+       ===================================================================== */
+
+    /* Header: user-chip & Keluar tanpa kartu */
+    #btnOpenProfile.user-chip,
+    #btnLogout {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      border-radius: 0 !important;
+    }
+    #btnOpenProfile.user-chip {
+      padding: 2px 4px !important;
+    }
+    #btnLogout {
+      padding: 6px 8px !important;
+      min-height: 36px;
+      color: #dc2626 !important;
+      font-weight: 700 !important;
+      font-size: 0.85rem !important;
+      cursor: pointer;
+    }
+    #btnLogout:hover,
+    #btnLogout:active {
+      opacity: 0.72;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    body.wdh-theme-dark #btnLogout {
+      color: #f87171 !important;
+    }
+
+    /* Drawer navigasi: semua tombol teks tanpa kartu */
+    #leftDrawer .drawer-nav .nav-tab,
+    #leftDrawer .drawer-nav .nav-tab.active,
+    #leftDrawer .drawer-nav .nav-tab:hover,
+    #leftDrawer .drawer-nav .nav-tab:focus-visible {
+      background: transparent !important;
+      border: none !important;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 11px 4px !important;
+      color: #1e293b !important;
+      font-weight: 600 !important;
+      justify-content: flex-start !important;
+      text-align: left !important;
+    }
+    #leftDrawer .drawer-nav .nav-tab.active {
+      color: #0f766e !important;
+      font-weight: 800 !important;
+    }
+    #leftDrawer .drawer-nav .nav-tab:hover {
+      color: #0f766e !important;
+    }
+    #leftDrawer .drawer-nav .nav-tab:last-child {
+      border-bottom: none !important;
+    }
+    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab,
+    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
+    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
+      border-bottom-color: rgba(148, 163, 184, 0.14) !important;
+      color: #e2e8f0 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab.active,
+    body.wdh-theme-dark #leftDrawer .drawer-nav .nav-tab:hover {
+      color: #5eead4 !important;
+    }
+
+    /* Drawer footer: Setting Sistem, dropdown, Tema, Tentang Kami, Last Update tanpa kartu */
+    #leftDrawer .v52-drawer-footer {
+      border-top: 1px solid rgba(15, 23, 42, 0.09) !important;
+      background: transparent !important;
+      padding-top: 10px !important;
+    }
+    #leftDrawer .v52-setting-box,
+    #leftDrawer .v52-setting-dropdown,
+    #leftDrawer .v52-footer-meta-grid {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+    }
+    #leftDrawer .v52-setting-dropdown {
+      padding: 2px 0 6px 12px !important;
+    }
+    #leftDrawer #btnSettingSistemToggle,
+    #leftDrawer .v52-setting-item,
+    #leftDrawer .v52-theme-pill,
+    #leftDrawer .v52-meta-btn {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      outline: none;
+    }
+    #leftDrawer #btnSettingSistemToggle {
+      width: 100%;
+      padding: 9px 4px !important;
+      color: #0f172a !important;
+      font-weight: 700 !important;
+      font-size: 0.9rem !important;
+      text-align: left !important;
+      cursor: pointer;
+    }
+    #leftDrawer .v52-setting-item {
+      padding: 8px 4px !important;
+      font-size: 0.87rem !important;
+      font-weight: 600 !important;
+      color: #334155 !important;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+    }
+    #leftDrawer .v52-setting-item:last-child {
+      border-bottom: none !important;
+    }
+    #leftDrawer .v52-setting-item:hover {
+      color: #0f766e !important;
+    }
+    #leftDrawer .v52-setting-item.danger {
+      color: #dc2626 !important;
+    }
+    #leftDrawer .v52-badge-spv {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      color: #0f766e !important;
+      font-weight: 800 !important;
+      font-size: 0.72rem !important;
+    }
+    #leftDrawer .v52-theme-pills {
+      display: inline-flex;
+      gap: 10px;
+      align-items: center;
+      background: transparent !important;
+      border: none !important;
+      padding: 0 !important;
+    }
+    #leftDrawer .v52-theme-pill {
+      padding: 4px 2px !important;
+      font-size: 0.84rem !important;
+      font-weight: 600 !important;
+      color: #64748b !important;
+      cursor: pointer;
+    }
+    #leftDrawer .v52-theme-pill.active {
+      color: #0f766e !important;
+      font-weight: 800 !important;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    #leftDrawer .v52-footer-meta-grid {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px !important;
+      padding-top: 8px !important;
+      border-top: 1px solid rgba(15, 23, 42, 0.08) !important;
+    }
+    #leftDrawer .v52-meta-btn {
+      padding: 6px 2px !important;
+      font-size: 0.83rem !important;
+      font-weight: 700 !important;
+      color: #475569 !important;
+      cursor: pointer;
+      width: auto !important;
+      text-align: left !important;
+    }
+    #leftDrawer .v52-meta-btn.primary {
+      color: #0f766e !important;
+      font-weight: 800 !important;
+      text-align: right !important;
+    }
+    #leftDrawer .v52-meta-btn:hover {
+      opacity: 0.75;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    #leftDrawer #btnCloseDrawer {
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-drawer-footer {
+      border-top-color: rgba(148, 163, 184, 0.16) !important;
+    }
+    body.wdh-theme-dark #leftDrawer #btnSettingSistemToggle {
+      color: #f1f5f9 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-setting-item {
+      color: #cbd5e1 !important;
+      border-bottom-color: rgba(148, 163, 184, 0.12) !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-setting-item:hover {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-setting-item.danger {
+      color: #f87171 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-badge-spv {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-theme-pill {
+      color: #94a3b8 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-theme-pill.active {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-footer-meta-grid {
+      border-top-color: rgba(148, 163, 184, 0.16) !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-meta-btn {
+      color: #cbd5e1 !important;
+    }
+    body.wdh-theme-dark #leftDrawer .v52-meta-btn.primary {
+      color: #5eead4 !important;
+    }
+
+    /* Tombol teks di konten utama, timeline, & modal tanpa kartu */
+    #appShell #btnClockIn,
+    #appShell #btnJumpToJadwal,
+    #appShell #btnBackFromJadwal,
+    #appShell #btnOpenQrModal,
+    #appShell #btnDetailWaRemind,
+    #appShell #btnCloseDetail,
+    #appShell #btnSaveSystemConfig,
+    #appShell .btn-plain-wa,
+    #profileModal #btnCloseProfileModal,
+    #profileModal #btnChangeProfilePhoto,
+    #profileModal #btnSaveProfile,
+    #qrGeneratorModal #btnCloseQrModal,
+    #qrGeneratorModal #btnDownloadQrPoster,
+    #qrGeneratorModal #btnCopyQrLink,
+    #v52InfoModal #v52InfoClose,
+    #v52InfoModal #v52InfoOk,
+    #infoBoardEditorModal #btnCloseInfoEditor,
+    #infoBoardEditorModal #btnCancelInfoEditor,
+    #infoBoardEditorModal #btnSaveInfoEditor,
+    #photoZoomModal .zoom-controls button,
+    #videoPlayerModal .zoom-controls button,
+    #videoPlayerModal #btnOpenVideoDrive,
+    #videoPlayerModal .btn-plain-video-link {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      min-height: 36px;
+      cursor: pointer;
+    }
+
+    #appShell #btnClockIn {
+      padding: 8px 4px !important;
+      font-size: 0.96rem !important;
+      font-weight: 800 !important;
+      color: #0f766e !important;
+      width: auto !important;
+    }
+    #appShell #btnClockIn:disabled {
+      color: #15803d !important;
+      opacity: 0.92 !important;
+      cursor: default;
+    }
+    #appShell #btnJumpToJadwal,
+    #appShell #btnOpenQrModal,
+    #appShell #btnSaveSystemConfig,
+    #profileModal #btnChangeProfilePhoto,
+    #profileModal #btnSaveProfile,
+    #qrGeneratorModal #btnDownloadQrPoster,
+    #v52InfoModal #v52InfoOk,
+    #infoBoardEditorModal #btnSaveInfoEditor {
+      padding: 6px 2px !important;
+      font-weight: 800 !important;
+      color: #0f766e !important;
+      width: auto !important;
+      height: auto !important;
+    }
+    #profileModal #btnSaveProfile,
+    #qrGeneratorModal #btnDownloadQrPoster,
+    #qrGeneratorModal #btnCopyQrLink {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #appShell #btnBackFromJadwal,
+    #appShell #btnCloseDetail,
+    #qrGeneratorModal #btnCopyQrLink,
+    #infoBoardEditorModal #btnCancelInfoEditor {
+      padding: 6px 2px !important;
+      font-weight: 700 !important;
+      color: #475569 !important;
+      width: auto !important;
+    }
+    #appShell #btnDetailWaRemind,
+    #appShell .btn-plain-wa {
+      padding: 6px 2px !important;
+      font-weight: 800 !important;
+      font-size: 0.84rem !important;
+      color: #15803d !important;
+    }
+    #profileModal #btnCloseProfileModal,
+    #qrGeneratorModal #btnCloseQrModal,
+    #v52InfoModal #v52InfoClose,
+    #infoBoardEditorModal #btnCloseInfoEditor {
+      padding: 4px 6px !important;
+      font-size: 1.05rem !important;
+      font-weight: 700 !important;
+      color: #64748b !important;
+      min-height: 32px;
+    }
+    #photoZoomModal .zoom-controls button,
+    #videoPlayerModal .zoom-controls button,
+    #videoPlayerModal #btnOpenVideoDrive,
+    #videoPlayerModal .btn-plain-video-link {
+      color: #f8fafc !important;
+      padding: 6px 8px !important;
+      font-weight: 700 !important;
+      font-size: 0.84rem !important;
+    }
+    #videoPlayerModal #btnOpenVideoDrive,
+    #videoPlayerModal .btn-plain-video-link {
+      color: #5eead4 !important;
+    }
+    #photoZoomModal #btnZoomClose,
+    #videoPlayerModal #btnVideoModalClose {
+      color: #fca5a5 !important;
+    }
+
+    #appShell #btnClockIn:hover:not(:disabled),
+    #appShell #btnJumpToJadwal:hover,
+    #appShell #btnBackFromJadwal:hover,
+    #appShell #btnOpenQrModal:hover,
+    #appShell #btnDetailWaRemind:hover,
+    #appShell #btnCloseDetail:hover,
+    #appShell #btnSaveSystemConfig:hover,
+    #appShell .btn-plain-wa:hover,
+    #profileModal #btnChangeProfilePhoto:hover,
+    #profileModal #btnSaveProfile:hover,
+    #qrGeneratorModal #btnDownloadQrPoster:hover,
+    #qrGeneratorModal #btnCopyQrLink:hover,
+    #v52InfoModal #v52InfoOk:hover,
+    #infoBoardEditorModal #btnSaveInfoEditor:hover,
+    #infoBoardEditorModal #btnCancelInfoEditor:hover {
+      opacity: 0.76;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    body.wdh-theme-dark #appShell #btnClockIn {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark #appShell #btnClockIn:disabled {
+      color: #4ade80 !important;
+    }
+    body.wdh-theme-dark #appShell #btnJumpToJadwal,
+    body.wdh-theme-dark #appShell #btnOpenQrModal,
+    body.wdh-theme-dark #appShell #btnSaveSystemConfig,
+    body.wdh-theme-dark #profileModal #btnChangeProfilePhoto,
+    body.wdh-theme-dark #profileModal #btnSaveProfile,
+    body.wdh-theme-dark #qrGeneratorModal #btnDownloadQrPoster,
+    body.wdh-theme-dark #v52InfoModal #v52InfoOk,
+    body.wdh-theme-dark #infoBoardEditorModal #btnSaveInfoEditor {
+      color: #5eead4 !important;
+    }
+    body.wdh-theme-dark #appShell #btnBackFromJadwal,
+    body.wdh-theme-dark #appShell #btnCloseDetail,
+    body.wdh-theme-dark #qrGeneratorModal #btnCopyQrLink,
+    body.wdh-theme-dark #infoBoardEditorModal #btnCancelInfoEditor,
+    body.wdh-theme-dark #profileModal #btnCloseProfileModal,
+    body.wdh-theme-dark #qrGeneratorModal #btnCloseQrModal,
+    body.wdh-theme-dark #v52InfoModal #v52InfoClose,
+    body.wdh-theme-dark #infoBoardEditorModal #btnCloseInfoEditor {
+      color: #cbd5e1 !important;
+    }
+    body.wdh-theme-dark #appShell #btnDetailWaRemind,
+    body.wdh-theme-dark #appShell .btn-plain-wa {
+      color: #4ade80 !important;
+    }
+
+    /* Footer modal QR tetap rapi mengikuti tema gelap/terang */
+    body.wdh-theme-dark .qr-modal-foot {
+      background: #111827 !important;
+      border-top-color: rgba(148, 163, 184, 0.2) !important;
+    }
+
+    /* V61: Jumlah Laporan Saya Hari Ini — ringkas tulisan saja tanpa kotak/kartu */
+    .report-count-plain {
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      margin: 0;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #0f766e;
+      white-space: nowrap;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+    body.wdh-theme-dark .report-count-plain {
+      color: #5eead4;
+    }
+
+    /* V61: Rombak Penuh Info Personil, Himbauan & Panduan Kerja (#viewJadwal) */
+    .info-board-meta {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 4px;
+    }
+    body.wdh-theme-dark .info-board-meta {
+      color: #94a3b8;
+    }
+    .info-tabs {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin: 14px 0 12px;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+      padding-bottom: 0;
+    }
+    body.wdh-theme-dark .info-tabs {
+      border-bottom-color: rgba(148, 163, 184, 0.2);
+    }
+    .info-tab-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent !important;
+      border: none !important;
+      border-bottom: 2.5px solid transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 9px 2px !important;
+      margin-bottom: -1px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #64748b;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .info-tab-btn.active {
+      color: #0f766e;
+      border-bottom-color: #0f766e !important;
+    }
+    .info-tab-btn:hover {
+      color: #0f766e;
+    }
+    body.wdh-theme-dark .info-tab-btn {
+      color: #94a3b8;
+    }
+    body.wdh-theme-dark .info-tab-btn.active {
+      color: #5eead4;
+      border-bottom-color: #5eead4 !important;
+    }
+    body.wdh-theme-dark .info-tab-btn:hover {
+      color: #5eead4;
+    }
+    .info-self-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 0 12px;
+      border-bottom: 1px dashed rgba(15, 23, 42, 0.14);
+      font-size: 0.84rem;
+      color: #334155;
+    }
+    body.wdh-theme-dark .info-self-bar {
+      color: #cbd5e1;
+      border-bottom-color: rgba(148, 163, 184, 0.22);
+    }
+    .info-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 8px 0 4px;
+    }
+    .info-text-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 4px 0 !important;
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 800;
+      color: #0f766e;
+      cursor: pointer;
+    }
+    .info-text-btn.secondary {
+      color: #475569;
+      font-weight: 700;
+    }
+    .info-text-btn.danger {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    .info-text-btn.wa {
+      color: #15803d;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .info-text-btn:hover {
+      opacity: 0.75;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    body.wdh-theme-dark .info-text-btn {
+      color: #5eead4;
+    }
+    body.wdh-theme-dark .info-text-btn.secondary {
+      color: #cbd5e1;
+    }
+    body.wdh-theme-dark .info-text-btn.danger {
+      color: #f87171;
+    }
+    body.wdh-theme-dark .info-text-btn.wa {
+      color: #4ade80;
+    }
+    .info-list {
+      display: flex;
+      flex-direction: column;
+    }
+    .info-row {
+      padding: 13px 0;
+      border-bottom: 1px solid rgba(15, 23, 42, 0.09);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .info-row:last-child {
+      border-bottom: none;
+    }
+    body.wdh-theme-dark .info-row {
+      border-bottom-color: rgba(148, 163, 184, 0.16);
+    }
+    .info-row-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .info-row-title {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+    body.wdh-theme-dark .info-row-title {
+      color: #f8fafc;
+    }
+    .info-role-plain {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #0f766e;
+      text-transform: uppercase;
+    }
+    body.wdh-theme-dark .info-role-plain {
+      color: #5eead4;
+    }
+    .info-priority-plain {
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .info-priority-plain.penting { color: #dc2626; }
+    .info-priority-plain.pengingat { color: #b45309; }
+    .info-priority-plain.info { color: #0f766e; }
+    body.wdh-theme-dark .info-priority-plain.penting { color: #f87171; }
+    body.wdh-theme-dark .info-priority-plain.pengingat { color: #fbbf24; }
+    body.wdh-theme-dark .info-priority-plain.info { color: #5eead4; }
+    .info-row-sub {
+      font-size: 0.83rem;
+      color: #475569;
+      line-height: 1.4;
+    }
+    body.wdh-theme-dark .info-row-sub {
+      color: #cbd5e1;
+    }
+    .info-row-body {
+      font-size: 0.89rem;
+      color: #1e293b;
+      line-height: 1.5;
+      white-space: pre-line;
+      margin-top: 2px;
+    }
+    body.wdh-theme-dark .info-row-body {
+      color: #e2e8f0;
+    }
+    .info-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .info-empty {
+      padding: 18px 0;
+      font-size: 0.86rem;
+      color: #64748b;
+      font-style: italic;
+    }
+    body.wdh-theme-dark .info-empty {
+      color: #94a3b8;
+    }
+    .info-accordion-btn {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      background: transparent !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 2px 0 !important;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
+    }
+    .info-accordion-chevron {
+      font-size: 0.85rem;
+      color: #64748b;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    body.wdh-theme-dark .info-accordion-chevron {
+      color: #94a3b8;
+    }
+    .info-guide-steps {
+      margin: 8px 0 2px;
+      padding-left: 18px;
+      font-size: 0.88rem;
+      color: #1e293b;
+      line-height: 1.55;
+    }
+    .info-guide-steps li {
+      margin-bottom: 4px;
+    }
+    body.wdh-theme-dark .info-guide-steps {
+      color: #e2e8f0;
+    }
+    .info-active-tag {
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: #0f766e;
+      margin-left: 6px;
+    }
+    body.wdh-theme-dark .info-active-tag {
+      color: #5eead4;
+    }
+    .info-hint-note {
+      font-size: 0.78rem;
+      color: #64748b;
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+    body.wdh-theme-dark .info-hint-note {
+      color: #94a3b8;
+    }
+    body.wdh-theme-dark #infoBoardEditorModal .modal-box {
+      background: #111827 !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+    }
+    body.wdh-theme-dark #infoBoardEditorModal input,
+    body.wdh-theme-dark #infoBoardEditorModal select,
+    body.wdh-theme-dark #infoBoardEditorModal textarea {
+      background: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: rgba(148, 163, 184, 0.3) !important;
+    }
   </style>
 </head>
 <body>
@@ -495,8 +1186,8 @@
           <span>Dasbor</span>
         </button>
         <button type="button" class="nav-tab" data-view="viewJadwal" id="tabJadwal">
-          <span class="nav-icon">📋</span>
-          <span>Sesi Jadwal Kerja</span>
+          <span class="nav-icon">📌</span>
+          <span>Info &amp; Panduan Kerja</span>
         </button>
         <button type="button" class="nav-tab hidden" style="display:none;" data-view="viewSpv" id="tabSpv">
           <span class="nav-icon">👥</span>
@@ -541,7 +1232,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V60)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V61)</button>
         </div>
       </div>
     </aside>
@@ -572,7 +1263,7 @@
             <div class="reminder-label">JADWAL RUTIN AKTIF SAAT INI</div>
             <h3 id="activeSessionTitle">Memeriksa jadwal...</h3>
             <p id="activeSessionDesc">Menyesuaikan dengan jam operasional CS In-House.</p>
-            <button type="button" id="btnJumpToJadwal" class="btn-secondary btn-sm" style="margin-top:8px;">📋 Buka Sesi Jadwal Kerja →</button>
+            <button type="button" id="btnJumpToJadwal" class="btn-secondary btn-sm" style="margin-top:8px;">📌 Buka Info &amp; Panduan Kerja →</button>
           </div>
         </div>
 
@@ -582,7 +1273,7 @@
               <h3>🗂️ Laporan Saya Hari Ini</h3>
               <p class="muted-text">Daftar foto, video, dan keterangan yang sudah Anda kirim hari ini.</p>
             </div>
-            <span id="myReportCountBadge" class="badge-teal">0 Laporan</span>
+            <span id="myReportCountBadge" class="report-count-plain">0 laporan</span>
           </div>
           <div id="myReportsList" class="timeline-list">
             <div class="empty-state">Belum ada laporan dikirim hari ini.</div>
@@ -590,75 +1281,47 @@
         </div>
       </section>
 
-      <!-- VIEW 1B: LEMBAR SESI JADWAL KERJA & KIRIM LAPORAN -->
+      <!-- VIEW 1B: INFORMASI PERSONIL, HIMBAUAN & PANDUAN KERJA -->
       <section id="viewJadwal" class="view-pane hidden" style="display:none;">
-        <div style="margin-bottom:10px;">
+        <div style="margin-bottom:8px;">
           <button type="button" id="btnBackFromJadwal" class="btn-outline-sm">← Kembali ke Dasbor</button>
         </div>
 
-        <!-- KARTU TERPADU: KIRIM BUKTI LAPORAN (PRIORITAS FOTO + OPSI VIDEO LIVE) -->
         <div class="card">
-          <div class="card-header-row">
-            <div>
-              <h3>📸 Kirim Bukti Laporan</h3>
-              <p class="muted-text">Prioritaskan bukti foto lewat form ini atau Laporan Cepat QR. Rekam video live tersedia sebagai pelengkap.</p>
-            </div>
+          <div>
+            <h3>📌 Info Personil, Himbauan &amp; Panduan Kerja</h3>
+            <p class="muted-text">Pusat informasi tim, pengumuman operasional, dan panduan kerja harian CS In-House InKes WDH.</p>
+            <div id="infoBoardUpdatedMeta" class="info-board-meta"></div>
           </div>
 
-          <div class="report-quick-strip">
-            <div class="report-quick-info">
-              <strong>Kamera Cepat (Live Watermark)</strong>
-              <span>Unggah foto cepat dengan kode keaslian otomatis ke Drive, atau rekam video bila diperlukan.</span>
-            </div>
-            <div class="report-quick-actions">
-              <button type="button" id="btnQuickOpenPhotoReport" class="btn-quick-photo">
-                <svg class="cam-iris-icon" viewBox="0 0 32 28" width="21" height="19" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg>
-                <span>Foto / Laporan Cepat</span>
-              </button>
-              <button type="button" id="btnOpenVideoCamFromForm" class="btn-quick-video">
-                <span>🔴 Rekam Video</span>
-              </button>
-            </div>
+          <div class="info-tabs" role="tablist" aria-label="Kategori Informasi">
+            <button type="button" id="infoTabPersonil" class="info-tab-btn active" role="tab" aria-selected="true" data-info-tab="personil">Info Personil</button>
+            <button type="button" id="infoTabHimbauan" class="info-tab-btn" role="tab" aria-selected="false" data-info-tab="himbauan">Himbauan</button>
+            <button type="button" id="infoTabPanduan" class="info-tab-btn" role="tab" aria-selected="false" data-info-tab="panduan">Panduan Kerja</button>
           </div>
 
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="reportSessionSelect">Sesi Jadwal Kerja</label>
-              <select id="reportSessionSelect"></select>
+          <div id="infoPanePersonil" role="tabpanel" aria-labelledby="infoTabPersonil">
+            <div id="infoSelfSummary" class="info-self-bar"></div>
+            <div id="infoPersonilToolbar" class="info-toolbar hidden">
+              <button type="button" id="btnAddInfoPersonil" class="info-text-btn">+ Tambah Personil</button>
+              <button type="button" id="btnSyncInfoPersonil" class="info-text-btn secondary">↺ Tarik dari Akun Login</button>
             </div>
-            <div class="form-group">
-              <label for="reportAreaInput">Lokasi / Lantai Spesifik</label>
-              <input type="text" id="reportAreaInput" placeholder="Contoh: Koridor Lt.3, Toilet Lt.8, Lift A1, B2..." />
-            </div>
+            <div id="infoPersonilList" class="info-list"></div>
           </div>
 
-          <div class="form-group" style="margin-top:12px;">
-            <label>Checklist Pekerjaan pada Sesi Ini</label>
-            <div id="sessionChecklistBox" class="checklist-grid"></div>
-          </div>
-
-          <div class="form-group" style="margin-top:12px;">
-            <label for="reportNoteInput">Keterangan Pekerjaan / Temuan Kerusakan</label>
-            <textarea id="reportNoteInput" rows="2" placeholder="Contoh: Pembersihan rutin selesai, kondisi lift & lampu aman (atau catat jika ada kendala)."></textarea>
-          </div>
-
-          <div class="form-group" style="margin-top:12px;">
-            <label>Bukti Laporan (Foto Utama / File ZIP)</label>
-            <div class="upload-box" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <input type="file" id="reportPhotoInput" accept="image/*,.zip,application/zip" multiple hidden />
-              <button type="button" id="btnPickReportPhoto" class="btn-secondary">📷 Pilih Foto atau File ZIP</button>
-              <span id="reportPhotoName" class="muted-text">Belum ada file dipilih</span>
+          <div id="infoPaneHimbauan" class="hidden" role="tabpanel" aria-labelledby="infoTabHimbauan">
+            <div id="infoHimbauanToolbar" class="info-toolbar hidden">
+              <button type="button" id="btnAddInfoHimbauan" class="info-text-btn">+ Tambah Himbauan</button>
             </div>
-            <div id="reportPhotoPreviewWrap" class="preview-box hidden" style="flex-wrap:wrap;">
-              <div id="reportMultiPreviewList" style="display:flex; gap:8px; flex-wrap:wrap; width:100%;"></div>
-              <button type="button" id="btnClearReportPhoto" class="btn-danger-sm">Hapus Pilihan</button>
-            </div>
+            <div id="infoHimbauanList" class="info-list"></div>
           </div>
 
-          <div class="form-actions">
-            <button type="button" id="btnSubmitReport" class="btn-primary btn-block">🚀 Kirim Bukti Laporan ke SPV & Google Drive</button>
+          <div id="infoPanePanduan" class="hidden" role="tabpanel" aria-labelledby="infoTabPanduan">
+            <div id="infoPanduanToolbar" class="info-toolbar hidden">
+              <button type="button" id="btnAddInfoPanduan" class="info-text-btn">+ Tambah Panduan</button>
+            </div>
+            <div id="infoPanduanList" class="info-list"></div>
           </div>
-          <div id="submitProgressText" class="status-feedback"></div>
         </div>
       </section>
 
@@ -892,7 +1555,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V60) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V61) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -906,6 +1569,22 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-60"></script>
+  <!-- MODAL TAMBAH/EDIT INFO PERSONIL, HIMBAUAN & PANDUAN (KHUSUS SPV) -->
+  <div id="infoBoardEditorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="infoEditorTitle">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="modal-head">
+        <h3 id="infoEditorTitle" style="margin:0; font-size:1rem;">Tambah Informasi</h3>
+        <button type="button" id="btnCloseInfoEditor" class="btn-outline-sm" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body" id="infoEditorBody"></div>
+      <div id="infoEditorFeedback" class="status-feedback" style="padding:0 16px 8px;"></div>
+      <div class="modal-foot" style="justify-content:flex-end; gap:18px;">
+        <button type="button" id="btnCancelInfoEditor">Batal</button>
+        <button type="button" id="btnSaveInfoEditor">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=20261225-61"></script>
 </body>
 </html>

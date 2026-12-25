@@ -22,14 +22,10 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
-  authDomain: "monitoring-db057.firebaseapp.com",
-  projectId: "monitoring-db057",
-  storageBucket: "monitoring-db057.firebasestorage.app",
-  messagingSenderId: "1022876805782",
-  appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
-};
+const FIREBASE_CONFIG = window.WDH_FIREBASE_CONFIG;
+if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey) {
+  throw new Error("Konfigurasi Firebase belum dimuat (firebase-config.js tidak ditemukan).");
+}
 
 const DEFAULT_SPV_EMAILS = [
   "khusnuladim3@gmail.com",
@@ -1599,7 +1595,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const logos = await getTimemarkLogos();
   const personilText = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
-  const authCode = meta.verifyCode || "WDH-2026-ASLI";
+  const authCode = meta.verifyCode || generatePhotoAuthCode();
 
   // Gunakan renderer tunggal window.WdhWatermark agar foto & video 100% identik
   if (window.WdhWatermark && typeof window.WdhWatermark.draw === "function") {
@@ -1625,9 +1621,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   // Kanan atas
   const trRight = canvasW - 22 * u;
-  ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
-  ctx.shadowBlur = 8 * u;
-  ctx.shadowOffsetY = 2 * u;
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
   ctx.textAlign = "right";
   ctx.font = `800 ${32 * u}px sans-serif`;
   const wdhW = ctx.measureText("WDH").width;
@@ -1646,10 +1643,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.rotate(-Math.PI / 2);
   ctx.textAlign = "center";
   ctx.font = `700 ${18.5 * u}px monospace`;
-  ctx.lineWidth = 2.6 * u;
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.56)";
-  ctx.strokeText(vertText, 0, 0);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
+  ctx.fillStyle = "#ffffff";
   ctx.fillText(vertText, 0, 0);
   ctx.restore();
 

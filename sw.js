@@ -1,4 +1,20 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261225-65";
+const CACHE_NAME = "monitoring-cs-inkes-v20261225-66-r2";
+const OFFLINE_APP_ASSETS = [
+  "./cek.html",
+  "./cek.js",
+  "./watermark.js",
+  "./kamera.html",
+  "./kamera.js",
+  "./firebase-config.js"
+];
+const OFFLINE_APP_FILENAMES = [
+  "/cek.html",
+  "/cek.js",
+  "/watermark.js",
+  "/kamera.html",
+  "/kamera.js",
+  "/firebase-config.js"
+];
 const FONT_ASSETS = [
   "./NotoSansExtraCondensed-Medium.woff2",
   "./NotoSansExtraCondensed-SemiBold.woff2",
@@ -38,7 +54,7 @@ self.addEventListener("install", (event) => {
       .open(CACHE_NAME)
       .then((cache) =>
         Promise.allSettled(
-          ICON_ASSETS.map((assetUrl) => cache.add(new Request(assetUrl, { cache: "reload" })))
+          [...ICON_ASSETS, ...OFFLINE_APP_ASSETS].map((assetUrl) => cache.add(new Request(assetUrl, { cache: "reload" })))
         )
       )
       .catch(() => {})
@@ -73,18 +89,21 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
+  const isOfflineAppAsset = OFFLINE_APP_FILENAMES.some((suffix) => url.pathname.endsWith(suffix));
   const isIconOrManifest = ICON_FILENAMES.some((suffix) => url.pathname.endsWith(suffix));
-  if (!isIconOrManifest) return;
+  if (!isIconOrManifest && !isOfflineAppAsset) return;
+  const cacheKey = isOfflineAppAsset ? new Request(url.origin + url.pathname) : req;
+  // Network-first: selalu ambil versi terbaru saat online, pakai cache hanya saat offline
   event.respondWith(
     fetch(req)
       .then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
+      .catch(() => caches.match(cacheKey, { ignoreSearch: true }).then((hit) => hit || caches.match(req, { ignoreSearch: true })))
   );
 });
 

@@ -1,6 +1,12 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261225-59 (V59)
+ * Versi: v20261225-66 (V66)
+ * Pembaruan V66 (v20261225-66):
+ *  - Menghilangkan garis biru aksen, auto-scrim gelap, outline, dan shadow pada dua teks
+ *    tepi kanan atas & tepi kanan vertikal sehingga hanya tampil teks putih polos (#ffffff).
+ *  - Mengoptimalkan keterbacaan kotak Kode Asli untuk OCR cek.html: memakai font monospace
+ *    lebar normal (Bold 34 cU) dengan padding putih kiri/kanan lebih lega di dalam kotak putih
+ *    tanpa mengubah desain kartu kiri bawah.
  *
  * Pembaruan V59 (v20261225-59):
  *  - Menghapus kotak penuh Auto-Scrim gelap di belakang kartu (header & grid 4x2 body),
@@ -345,7 +351,7 @@
   }
   var EXTRA_COND_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", sans-serif';
   var CLOCK_FONT_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", sans-serif';
-  var CODE_FONT_FAMILY = '"Noto Sans ExtraCondensed", "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  var CODE_FONT_FAMILY = 'ui-monospace, SFMono-Regular, "Liberation Mono", Menlo, Consolas, "Courier New", monospace';
 
   var wmFontsPromise = null;
   var wmFontsReady = false;
@@ -355,9 +361,9 @@
       return Promise.resolve(false);
     }
     var specs = [
-      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-59" },
-      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-59" },
-      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-59" },
+      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-66" },
+      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-66" },
+      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-66" },
     ];
     wmFontsPromise = Promise.all(
       specs.map(function (sp) {
@@ -1088,57 +1094,31 @@
   // =========================================================================
   // STAMP KANAN ATAS & TEKS VERTIKAL TEPI KANAN
   // =========================================================================
-  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName, sceneLuma) {
+  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName) {
     var isArmor = isArmorTemplate(tplName);
     var isClean = tplName === "armor_clean";
     var sU = u * DEFAULT_CONFIG.stampScale;
     var vU = u * DEFAULT_CONFIG.vertScale;
-    var trLuma = (sceneLuma && typeof sceneLuma.tr === "number") ? sceneLuma.tr : 0.35;
-    var edgeLuma = (sceneLuma && typeof sceneLuma.edge === "number") ? sceneLuma.edge : 0.35;
 
-    // 1) Stempel kanan atas
+    // 1) Stempel kanan atas (V66: tanpa garis biru, auto-scrim, shadow, atau outline pada teks verifikasi)
     var trRight = width - 22 * u;
     var trLine1Y = 26 * sU;
     var trLine2Y = isClean ? 24 * sU : trLine1Y + 23 * sU;
     var line1Font = "800 " + 28 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     var line2Font = "700 " + 13.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-
-    ctx.font = line2Font;
     var subText = isArmor ? "100% ASLI • TERVERIFIKASI SISTEM" : "100% Asli • Terverifikasi Sistem";
-    var subW = ctx.measureText(subText).width;
-
-    // V58: Auto-scrim lembut bila sudut kanan atas terang/putih
-    var trScrimA = calcScrimAlpha(trLuma, 0.28, 0.52);
-    if (trScrimA > 0.01) {
-      var trCx = trRight - subW * 0.45;
-      var trCy = (isClean ? trLine2Y : (trLine1Y + trLine2Y) * 0.5);
-      var trR = Math.max(subW * 0.85, 110 * u);
-      ctx.save();
-      var trGrad = ctx.createRadialGradient(trCx, trCy, trR * 0.10, trCx, trCy, trR);
-      trGrad.addColorStop(0.0, rgbaStr(8, 12, 20, trScrimA));
-      trGrad.addColorStop(0.65, rgbaStr(8, 12, 20, trScrimA * 0.55));
-      trGrad.addColorStop(1.0, "rgba(8, 12, 20, 0)");
-      ctx.fillStyle = trGrad;
-      ctx.fillRect(Math.max(0, trCx - trR), 0, trR * 2, trCy + trR);
-      ctx.restore();
-    }
 
     ctx.save();
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.miterLimit = 2;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.86)";
-    ctx.shadowBlur = 8 * u;
-    ctx.shadowOffsetY = 1.6 * u;
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
 
     if (!isClean) {
       ctx.font = line1Font;
       var wdhW = ctx.measureText("WDH").width;
-      ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
-      ctx.lineWidth = 2.0 * u;
-      ctx.strokeText("WDH", trRight, trLine1Y);
-      ctx.strokeText("CS-INKES ", trRight - wdhW, trLine1Y);
       ctx.fillStyle = "#ffffff";
       ctx.fillText("WDH", trRight, trLine1Y);
       ctx.fillStyle = isArmor ? "#facc15" : "#fde047";
@@ -1146,32 +1126,13 @@
     }
 
     ctx.font = line2Font;
-    ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
-    ctx.lineWidth = 1.5 * u;
-    ctx.strokeText(subText, trRight, trLine2Y);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.fillStyle = "#ffffff";
     ctx.fillText(subText, trRight, trLine2Y);
-
-    if (isArmor) {
-      var barY = trLine2Y + 13 * sU;
-      var barLeft = trRight - subW - 14 * sU;
-      ctx.shadowColor = TEMPLATES.armor.cyanGlow;
-      ctx.shadowBlur = 7 * u;
-      ctx.shadowOffsetY = 0;
-      ctx.strokeStyle = TEMPLATES.armor.cyanBright;
-      ctx.lineWidth = 2.0 * u;
-      ctx.beginPath();
-      ctx.moveTo(barLeft - 8 * sU, barY - 6 * sU);
-      ctx.lineTo(barLeft, barY);
-      ctx.lineTo(trRight, barY);
-      ctx.lineTo(trRight + 8 * sU, barY - 6 * sU);
-      ctx.stroke();
-    }
     ctx.restore();
 
     var trBottomY = trLine2Y + 22 * sU;
 
-    // 2) Teks vertikal tepi kanan
+    // 2) Teks vertikal tepi kanan (V66: hanya teks putih polos, tanpa garis biru, auto-scrim, shadow, atau outline)
     var vertText = isClean
       ? kodeAsli + "  •  100% ASLI"
       : isArmor
@@ -1189,52 +1150,16 @@
 
     var edgeX = width - 22 * u;
 
-    // V58: Auto-scrim pita lembut bila tepi kanan terang/putih
-    var edgeScrimA = calcScrimAlpha(edgeLuma, 0.28, 0.50);
-    if (edgeScrimA > 0.01) {
-      var eBandW = Math.max(66 * u, 52 * vU);
-      var eTop = Math.max(0, centerY - vertHalf - 46 * u);
-      var eBot = Math.min(height, centerY + vertHalf + 46 * u);
-      ctx.save();
-      var eGrad = ctx.createLinearGradient(width - eBandW, 0, width, 0);
-      eGrad.addColorStop(0.0, "rgba(8, 12, 20, 0)");
-      eGrad.addColorStop(0.55, rgbaStr(8, 12, 20, edgeScrimA * 0.72));
-      eGrad.addColorStop(1.0, rgbaStr(8, 12, 20, edgeScrimA));
-      ctx.fillStyle = eGrad;
-      ctx.fillRect(width - eBandW, eTop, eBandW, eBot - eTop);
-      ctx.restore();
-    }
-
-    if (isArmor) {
-      var railTop = centerY - vertHalf - 22 * u;
-      var railBot = centerY + vertHalf + 22 * u;
-      ctx.save();
-      ctx.strokeStyle = TEMPLATES.armor.cyan;
-      ctx.shadowColor = TEMPLATES.armor.cyanGlow;
-      ctx.shadowBlur = 6 * u;
-      ctx.lineWidth = 1.6 * u;
-      ctx.beginPath();
-      ctx.moveTo(edgeX - 15 * vU, railTop);
-      ctx.lineTo(edgeX + 9 * vU, railTop + 14 * u);
-      ctx.lineTo(edgeX + 9 * vU, railBot - 14 * u);
-      ctx.lineTo(edgeX - 15 * vU, railBot);
-      ctx.stroke();
-      ctx.restore();
-    }
-
     ctx.translate(edgeX, centerY);
     ctx.rotate(-Math.PI / 2);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.lineJoin = "round";
-    ctx.miterLimit = 2;
     ctx.font = vertFont;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
-    ctx.shadowBlur = 8 * u;
-    ctx.strokeStyle = "rgba(2, 6, 23, 0.48)";
-    ctx.lineWidth = 1.5 * u;
-    ctx.strokeText(vertText, 0, 0);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillStyle = "#ffffff";
     ctx.fillText(vertText, 0, 0);
     ctx.restore();
   }
@@ -1272,7 +1197,7 @@
     var labelFont = "500 " + 44 * cU + "px " + EXTRA_COND_FAMILY;
     var bodyFont = "600 " + 50 * cU + "px " + EXTRA_COND_FAMILY;
     var subMetaFont = "500 " + 45 * cU + "px " + EXTRA_COND_FAMILY;
-    var codeFont = "600 " + 36 * cU + "px " + CODE_FONT_FAMILY;
+    var codeFont = "700 " + 34 * cU + "px " + CODE_FONT_FAMILY;
 
     // V57: Lebar kolom label dinamis agar "Koordinat :" tidak pernah berdempetan
     ctx.font = labelFont;
@@ -1664,8 +1589,17 @@
     ctx.fillText("Kode Asli", m.cardX + m.padX, pillCenterY);
     ctx.fillText(":", m.cardX + m.colonX, pillCenterY);
 
-    ctx.font = m.codeFont;
-    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 30 * cU);
+    var clsCodePadX = 22 * cU;
+    var clsCodeSize = 34 * cU;
+    ctx.font = "700 " + clsCodeSize + "px " + CODE_FONT_FAMILY;
+    var clsCodeW = ctx.measureText(meta.kodeAsli).width;
+    var clsMaxInnerW = Math.max(120 * cU, m.valMaxW + 8 * cU - clsCodePadX * 2);
+    if (clsCodeW > clsMaxInnerW) {
+      clsCodeSize = Math.max(20 * cU, clsCodeSize * (clsMaxInnerW / clsCodeW));
+      ctx.font = "700 " + clsCodeSize + "px " + CODE_FONT_FAMILY;
+      clsCodeW = ctx.measureText(meta.kodeAsli).width;
+    }
+    var pillW = Math.min(m.valMaxW + 8 * cU, clsCodeW + clsCodePadX * 2);
     var pillX = m.cardX + m.valX - 4 * cU;
     var pillY = pillCenterY - m.codePillH / 2;
 
@@ -1676,8 +1610,8 @@
     ctx.lineWidth = 1.8 * cU;
     ctx.stroke();
 
-    ctx.fillStyle = t.bodyText;
-    ctx.fillText(meta.kodeAsli, pillX + 15 * cU, pillCenterY);
+    ctx.fillStyle = "#000000";
+    ctx.fillText(meta.kodeAsli, pillX + clsCodePadX, pillCenterY);
     ctx.restore();
   }
 
@@ -2274,8 +2208,19 @@
 
     // 3) Baris Kode Asli — strip kaca gelap menyatu rata dengan kotak putih solid [ WDH-... ]
     var pillCenterY = m.bodyY + (m.codePillTopRel || (rowTop - m.bodyY + (m.beforeCodeGap || 24 * cU))) + m.codePillH / 2;
-    ctx.font = m.codeFont;
-    var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 32 * cU);
+    var armCodePadX = 22 * cU;
+    var armCodeSize = 34 * cU;
+    var armCodeFont = "700 " + armCodeSize + "px " + CODE_FONT_FAMILY;
+    ctx.font = armCodeFont;
+    var armCodeW = ctx.measureText(meta.kodeAsli).width;
+    var armMaxInnerW = Math.max(120 * cU, m.valMaxW + 8 * cU - armCodePadX * 2);
+    if (armCodeW > armMaxInnerW) {
+      armCodeSize = Math.max(20 * cU, armCodeSize * (armMaxInnerW / armCodeW));
+      armCodeFont = "700 " + armCodeSize + "px " + CODE_FONT_FAMILY;
+      ctx.font = armCodeFont;
+      armCodeW = ctx.measureText(meta.kodeAsli).width;
+    }
+    var pillW = Math.min(m.valMaxW + 8 * cU, armCodeW + armCodePadX * 2);
     var pillX = m.cardX + m.valX - 4 * cU;
     var pillY = pillCenterY - m.codePillH / 2;
 
@@ -2286,7 +2231,7 @@
     drawReadableText("Kode Asli", m.cardX + m.padX, pillCenterY, t.labelGold, true);
     drawReadableText(":", m.cardX + m.colonX, pillCenterY, t.labelGold, true);
 
-    ctx.font = m.codeFont;
+    ctx.font = armCodeFont;
     ctx.save();
     ctx.shadowBlur = 0;
     ctx.shadowColor = "transparent";
@@ -2321,8 +2266,8 @@
     ctx.save();
     ctx.shadowBlur = 0;
     ctx.shadowColor = "transparent";
-    ctx.fillStyle = t.codeText || "#0f172a";
-    ctx.fillText(meta.kodeAsli, pillX + 16 * cU, pillCenterY);
+    ctx.fillStyle = "#000000";
+    ctx.fillText(meta.kodeAsli, pillX + armCodePadX, pillCenterY);
     ctx.restore();
 
     ctx.restore();

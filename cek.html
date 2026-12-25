@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cek Keaslian Foto & Video • CS-INKES WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261221-4" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="manifest" href="./manifest.json?v=20261221-4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-66" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-66" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-66" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-66" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-66" />
+  <link rel="manifest" href="./manifest.json?v=20261225-66" />
   <style>
     :root {
       --teal: #0f766e;
@@ -262,6 +262,30 @@
       flex-wrap: wrap;
     }
 
+    .manual-crop-box {
+      margin-top: 12px;
+      padding: 10px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+    }
+
+    .manual-crop-box .manual-crop-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    .manual-crop-box img {
+      display: block;
+      width: 100%;
+      max-height: 150px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #0f172a;
+    }
+
     .hidden { display: none; }
   </style>
 </head>
@@ -269,7 +293,7 @@
   <div class="wrap">
     <div class="top-actions">
       <a href="index.html" class="btn-secondary">← Kembali ke Web Monitoring</a>
-      <a href="https://kurasiproject003.github.io/video-recording-/" target="_blank" rel="noopener noreferrer" class="btn-secondary">🎥 Kamera Video Live</a>
+      <a href="./kamera.html?mode=video" class="btn-secondary">🎥 Kamera Video Live</a>
     </div>
 
     <div class="hero">
@@ -311,13 +335,18 @@
           <img id="uploadedCheckPreview" src="" alt="Foto yang dicek" />
           <div id="photoScanStatus" class="scan-status">Menyiapkan pemindaian kode...</div>
         </div>
+        <div id="manualCropWrap" class="manual-crop-box hidden">
+          <div class="manual-crop-label">🔍 Perbesaran Area Kode Asli (bantuan baca manual):</div>
+          <img id="manualCropImg" src="" alt="Perbesaran Kode Asli" />
+        </div>
       </div>
     </div>
 
     <div id="resultContainer" class="card hidden"></div>
   </div>
 
-  <script type="module" src="./cek.js"></script>
+  <script src="./firebase-config.js?v=20261225-66"></script>
+  <script type="module" src="./cek.js?v=20261225-66"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

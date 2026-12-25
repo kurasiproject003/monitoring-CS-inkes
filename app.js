@@ -26,14 +26,10 @@ import {
 // =========================================================================
 // 1. KONFIGURASI FIREBASE (Terhubung ke proyek monitoring-db057)
 // =========================================================================
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
-  authDomain: "monitoring-db057.firebaseapp.com",
-  projectId: "monitoring-db057",
-  storageBucket: "monitoring-db057.firebasestorage.app",
-  messagingSenderId: "1022876805782",
-  appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
-};
+const FIREBASE_CONFIG = window.WDH_FIREBASE_CONFIG;
+if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey) {
+  throw new Error("Konfigurasi Firebase belum dimuat (firebase-config.js tidak ditemukan).");
+}
 
 const PRIMARY_SPV_EMAIL = "khusnuladim3@gmail.com";
 const DEFAULT_SPV_EMAILS = [PRIMARY_SPV_EMAIL];
@@ -1874,10 +1870,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const subGap = Math.round(baseDim * 0.029);
   const subText = "100% Asli • Terverifikasi Sistem";
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.82)";
-  ctx.shadowBlur = Math.round(baseDim * 0.008);
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = Math.round(baseDim * 0.002);
+  ctx.shadowOffsetY = 0;
 
   ctx.font = `800 ${brandSize}px sans-serif`;
   ctx.textAlign = "right";
@@ -1941,7 +1937,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.restore();
   ctx.restore();
 
-  const authCode = meta.verifyCode || "WDH-2026-ASLI";
+  const authCode = meta.verifyCode || generatePhotoAuthCode();
   ctx.save();
   const sideFontSize = Math.max(13, Math.round(baseDim * 0.0185));
   const verifyLabel = `${authCode}  •  CS-INKES WDH 100% Asli`;
@@ -1954,10 +1950,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  ctx.shadowColor = "rgba(0, 0, 0, 0.80)";
-  ctx.shadowBlur = Math.max(4, Math.round(baseDim * 0.006));
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 1;
+  ctx.shadowOffsetY = 0;
 
   ctx.fillStyle = "#ffffff";
   ctx.fillText(verifyLabel, 0, 0);
@@ -4196,7 +4192,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V65</strong> (<code>20261225-65</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V66</strong> (<code>20261225-66</code>)</p>"
     );
   });
 
@@ -4219,7 +4215,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-65");
+    url.searchParams.set("v", "20261225-66");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

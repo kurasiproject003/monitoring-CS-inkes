@@ -1,10 +1,21 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261225-56";
+const CACHE_NAME = "monitoring-cs-inkes-v20261225-57";
+const FONT_ASSETS = [
+  "./NotoSansExtraCondensed-Medium.woff2",
+  "./NotoSansExtraCondensed-SemiBold.woff2",
+  "./NotoSansExtraCondensed-Bold.woff2"
+];
+const FONT_FILENAMES = [
+  "/NotoSansExtraCondensed-Medium.woff2",
+  "/NotoSansExtraCondensed-SemiBold.woff2",
+  "/NotoSansExtraCondensed-Bold.woff2"
+];
 const ICON_ASSETS = [
   "./manifest.json",
   "./ironman-head.webp",
   "./icon-192.png",
   "./icon-512.png",
-  "./icon-maskable-512.png"
+  "./icon-maskable-512.png",
+  ...FONT_ASSETS
 ];
 const ICON_FILENAMES = [
   "/manifest.json",
@@ -43,6 +54,23 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  const isFontAsset = FONT_FILENAMES.some((suffix) => url.pathname.endsWith(suffix));
+  if (isFontAsset) {
+    // Cache-first agar font watermark langsung tampil cepat & stabil meski sinyal lemah/offline
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
   const isIconOrManifest = ICON_FILENAMES.some((suffix) => url.pathname.endsWith(suffix));
   if (!isIconOrManifest) return;
   event.respondWith(

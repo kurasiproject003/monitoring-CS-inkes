@@ -314,7 +314,7 @@
       el.btnOrientation.classList.add("is-native-ratio");
       el.btnOrientation.title = "Rasio mengikuti foto asli kamera bawaan HP";
       el.camHint.textContent =
-        "Ketuk tombol putih untuk membuka kamera bawaan HP (rasio asli, tanpa crop/zoom)";
+        "Ketuk tombol emas untuk membuka kamera bawaan HP (rasio asli, tanpa crop/zoom)";
       refreshChips();
       showBanner("", false);
       if (state.fbReady && !state.user) {

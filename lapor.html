@@ -365,23 +365,33 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 9px;
       padding: 13px 14px;
       border-radius: 12px;
-      border: 2px solid #eab308;
-      background: #ffffff;
-      color: #b45309;
+      border: 2px solid #facc15;
+      background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+      color: #92400e;
       font-size: 0.94rem;
       font-weight: 800;
       white-space: nowrap;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(234, 179, 8, 0.24);
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.52), 0 0 20px rgba(234, 179, 8, 0.24), 0 3px 10px rgba(180, 83, 9, 0.14);
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .btn-video-qr:hover {
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 24px rgba(234, 179, 8, 0.34), 0 3px 12px rgba(180, 83, 9, 0.16);
+    }
+    .btn-video-qr:active {
+      transform: scale(0.985);
     }
     body.wdh-theme-dark .btn-video-qr {
-      background: #fefce8;
+      background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%);
       border-color: #facc15;
       color: #92400e;
-      box-shadow: 0 4px 16px rgba(250, 204, 21, 0.28);
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 28px rgba(234, 179, 8, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+    }
+    body.wdh-theme-dark .btn-capture:not(.gallery) {
+      border-color: rgba(45, 212, 191, 0.38);
     }
     .btn-video-qr-outline {
       width: 100%;
@@ -1533,7 +1543,7 @@
         <button type="button" id="btnQrGallery" class="btn-capture gallery">🖼️ Galeri</button>
       </div>
 
-      <button type="button" id="btnQrCamera" class="btn-video-qr">📷 Ambil Foto</button>
+      <button type="button" id="btnQrCamera" class="btn-video-qr"><svg class="cam-iris-icon" viewBox="0 0 32 28" width="24" height="21" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg><span>Ambil Foto</span></button>
 
       <div class="wm-tpl-panel" id="wmTplPanel">
         <div class="wm-tpl-head">
@@ -1736,7 +1746,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V54)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V55)</button>
     </div>
   </section>
 
@@ -1923,7 +1933,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V54</strong> (cache-buster <code>v=20261225-54</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V55</strong> (cache-buster <code>v=20261225-55</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1931,8 +1941,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261225-54"></script>
-  <script type="module" src="lapor.js?v=20261225-54"></script>
+  <script src="./watermark.js?v=20261225-55"></script>
+  <script type="module" src="lapor.js?v=20261225-55"></script>
   <script>
     (function () {
       try {
@@ -2419,7 +2429,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-54";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-55";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2482,7 +2492,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261225-54");
+    params.set("v", "20261225-55");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2664,7 +2674,7 @@
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
             "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V54</strong> (<code>20261225-54</code>)</p>"
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V55</strong> (<code>20261225-55</code>)</p>"
           );
         });
       }
@@ -2690,7 +2700,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261225-54");
+          url.searchParams.set("v", "20261225-55");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

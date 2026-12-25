@@ -1164,14 +1164,16 @@ textarea:focus {
   display: none !important;
 }
 .v52-slot-btn-photo {
-  border: 1px solid #0f766e;
-  background: #0f766e;
-  color: #ffffff;
+  border: 2px solid #facc15;
+  background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+  color: #92400e;
+  font-weight: 800;
+  box-shadow: 0 0 10px rgba(250, 204, 21, 0.48), 0 0 18px rgba(234, 179, 8, 0.2);
 }
 .v52-slot-btn-video {
-  border: 1px solid #facc15;
-  background: #fefce8;
-  color: #854d0e;
+  border: 1.5px solid #115e59;
+  background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+  color: #ffffff;
 }
 .v52-slot-btn-monthly {
   border: 1px solid #bfdbfe;
@@ -1358,10 +1360,37 @@ body.wdh-theme-dark .left-drawer .drawer-nav .nav-tab.active span {
   background: #0f766e !important;
   color: #ffffff !important;
 }
+body.wdh-theme-dark .v52-slot-btn-photo {
+  background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%) !important;
+  border-color: #facc15 !important;
+  color: #92400e !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 26px rgba(234, 179, 8, 0.34) !important;
+}
 body.wdh-theme-dark .v52-slot-btn-video {
-  background: rgba(250, 204, 21, 0.14) !important;
-  border-color: rgba(250, 204, 21, 0.48) !important;
-  color: #fde68a !important;
+  background: #0f2936 !important;
+  border-color: rgba(45, 212, 191, 0.38) !important;
+  color: #e2e8f0 !important;
+}
+body.wdh-theme-dark .report-quick-strip {
+  background: linear-gradient(135deg, #0f2936 0%, #0f172a 100%) !important;
+  border-color: rgba(45, 212, 191, 0.35) !important;
+}
+body.wdh-theme-dark .report-quick-info strong {
+  color: #f8fafc !important;
+}
+body.wdh-theme-dark .report-quick-info span {
+  color: #cbd5e1 !important;
+}
+body.wdh-theme-dark .btn-quick-photo {
+  background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%) !important;
+  border-color: #facc15 !important;
+  color: #92400e !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 28px rgba(234, 179, 8, 0.36) !important;
+}
+body.wdh-theme-dark .btn-quick-video {
+  background: #0f2936 !important;
+  border-color: rgba(45, 212, 191, 0.38) !important;
+  color: #e2e8f0 !important;
 }
 body.wdh-theme-dark .v52-slot-btn-monthly {
   background: rgba(59, 130, 246, 0.18) !important;

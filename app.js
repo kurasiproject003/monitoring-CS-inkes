@@ -3050,6 +3050,7 @@ if (btnCopyQrLink) {
 // TOMBOL MENU NAVIGASI (DRAWER): REKAM VIDEO, CEK KEASLIAN & LAPORAN BULANAN
 // =========================================================================
 const MONTHLY_REPORT_URL = "https://kurasiproject003.github.io/laporan-bulanan-cs-inkes/";
+const CAM_IRIS_ICON_SVG = '<svg class="cam-iris-icon" viewBox="0 0 32 28" width="21" height="19" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg>';
 
 function createDrawerActionButton(id, label, styles) {
   const btn = document.createElement("button");
@@ -3080,9 +3081,10 @@ function ensureDrawerNavButtons() {
   if (!document.getElementById("btnDrawerQuickPhoto")) {
     const quickPhotoBtn = createDrawerActionButton(
       "btnDrawerQuickPhoto",
-      "📸 Foto / Kirim Laporan",
+      "Foto / Kirim Laporan",
       ["display:flex"]
     );
+    quickPhotoBtn.innerHTML = CAM_IRIS_ICON_SVG + "<span>Foto / Kirim Laporan</span>";
     quickPhotoBtn.classList.add("v52-slot-btn", "v52-slot-btn-photo");
     quickPhotoBtn.addEventListener("click", () => {
       closeLeftDrawer();
@@ -3236,7 +3238,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V53</strong> (<code>20261225-53</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V55</strong> (<code>20261225-55</code>)</p>"
     );
   });
 
@@ -3259,7 +3261,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-53");
+    url.searchParams.set("v", "20261225-55");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

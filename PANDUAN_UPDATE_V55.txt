@@ -1,0 +1,56 @@
+PANDUAN UPDATE PATCH V55 (20261225-55) — Monitoring CS InKes
+==============================================================
+
+Patch ini menyeragamkan dominasi tombol Ambil Foto / Kamera di seluruh
+halaman aplikasi dengan gaya Gold Neon + ikon SVG Kamera Aperture /
+Shutter Iris (Opsi 3), di atas V54:
+
+1. Ikon SVG Opsi 3 — Kamera Aperture / Shutter Iris (tanpa duplicate ID):
+   - Dipasang di:
+     * lapor.html  : tombol "Ambil Foto" (#btnQrCamera)
+     * index.html  : tombol "Foto / Laporan Cepat" (#btnQuickOpenPhotoReport)
+     * app.js      : tombol drawer "Foto / Kirim Laporan" (#btnDrawerQuickPhoto)
+     * kamera.html : ikon lingkaran kamera (.native-photo-icon) & tombol
+                     "Buka Kamera HP" (#btnNativePhotoLaunch)
+
+2. Dominasi Gold Neon & Tukar Posisi Warna Foto vs Video:
+   - lapor.html  : border & glow #facc15 (Gold Neon) pada .btn-video-qr
+                   ("Ambil Foto"), penyesuaian border gelap untuk tombol
+                   "Rekam Video" pada mode gelap.
+   - index.html  : tukar gaya .btn-quick-photo (Gold Neon terang) dan
+                   .btn-quick-video (gelap/teal lembut #0f172a -> #115e59).
+   - style.css   : tukar gaya sidebar drawer .v52-slot-btn-photo (Gold Neon)
+                   dan .v52-slot-btn-video (gelap/teal lembut), serta
+                   tambahkan dukungan mode gelap (body.wdh-theme-dark) untuk
+                   .report-quick-strip, .btn-quick-photo, dan .btn-quick-video.
+   - kamera.html : lingkaran .native-photo-icon & tombol "Buka Kamera HP"
+                   memakai gaya Gold Neon kontras tinggi.
+   - kamera.css  : tombol shutter mode FOTO memakai cincin luar Gold Neon &
+                   isi putih-emas lembut; mode VIDEO / merekam tetap cincin
+                   putih dengan indikator merah.
+   - kamera.html & kamera.js : teks panduan "tombol putih" diubah menjadi
+                   "tombol emas".
+
+3. Sinkronisasi Versi & Cache-Buster ke V55 (20261225-55):
+   - Semua referensi V54/20261225-54 dan sisa V53/20261225-53 (di app.js)
+     telah disinkronkan ke V55 / 20261225-55.
+   - sw.js: CACHE_NAME = "monitoring-cs-inkes-v20261225-55".
+   - watermark.js & lapor.js tidak diubah (tetap pakai versi V54 di repo).
+
+Daftar file yang diupload & timpa ke root repo GitHub Pages:
+1. lapor.html
+2. index.html
+3. style.css
+4. app.js
+5. kamera.html
+6. kamera.css
+7. kamera.js
+8. sw.js
+(opsional: PANDUAN_UPDATE_V55.txt)
+
+Cara Deploy:
+1. Upload & timpa 8 file inti di atas ke root repository GitHub Pages
+   kurasiproject003/monitoring-CS-inkes.
+2. Tunggu build GitHub Pages selesai (centang hijau di tab Actions, ~1 menit).
+3. Di HP/browser, buka menu Setting Sistem lalu tekan "Last Update (V55)"
+   (atau hard refresh Ctrl+Shift+R) agar cache Service Worker lama terganti.

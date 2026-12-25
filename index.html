@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
   <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
   <link rel="manifest" href="./manifest.json?v=20261221-4" />
-  <link rel="stylesheet" href="style.css?v=20261225-54" />
+  <link rel="stylesheet" href="style.css?v=20261225-55" />
   <style>
     .hidden { display: none !important; }
 
@@ -66,28 +66,29 @@
       flex-wrap: wrap;
     }
     .btn-quick-photo {
-      background: #0f766e;
-      color: #ffffff;
-      border: none;
+      background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+      color: #92400e;
+      border: 2px solid #facc15;
       border-radius: 10px;
       padding: 10px 14px;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 0.86rem;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
       white-space: nowrap;
-      transition: transform 0.15s ease, background 0.15s ease;
+      box-shadow: 0 0 10px rgba(250, 204, 21, 0.52), 0 0 20px rgba(234, 179, 8, 0.24);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
     .btn-quick-photo:hover {
-      background: #115e59;
       transform: translateY(-1px);
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.72), 0 0 24px rgba(234, 179, 8, 0.34);
     }
     .btn-quick-video {
-      background: #ffffff;
-      color: #0f766e;
-      border: 1px solid #5eead4;
+      background: linear-gradient(135deg, #0f172a 0%, #115e59 100%);
+      color: #ffffff;
+      border: 1.5px solid #115e59;
       border-radius: 10px;
       padding: 10px 13px;
       font-weight: 700;
@@ -97,10 +98,10 @@
       align-items: center;
       gap: 6px;
       white-space: nowrap;
-      transition: background 0.15s ease;
+      transition: opacity 0.15s ease;
     }
     .btn-quick-video:hover {
-      background: #ccfbf1;
+      opacity: 0.92;
     }
 
     /* Thumbnail & Badge Video di Lini Masa */
@@ -371,7 +372,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V54)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V55)</button>
         </div>
       </div>
     </aside>
@@ -442,7 +443,8 @@
             </div>
             <div class="report-quick-actions">
               <button type="button" id="btnQuickOpenPhotoReport" class="btn-quick-photo">
-                <span>📸 Foto / Laporan Cepat</span>
+                <svg class="cam-iris-icon" viewBox="0 0 32 28" width="21" height="19" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg>
+                <span>Foto / Laporan Cepat</span>
               </button>
               <button type="button" id="btnOpenVideoCamFromForm" class="btn-quick-video">
                 <span>🔴 Rekam Video</span>
@@ -721,7 +723,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V54) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V55) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -735,6 +737,6 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-54"></script>
+  <script type="module" src="app.js?v=20261225-55"></script>
 </body>
 </html>

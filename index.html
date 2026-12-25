@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitoring & Pengingat Kerja Rutin — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-62" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-62" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-62" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-62" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-62" />
-  <link rel="manifest" href="./manifest.json?v=20261225-62" />
-  <link rel="stylesheet" href="style.css?v=20261225-62" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261225-63" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261225-63" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261225-63" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261225-63" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261225-63" />
+  <link rel="manifest" href="./manifest.json?v=20261225-63" />
+  <link rel="stylesheet" href="style.css?v=20261225-63" />
   <style>
     .hidden { display: none !important; }
 
@@ -1182,6 +1182,146 @@
       opacity: 0.9 !important;
       cursor: pointer;
     }
+
+    /* =====================================================================
+       V63: NOTIFIKASI REAL-TIME & KONFIRMASI WAJIB DIBACA HIMBAUAN PENTING
+       ===================================================================== */
+    .info-ack-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed rgba(15, 23, 42, 0.12);
+    }
+    body.wdh-theme-dark .info-ack-bar {
+      border-top-color: rgba(148, 163, 184, 0.2);
+    }
+    .info-ack-status {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #475569;
+    }
+    .info-ack-status.done {
+      color: #15803d;
+      font-weight: 700;
+    }
+    .info-ack-status.unread {
+      color: #dc2626;
+      font-weight: 700;
+    }
+    body.wdh-theme-dark .info-ack-status {
+      color: #cbd5e1;
+    }
+    body.wdh-theme-dark .info-ack-status.done {
+      color: #4ade80;
+    }
+    body.wdh-theme-dark .info-ack-status.unread {
+      color: #f87171;
+    }
+    .info-ack-detail {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-left: 3px solid #0f766e;
+      font-size: 0.78rem;
+      line-height: 1.5;
+      color: #334155;
+    }
+    body.wdh-theme-dark .info-ack-detail {
+      border-left-color: #5eead4;
+      color: #cbd5e1;
+    }
+    .info-ack-time {
+      font-size: 0.72rem;
+      color: #64748b;
+    }
+    body.wdh-theme-dark .info-ack-time {
+      color: #94a3b8;
+    }
+    #infoAckModal {
+      z-index: 10500;
+      padding: 14px;
+      align-items: center;
+      justify-content: center;
+    }
+    #infoAckModal .modal-box {
+      max-width: 440px;
+      width: 100%;
+      border-left: 4px solid #dc2626;
+      overflow: hidden;
+    }
+    #infoAckModal .info-ack-modal-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    #infoAckModal .info-ack-counter {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #dc2626;
+    }
+    #infoAckModal .info-ack-date {
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+    #infoAckModal #infoAckTitle {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      line-height: 1.35;
+      color: #0f172a;
+    }
+    #infoAckModal #infoAckBody {
+      font-size: 0.9rem;
+      line-height: 1.55;
+      color: #334155;
+      white-space: pre-wrap;
+      max-height: 45dvh;
+      overflow-y: auto;
+    }
+    #infoAckModal #btnConfirmInfoAck {
+      background: #0f766e !important;
+      color: #ffffff !important;
+      border: none !important;
+      border-radius: 10px !important;
+      padding: 10px 16px !important;
+      font-weight: 800 !important;
+      font-size: 0.9rem !important;
+      cursor: pointer;
+      width: 100%;
+    }
+    #infoAckModal #btnConfirmInfoAck:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    body.wdh-theme-dark #infoAckModal .modal-box {
+      background: #111827 !important;
+      color: #f1f5f9 !important;
+      border-color: rgba(148, 163, 184, 0.25) !important;
+      border-left-color: #f87171 !important;
+    }
+    body.wdh-theme-dark #infoAckModal .info-ack-counter {
+      color: #f87171;
+    }
+    body.wdh-theme-dark #infoAckModal .info-ack-date {
+      color: #94a3b8;
+    }
+    body.wdh-theme-dark #infoAckModal #infoAckTitle {
+      color: #f8fafc;
+    }
+    body.wdh-theme-dark #infoAckModal #infoAckBody {
+      color: #e2e8f0;
+    }
+    body.wdh-theme-dark #infoAckModal #btnConfirmInfoAck {
+      background: #0d9488 !important;
+      color: #ffffff !important;
+    }
   </style>
 </head>
 <body>
@@ -1363,7 +1503,7 @@
         </div>
         <div class="v52-footer-meta-grid">
           <button type="button" id="btnNavTentang" class="v52-meta-btn">Tentang Kami</button>
-          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V62)</button>
+          <button type="button" id="btnNavUpdateVersion" class="v52-meta-btn primary">Last Update (V63)</button>
         </div>
       </div>
     </aside>
@@ -1686,7 +1826,7 @@
     </div>
   </div>
 
-    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V62) -->
+    <!-- MODAL INFORMASI (TENTANG KAMI / VERSI V63) -->
   <div id="v52InfoModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="v52InfoTitle">
     <div class="modal-box" style="max-width:420px;">
       <div class="modal-head">
@@ -1716,6 +1856,23 @@
     </div>
   </div>
 
-  <script type="module" src="app.js?v=20261225-62"></script>
+  <!-- MODAL WAJIB KONFIRMASI HIMBAUAN PENTING (V63 — LEVEL 1) -->
+  <div id="infoAckModal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="infoAckTitle">
+    <div class="modal-box">
+      <div class="modal-body" style="padding:18px 18px 12px;">
+        <div class="info-ack-modal-meta">
+          <span id="infoAckCounter" class="info-ack-counter">HIMBAUAN PENTING</span>
+          <span id="infoAckDate" class="info-ack-date"></span>
+        </div>
+        <h3 id="infoAckTitle"></h3>
+        <div id="infoAckBody"></div>
+      </div>
+      <div class="modal-foot" style="padding:12px 18px 16px;">
+        <button type="button" id="btnConfirmInfoAck">✓ Sudah Dibaca &amp; Paham</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js?v=20261225-63"></script>
 </body>
 </html>

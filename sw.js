@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261225-62";
+const CACHE_NAME = "monitoring-cs-inkes-v20261225-63";
 const FONT_ASSETS = [
   "./NotoSansExtraCondensed-Medium.woff2",
   "./NotoSansExtraCondensed-SemiBold.woff2",
@@ -108,15 +108,49 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const notifData = (event.notification && event.notification.data) || {};
+  const hasCustomTarget =
+    typeof notifData.targetUrl === "string" && notifData.targetUrl.trim().length > 0;
+  const targetRel = hasCustomTarget
+    ? notifData.targetUrl.trim()
+    : "./lapor.html?step=3&direct=foto";
+  const isInfoTarget =
+    notifData.kind === "info-announcement" ||
+    (hasCustomTarget && targetRel.includes("viewJadwal"));
+
+  let targetFullUrl = targetRel;
+  try {
+    targetFullUrl = new URL(targetRel, self.registration.scope).href;
+  } catch (_) {}
+
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      if (isInfoTarget) {
+        const indexClient = clientList.find((c) => {
+          const u = String(c.url || "").toLowerCase();
+          return u.includes("/index.html") || (!u.includes("lapor.html") && !u.includes("kamera.html") && u.startsWith(String(self.registration.scope || "").toLowerCase()));
+        });
+        if (indexClient && "focus" in indexClient) {
+          try {
+            indexClient.postMessage({
+              type: "OPEN_INFO_BOARD",
+              tab: notifData.infoTab || "himbauan",
+              announcementId: notifData.announcementId || ""
+            });
+          } catch (_) {}
+          return indexClient.focus();
+        }
+        if (self.clients.openWindow) {
+          return self.clients.openWindow(targetFullUrl);
+        }
+      }
       for (const client of clientList) {
         if ("focus" in client) {
           return client.focus();
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow("./lapor.html?step=3&direct=foto");
+        return self.clients.openWindow(targetFullUrl);
       }
     })
   );

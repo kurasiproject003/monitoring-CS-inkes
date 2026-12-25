@@ -185,6 +185,14 @@ let infoBoardState = null;
 let expandedGuideIds = {};
 let infoEditorCtx = null; // { mode: "personil"|"himbauan"|"panduan", id: string|null }
 let infoBoardUiBound = false;
+// State Notifikasi Real-Time & Konfirmasi Dibaca Himbauan (V63 — Level 1)
+let lastAnnouncementSigMap = null;
+let ackAnnouncementsMap = {};
+let expandedAckIds = {};
+let pendingAckQueue = [];
+let pendingInfoRoute = null;
+let justSavedInfoAt = 0;
+let infoAckUiBound = false;
 
 // =========================================================================
 // 3. UTILITAS TANGGAL, JAM, SUARA & IKON NOTIFIKASI PROPORSIONAL
@@ -196,6 +204,19 @@ if ("serviceWorker" in navigator) {
       swRegistration = reg;
     })
     .catch(() => {});
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data || {};
+    if (data.type === "OPEN_INFO_BOARD") {
+      const targetTab = data.tab || "himbauan";
+      if (!currentUser) {
+        pendingInfoRoute = { tab: targetTab, announcementId: data.announcementId || "" };
+        return;
+      }
+      if (typeof switchActiveView === "function") switchActiveView("viewJadwal");
+      if (typeof setActiveInfoTab === "function") setActiveInfoTab(targetTab);
+      if (typeof renderInfoBoard === "function") renderInfoBoard();
+    }
+  });
 }
 
 function openVideoCameraApp() {
@@ -571,26 +592,44 @@ document.getElementById("btnCloseToast").addEventListener("click", () => {
   document.getElementById("inAppToast").classList.add("hidden");
 });
 
-async function showSystemNotification(title, body, force = false) {
+async function showSystemNotification(title, body, force = false, options = {}) {
   if (!force && !isNotifEnabled()) return;
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   const assets = await getNotificationAssets();
+  const opts = options && typeof options === "object" ? options : {};
+  const tag = opts.tag || "cs-inhouse-reminder";
+  const renotify = opts.renotify !== undefined ? Boolean(opts.renotify) : true;
+  const requireInteraction = Boolean(opts.requireInteraction);
+  const notifOptions = {
+    body: body,
+    icon: assets.icon,
+    badge: assets.badge,
+    tag,
+    renotify,
+    requireInteraction
+  };
+  if (opts.data && typeof opts.data === "object") {
+    notifOptions.data = opts.data;
+  }
+  if (opts.silent !== undefined) {
+    notifOptions.silent = Boolean(opts.silent);
+  }
   try {
     const reg = swRegistration || (await navigator.serviceWorker?.getRegistration());
     if (reg && reg.showNotification) {
-      await reg.showNotification(title, {
-        body: body,
-        icon: assets.icon,
-        badge: assets.badge,
-        tag: "cs-inhouse-reminder",
-        renotify: true
-      });
+      await reg.showNotification(title, notifOptions);
       return;
     }
   } catch (_) {}
 
   try {
-    new Notification(title, { body, icon: assets.icon, badge: assets.badge });
+    new Notification(title, {
+      body,
+      icon: assets.icon,
+      badge: assets.badge,
+      tag,
+      requireInteraction
+    });
   } catch (_) {}
 }
 
@@ -948,6 +987,11 @@ onAuthStateChanged(auth, async (user) => {
     if (unsubSettingsGeneral) { unsubSettingsGeneral(); unsubSettingsGeneral = null; }
     infoBoardLoadedFromServer = false;
     infoBoardState = null;
+    lastAnnouncementSigMap = null;
+    ackAnnouncementsMap = {};
+    expandedAckIds = {};
+    pendingAckQueue = [];
+    document.getElementById("infoAckModal")?.classList.add("hidden");
     try {
       localStorage.removeItem("wdh_user_role");
       sessionStorage.removeItem("wdh_user_role");
@@ -978,10 +1022,25 @@ onAuthStateChanged(auth, async (user) => {
     try {
       const reqUrl = new URL(window.location.href);
       const reqView = reqUrl.searchParams.get("view");
-      if (isSpvUser && (reqView === "viewSettings" || reqView === "viewSpv")) {
+      const reqInfoTab = reqUrl.searchParams.get("infoTab");
+      if (reqView === "viewJadwal") {
+        switchActiveView("viewJadwal");
+        if (reqInfoTab && typeof setActiveInfoTab === "function") {
+          setActiveInfoTab(reqInfoTab);
+        }
+        reqUrl.searchParams.delete("view");
+        reqUrl.searchParams.delete("infoTab");
+        window.history.replaceState({}, "", reqUrl.toString());
+      } else if (isSpvUser && (reqView === "viewSettings" || reqView === "viewSpv")) {
         switchActiveView(reqView);
         reqUrl.searchParams.delete("view");
         window.history.replaceState({}, "", reqUrl.toString());
+      } else if (pendingInfoRoute) {
+        switchActiveView("viewJadwal");
+        if (typeof setActiveInfoTab === "function") {
+          setActiveInfoTab(pendingInfoRoute.tab || "himbauan");
+        }
+        pendingInfoRoute = null;
       }
     } catch (_) {}
   } catch (err) {
@@ -1071,6 +1130,7 @@ async function loadOrCreateUserProfile(user) {
 
   isSpvUser = allowedAsSpv;
   isLeaderUser = allowedAsLeader;
+  loadAckAnnouncementsForUser(user.uid, currentProfile?.ackAnnouncements);
   syncShiftSelectOptions();
   updateHeaderProfileUI();
 }
@@ -2204,7 +2264,9 @@ function normalizeInfoBoard(raw) {
           priority: ["penting", "pengingat", "info"].includes(a.priority) ? a.priority : "info",
           dateLabel: String(a.dateLabel || "").trim(),
           content: String(a.content || "").trim(),
-          pinned: Boolean(a.pinned)
+          pinned: Boolean(a.pinned),
+          updatedAtTs: Number(a.updatedAtTs) > 0 ? Number(a.updatedAtTs) : 0,
+          updatedByUid: String(a.updatedByUid || "").trim()
         }))
     : [];
 
@@ -2252,6 +2314,241 @@ function cloneBoardForEdit() {
   };
 }
 
+// --- V63 Level 1: Deteksi Update Himbauan Real-Time & Konfirmasi Dibaca ---
+function getAckStorageKey(uid) {
+  return `wdh_ack_ann_${uid || "anon"}`;
+}
+
+function getAnnouncementSig(a) {
+  if (!a || typeof a !== "object") return "";
+  const base = `${a.id || ""}|${a.priority || ""}|${a.title || ""}|${a.dateLabel || ""}|${a.content || ""}|${a.pinned ? 1 : 0}`;
+  let h = 5381;
+  for (let i = 0; i < base.length; i++) {
+    h = ((h << 5) + h + base.charCodeAt(i)) >>> 0;
+  }
+  return a.updatedAtTs ? `${a.updatedAtTs}_${h.toString(36)}` : `h_${h.toString(36)}`;
+}
+
+function isSystemDefaultAnnouncement(a) {
+  return (
+    String(a?.id || "").startsWith("ann-default-") &&
+    String(a?.dateLabel || "").trim() === "Bawaan Sistem"
+  );
+}
+
+function loadAckAnnouncementsForUser(uid, serverAck) {
+  const merged = {};
+  try {
+    const raw = localStorage.getItem(getAckStorageKey(uid));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        Object.entries(parsed).forEach(([k, v]) => {
+          if (v && typeof v === "object" && v.sig) merged[k] = v;
+        });
+      }
+    }
+  } catch (_) {}
+  if (serverAck && typeof serverAck === "object") {
+    Object.entries(serverAck).forEach(([k, v]) => {
+      if (!v || typeof v !== "object" || !v.sig) return;
+      const cur = merged[k];
+      if (!cur || Number(v.readAt || 0) >= Number(cur.readAt || 0)) {
+        merged[k] = v;
+      }
+    });
+  }
+  ackAnnouncementsMap = merged;
+  try {
+    localStorage.setItem(getAckStorageKey(uid), JSON.stringify(ackAnnouncementsMap));
+  } catch (_) {}
+}
+
+function isAnnouncementAckedByMe(a) {
+  if (!a || !a.id) return true;
+  const sig = getAnnouncementSig(a);
+  return ackAnnouncementsMap[a.id]?.sig === sig;
+}
+
+function isAnnouncementMandatoryForUser(a) {
+  if (!currentUser || !infoBoardLoadedFromServer) return false;
+  if (!a || a.priority !== "penting") return false;
+  if (isSystemDefaultAnnouncement(a)) return false;
+  if (isSpvUser && a.updatedByUid && a.updatedByUid === currentUser.uid) return false;
+  return !isAnnouncementAckedByMe(a);
+}
+
+async function markAnnouncementAcknowledged(ann) {
+  if (!currentUser || !ann || !ann.id) return;
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const yyyy = now.getFullYear();
+  const entry = {
+    sig: getAnnouncementSig(ann),
+    readAt: now.getTime(),
+    readAtText: `${dd}-${mm}-${yyyy} ${formatTimeWIB(now)} WIB`,
+    title: String(ann.title || "").slice(0, 120)
+  };
+  ackAnnouncementsMap[ann.id] = entry;
+  try {
+    localStorage.setItem(getAckStorageKey(currentUser.uid), JSON.stringify(ackAnnouncementsMap));
+  } catch (_) {}
+  try {
+    if (currentProfile) {
+      currentProfile.ackAnnouncements = {
+        ...(currentProfile.ackAnnouncements || {}),
+        [ann.id]: entry
+      };
+    }
+    await setDoc(
+      doc(db, "users", currentUser.uid),
+      { ackAnnouncements: { [ann.id]: entry } },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("Konfirmasi dibaca tersimpan lokal (Firestore tidak mengizinkan field):", err?.code || err?.message || err);
+  }
+}
+
+function getAnnouncementAckStatsForSpv(ann) {
+  const sig = getAnnouncementSig(ann);
+  const members = Object.values(allUsersMap || {}).filter((u) => {
+    const email = String(u?.email || "").toLowerCase().trim();
+    if (!email || EXCLUDED_SPV_EMAILS.includes(email)) return false;
+    if (email === PRIMARY_SPV_EMAIL || u.role === "spv") return false;
+    return true;
+  });
+  const readList = [];
+  const unreadList = [];
+  members.forEach((u) => {
+    const rec = u.ackAnnouncements && u.ackAnnouncements[ann.id];
+    if (rec && rec.sig === sig) {
+      readList.push({ name: u.name || u.email || "Personil", readAtText: rec.readAtText || "" });
+    } else {
+      unreadList.push({ name: u.name || u.email || "Personil" });
+    }
+  });
+  readList.sort((a, b) => a.name.localeCompare(b.name, "id"));
+  unreadList.sort((a, b) => a.name.localeCompare(b.name, "id"));
+  return { total: members.length, readList, unreadList };
+}
+
+function buildAnnouncementSigMap(board) {
+  const map = {};
+  (board?.announcements || []).forEach((a) => {
+    map[a.id] = {
+      sig: getAnnouncementSig(a),
+      priority: a.priority,
+      title: a.title,
+      content: a.content,
+      dateLabel: a.dateLabel,
+      updatedByUid: a.updatedByUid || ""
+    };
+  });
+  return map;
+}
+
+function renderMandatoryAckModal() {
+  const modal = document.getElementById("infoAckModal");
+  if (!modal) return;
+  if (!pendingAckQueue.length) {
+    modal.classList.add("hidden");
+    return;
+  }
+  const board = getCurrentInfoBoard();
+  // Prune IDs that no longer exist or are already acked
+  pendingAckQueue = pendingAckQueue.filter((id) => {
+    const found = board.announcements.find((a) => a.id === id);
+    return found && isAnnouncementMandatoryForUser(found);
+  });
+  if (!pendingAckQueue.length) {
+    modal.classList.add("hidden");
+    return;
+  }
+  const currentAnn = board.announcements.find((a) => a.id === pendingAckQueue[0]);
+  if (!currentAnn) {
+    modal.classList.add("hidden");
+    return;
+  }
+  const countEl = document.getElementById("infoAckCounter");
+  const titleEl = document.getElementById("infoAckTitle");
+  const dateEl = document.getElementById("infoAckDate");
+  const bodyEl = document.getElementById("infoAckBody");
+  const btnEl = document.getElementById("btnConfirmInfoAck");
+  if (countEl) {
+    countEl.textContent = pendingAckQueue.length > 1
+      ? `PENTING • 1 dari ${pendingAckQueue.length} belum dibaca`
+      : "HIMBAUAN PENTING";
+  }
+  if (titleEl) titleEl.textContent = currentAnn.title;
+  if (dateEl) dateEl.textContent = currentAnn.dateLabel || "";
+  if (bodyEl) bodyEl.textContent = currentAnn.content;
+  if (btnEl) {
+    btnEl.disabled = false;
+    btnEl.dataset.annId = currentAnn.id;
+    btnEl.textContent = pendingAckQueue.length > 1
+      ? "✓ Sudah Dibaca & Lanjut"
+      : "✓ Sudah Dibaca & Paham";
+  }
+  modal.classList.remove("hidden");
+}
+
+function checkMandatoryAnnouncementModal() {
+  if (!currentUser || !infoBoardLoadedFromServer) return;
+  const board = getCurrentInfoBoard();
+  const unreadIds = board.announcements
+    .filter((a) => isAnnouncementMandatoryForUser(a))
+    .map((a) => a.id);
+  pendingAckQueue = unreadIds;
+  renderMandatoryAckModal();
+}
+
+function notifyAnnouncementUpdates(prevMap, nextBoard) {
+  if (!prevMap || !nextBoard) return;
+  const fresh = [];
+  (nextBoard.announcements || []).forEach((a) => {
+    if (isSystemDefaultAnnouncement(a)) return;
+    const sig = getAnnouncementSig(a);
+    const old = prevMap[a.id];
+    if (!old || old.sig !== sig) {
+      if (a.updatedByUid && a.updatedByUid === currentUser?.uid && Date.now() - justSavedInfoAt < 10000) {
+        return;
+      }
+      fresh.push(a);
+    }
+  });
+  if (!fresh.length) return;
+  const batch = fresh.slice(0, 3);
+  if (isNotifEnabled()) playReminderChime();
+  batch.forEach((a) => {
+    const prefix = a.priority === "penting" ? "🚨 PENTING: " : a.priority === "pengingat" ? "📌 Pengingat: " : "ℹ️ Info Baru: ";
+    const snippet = String(a.content || "").replace(/\s+/g, " ").slice(0, 140);
+    const more = String(a.content || "").length > 140 ? "..." : "";
+    showInAppToast(
+      `${prefix}${a.title}`,
+      `${escapeHtml(snippet + more)}<div style="margin-top:6px; font-size:0.78rem; color:#5eead4;">Buka menu Info &amp; Panduan Kerja → Himbauan untuk detail.</div>`,
+      a.priority === "penting" ? 10000 : 7500
+    );
+    showSystemNotification(
+      `${prefix}${a.title}`,
+      snippet + more,
+      false,
+      {
+        tag: `cs-info-${a.id}`,
+        renotify: true,
+        requireInteraction: a.priority === "penting",
+        data: {
+          kind: "info-announcement",
+          targetUrl: "./index.html?view=viewJadwal&infoTab=himbauan",
+          infoTab: "himbauan",
+          announcementId: a.id
+        }
+      }
+    );
+  });
+}
+
 function listenSettingsGeneral() {
   if (unsubSettingsGeneral) {
     unsubSettingsGeneral();
@@ -2268,8 +2565,15 @@ function listenSettingsGeneral() {
         systemConfig.spvEmails = sanitizeSpvEmails(data.spvEmails);
       }
       if (data.infoBoard && typeof data.infoBoard === "object") {
-        infoBoardState = normalizeInfoBoard(data.infoBoard);
+        const nextBoard = normalizeInfoBoard(data.infoBoard);
+        const prevSigMap = lastAnnouncementSigMap;
+        infoBoardState = nextBoard;
         infoBoardLoadedFromServer = true;
+        if (prevSigMap !== null) {
+          notifyAnnouncementUpdates(prevSigMap, nextBoard);
+        }
+        lastAnnouncementSigMap = buildAnnouncementSigMap(nextBoard);
+        checkMandatoryAnnouncementModal();
       }
       renderInfoBoard();
     },
@@ -2295,9 +2599,11 @@ async function saveInfoBoardToFirestore(nextBoard) {
     updatedBy: currentProfile?.name || "SPV"
   };
 
+  justSavedInfoAt = Date.now();
   await setDoc(doc(db, "settings", "general"), { infoBoard: payload }, { merge: true });
   infoBoardState = normalizeInfoBoard(payload);
   infoBoardLoadedFromServer = true;
+  lastAnnouncementSigMap = buildAnnouncementSigMap(infoBoardState);
   renderInfoBoard();
 }
 
@@ -2416,6 +2722,34 @@ function renderInfoBoard() {
     });
     hList.innerHTML = sorted
       .map((a) => {
+        let ackHtml = "";
+        if (infoBoardLoadedFromServer && a.priority === "penting" && !isSystemDefaultAnnouncement(a)) {
+          if (canEdit) {
+            const stats = getAnnouncementAckStatsForSpv(a);
+            const isAckOpen = Boolean(expandedAckIds[a.id]);
+            const readNames = stats.readList.map((r) => `${escapeHtml(r.name)}${r.readAtText ? ` <span class="info-ack-time">(${escapeHtml(r.readAtText)})</span>` : ""}`).join(", ");
+            const unreadNames = stats.unreadList.map((r) => escapeHtml(r.name)).join(", ");
+            const detailList = isAckOpen
+              ? `<div class="info-ack-detail">
+                   <div><strong>Sudah baca (${stats.readList.length}):</strong> ${readNames || "-"}</div>
+                   <div style="margin-top:3px;"><strong>Belum baca (${stats.unreadList.length}):</strong> ${unreadNames || "-"}</div>
+                 </div>`
+              : "";
+            ackHtml = stats.total > 0
+              ? `<div class="info-ack-bar">
+                   <span class="info-ack-status">Dibaca: <strong>${stats.readList.length}/${stats.total}</strong> personil</span>
+                   <button type="button" class="info-text-btn secondary" data-ack-toggle="${escapeHtml(a.id)}">${isAckOpen ? "Tutup daftar ▴" : "Lihat daftar ▾"}</button>
+                 </div>${detailList}`
+              : `<div class="info-ack-bar"><span class="info-ack-status">Status baca muncul setelah data akun dimuat.</span></div>`;
+          } else if (isAnnouncementAckedByMe(a)) {
+            ackHtml = `<div class="info-ack-bar"><span class="info-ack-status done">✓ Sudah dibaca${ackAnnouncementsMap[a.id]?.readAtText ? ` • ${escapeHtml(ackAnnouncementsMap[a.id].readAtText)}` : ""}</span></div>`;
+          } else {
+            ackHtml = `<div class="info-ack-bar">
+                         <span class="info-ack-status unread">• Belum dikonfirmasi</span>
+                         <button type="button" class="info-text-btn" data-ack-confirm="${escapeHtml(a.id)}">✓ Sudah Dibaca &amp; Paham</button>
+                       </div>`;
+          }
+        }
         const spvActions = canEdit
           ? `<div class="info-row-actions">
                <button type="button" class="info-text-btn secondary" data-info-action="edit" data-mode="himbauan" data-id="${escapeHtml(a.id)}">Edit</button>
@@ -2430,6 +2764,7 @@ function renderInfoBoard() {
             </div>
             <div class="info-row-title">${escapeHtml(a.title)}</div>
             <div class="info-row-body">${escapeHtml(a.content)}</div>
+            ${ackHtml}
             ${spvActions}
           </div>
         `;
@@ -2550,6 +2885,7 @@ function openInfoEditorModal(mode, itemId = null) {
             <option value="pengingat" ${!existing || existing?.priority === "pengingat" ? "selected" : ""}>Pengingat</option>
             <option value="info" ${existing?.priority === "info" ? "selected" : ""}>Info Umum</option>
           </select>
+          <small class="info-hint-note" style="display:block; margin-top:4px;">Prioritas <b>Penting</b> otomatis mengirim notifikasi &amp; konfirmasi wajib Sudah Dibaca.</small>
         </div>
         <div class="form-group">
           <label for="ieAnnDate">Label Tanggal</label>
@@ -2630,7 +2966,9 @@ async function handleSaveInfoEditor() {
       priority: document.getElementById("ieAnnPrio")?.value || "info",
       dateLabel: (document.getElementById("ieAnnDate")?.value || "").trim(),
       content,
-      pinned: Boolean(document.getElementById("ieAnnPinned")?.checked)
+      pinned: Boolean(document.getElementById("ieAnnPinned")?.checked),
+      updatedAtTs: Date.now(),
+      updatedByUid: currentUser?.uid || ""
     };
     const idx = id ? next.announcements.findIndex((a) => a.id === id) : -1;
     if (idx >= 0) next.announcements[idx] = entry;
@@ -2773,9 +3111,56 @@ function initInfoBoardControls() {
   document.getElementById("infoBoardEditorModal")?.addEventListener("click", (e) => {
     if (e.target.id === "infoBoardEditorModal") closeInfoEditorModal();
   });
+  if (!infoAckUiBound) {
+    infoAckUiBound = true;
+    document.getElementById("btnConfirmInfoAck")?.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const annId = btn?.dataset?.annId || pendingAckQueue[0];
+      if (!annId) return;
+      const ann = getCurrentInfoBoard().announcements.find((x) => x.id === annId);
+      if (!ann) {
+        pendingAckQueue = pendingAckQueue.filter((x) => x !== annId);
+        renderMandatoryAckModal();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = "Menyimpan...";
+      await markAnnouncementAcknowledged(ann);
+      pendingAckQueue = pendingAckQueue.filter((x) => x !== annId);
+      renderMandatoryAckModal();
+      renderInfoBoard();
+      if (!pendingAckQueue.length) {
+        showInAppToast("✓ Terima kasih", "Himbauan penting telah dikonfirmasi sudah dibaca.", 3000);
+      }
+    });
+  }
 
   const viewJadwal = document.getElementById("viewJadwal");
   viewJadwal?.addEventListener("click", (e) => {
+    const ackToggleBtn = e.target.closest("[data-ack-toggle]");
+    if (ackToggleBtn) {
+      const aid = ackToggleBtn.getAttribute("data-ack-toggle");
+      if (aid) {
+        expandedAckIds[aid] = !expandedAckIds[aid];
+        renderInfoBoard();
+      }
+      return;
+    }
+    const ackConfirmBtn = e.target.closest("[data-ack-confirm]");
+    if (ackConfirmBtn) {
+      const aid = ackConfirmBtn.getAttribute("data-ack-confirm");
+      const ann = getCurrentInfoBoard().announcements.find((x) => x.id === aid);
+      if (ann) {
+        ackConfirmBtn.disabled = true;
+        markAnnouncementAcknowledged(ann).then(() => {
+          pendingAckQueue = pendingAckQueue.filter((x) => x !== aid);
+          renderMandatoryAckModal();
+          renderInfoBoard();
+          showInAppToast("✓ Dikonfirmasi", "Himbauan ditandai sudah dibaca &amp; dipahami.", 3000);
+        });
+      }
+      return;
+    }
     const toggleBtn = e.target.closest("[data-guide-toggle]");
     if (toggleBtn) {
       const gid = toggleBtn.getAttribute("data-guide-toggle");
@@ -2962,6 +3347,7 @@ function loadSpvMonitoringData(dateKey) {
       allUsersMap[d.id] = d.data();
     });
     renderSpvStaffGrid();
+    if (typeof renderInfoBoard === "function") renderInfoBoard();
     if (selectedDetailUid) openSpvPersonDetail(selectedDetailUid);
   });
 
@@ -3804,7 +4190,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V62</strong> (<code>20261225-62</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V63</strong> (<code>20261225-63</code>)</p>"
     );
   });
 
@@ -3827,7 +4213,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-62");
+    url.searchParams.set("v", "20261225-63");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

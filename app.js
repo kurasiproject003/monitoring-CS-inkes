@@ -2691,12 +2691,14 @@ function renderInfoBoard() {
         const waHtml = waUrl
           ? `<a href="${escapeHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="info-text-btn wa">Chat WA (${escapeHtml(p.whatsapp)})</a>`
           : "";
+        const roleLower = String(p.role || "").toLowerCase();
+        const isSpvPersonilCard = /\bspv\b|supervisor/.test(roleLower) && !/\bleader\b/.test(roleLower);
         const spvActions = canEdit
           ? `<button type="button" class="info-text-btn secondary" data-info-action="edit" data-mode="personil" data-id="${escapeHtml(p.id)}">Edit</button>
              <button type="button" class="info-text-btn danger" data-info-action="delete" data-mode="personil" data-id="${escapeHtml(p.id)}">Hapus</button>`
           : "";
         return `
-          <div class="info-row">
+          <div class="info-row${isSpvPersonilCard ? " is-spv-card" : ""}">
             <div class="info-row-head">
               <span class="info-row-title">${escapeHtml(p.name)}</span>
               <span class="info-role-plain">${escapeHtml(p.role || "Personil CS")}</span>
@@ -2756,8 +2758,11 @@ function renderInfoBoard() {
                <button type="button" class="info-text-btn danger" data-info-action="delete" data-mode="himbauan" data-id="${escapeHtml(a.id)}">Hapus</button>
              </div>`
           : "";
+        const prioClass = ["penting", "pengingat", "info"].includes(String(a.priority || "").toLowerCase())
+          ? String(a.priority).toLowerCase()
+          : "info";
         return `
-          <div class="info-row">
+          <div class="info-row prio-${prioClass}">
             <div class="info-row-head">
               <span class="info-priority-plain ${escapeHtml(a.priority)}">${a.pinned ? "📌 " : ""}${escapeHtml(prioLabel[a.priority] || "INFO")}</span>
               ${a.dateLabel ? `<span class="info-row-sub">${escapeHtml(a.dateLabel)}</span>` : ""}
@@ -3371,7 +3376,7 @@ function loadSpvMonitoringData(dateKey) {
   });
 }
 
-function buildStaffCardHtml(u, labelOverride = null) {
+function buildStaffCardHtml(u, labelOverride = null, extraClass = "") {
   const att = spvAttendanceMap[u.uid];
   const userReports = spvReportsList.filter((r) => r.uid === u.uid);
   const isSelected = selectedDetailUid === u.uid;
@@ -3379,9 +3384,10 @@ function buildStaffCardHtml(u, labelOverride = null) {
   const fallbackSrc = getFallbackAvatar(u.name);
   const shiftLabel = labelOverride || (u.shift === "Supervisor (SPV)" ? "Personil CS" : (u.shift || "-"));
   const safeUidAttr = escapeHtml(String(u.uid || "")).replace(/'/g, "&#39;");
+  const extraCls = extraClass ? ` ${extraClass}` : "";
 
   return `
-    <div class="staff-card ${isSelected ? "selected" : ""}" onclick="window.selectStaffForDetail('${safeUidAttr}')">
+    <div class="staff-card ${isSelected ? "selected" : ""}${extraCls}" onclick="window.selectStaffForDetail('${safeUidAttr}')">
       <div class="staff-card-top">
         <img src="${escapeHtml(avatarSrc)}" onerror="this.src='${escapeHtml(fallbackSrc)}'" alt="${escapeHtml(u.name)}" />
         <div>
@@ -3439,7 +3445,7 @@ function renderSpvStaffGrid() {
   if (leadershipGrid) {
     const cards = [];
     if (spvAcc) {
-      cards.push(buildStaffCardHtml(spvAcc, "Supervisor (SPV)"));
+      cards.push(buildStaffCardHtml(spvAcc, "Supervisor (SPV)", "is-spv-card"));
     }
     if (leaderAcc) {
       cards.push(buildStaffCardHtml(leaderAcc, "Leader CS"));
@@ -4190,7 +4196,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V64</strong> (<code>20261225-64</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V65</strong> (<code>20261225-65</code>)</p>"
     );
   });
 
@@ -4213,7 +4219,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-64");
+    url.searchParams.set("v", "20261225-65");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

@@ -1,0 +1,66 @@
+PANDUAN UPDATE PATCH V59 (20261225-59) — Monitoring CS InKes
+==============================================================
+
+RINGKASAN PERUBAHAN V59:
+
+1. Hapus Latar Kotak Gelap Auto-Scrim Penuh (watermark.js):
+   - Menghapus blok Auto-Scrim gelap penuh di header dan body grid 4x2,
+     sehingga kartu benar-benar terbuka dan bersih saat slider
+     "Transparansi Latar Kartu" disetel 100%.
+   - Slider "Transparansi Latar Kartu" tetap tersedia jika sewaktu-waktu
+     ingin menyalakan kembali latar maroon / overlay helm & logo custom.
+
+2. Strip Kaca Gelap Menyatu Per Baris Teks (watermark.js):
+   - Setiap baris (Waktu, Personil, Area, Alamat, Koordinat, & label
+     Kode Asli) kini berada di dalam SATU strip kaca gelap yang menyatu
+     (label + ":" + isi) dan panjangnya mengikuti teks masing-masing baris.
+   - Baris Alamat 2 baris memakai jalur bertingkat (stepped polygon) mulus
+     tanpa garis sambungan di tengah dan tanpa kotak kosong di bawah label.
+   - Baris Waktu menyatukan label "Waktu :", jam biru stabilo, pembatas
+     vertikal biru neon, dan tanggal dalam satu strip membulat.
+   - Baris Kode Asli menyatukan strip kaca gelap label "Kode Asli :" rata
+     atas-bawah dengan kotak putih solid [ WDH-... ].
+   - Opasitas setiap strip adaptif (0.48 - 0.72) berdasarkan kecerahan foto
+     dan overlay logo di belakang baris tersebut: jernih di area gelap,
+     sedikit lebih pekat hanya pada baris yang menimpa jendela/latar putih.
+   - Tepi kiri pill header krem "LAPORAN HARIAN" (armor_clean) diratakan
+     sejajar dengan tepi kiri seluruh strip baris isi di bawahnya.
+
+3. Penghapusan 3 Garis Kecil Tepi Biru Neon (watermark.js):
+   - Menghapus 3 garis aksen kecil biru neon pada pinggiran bingkai kartu
+     (kiri atas, tepi kanan atas, dan kiri bawah).
+   - Garis tipis emas horizontal pemisah di bawah header "LAPORAN HARIAN"
+     TETAP DIPERTAHANKAN sesuai permintaan.
+
+4. Perapihan Stempel Kanan Atas (watermark.js):
+   - Batas bawah radial scrim stempel kanan atas diperluas penuh agar tidak
+     lagi tampak garis potong horizontal tipis di bawah teks.
+
+5. Sinkronisasi Versi & Cache-Buster ke V59 (20261225-59):
+   - watermark.js : cacheKey offscreen canvas dinaikkan ke "v59" & font URL ?v=20261225-59.
+   - index.html, lapor.html, kamera.html, app.js : parameter ?v=20261225-59 & label V59.
+   - kamera.html : teks keterangan diperbarui ke strip kaca gelap per baris (V59).
+   - sw.js : CACHE_NAME = "monitoring-cs-inkes-v20261225-59" (precache .woff2 tetap aktif).
+
+DAFTAR 10 FILE DI DALAM ZIP (UPLOAD LANGSUNG KE ROOT REPO):
+1. watermark.js
+2. index.html
+3. lapor.html
+4. kamera.html
+5. app.js
+6. sw.js
+7. NotoSansExtraCondensed-Medium.woff2
+8. NotoSansExtraCondensed-SemiBold.woff2
+9. NotoSansExtraCondensed-Bold.woff2
+10. PANDUAN_UPDATE_V59.txt (opsional — boleh hapus PANDUAN_UPDATE_V58.txt di repo)
+
+LANGKAH UPDATE DI GITHUB PAGES:
+1. Upload & replace ke-10 file di atas langsung ke ROOT repository
+   monitoring-CS-inkes (sejajar dengan kamera.html & lapor.html — jangan
+   masukkan ke subfolder).
+2. Tunggu build GitHub Pages selesai (~1 menit).
+3. Buka aplikasi di HP/browser, masuk ke Setting Sistem lalu tekan
+   "Last Update (V59)" atau lakukan hard refresh (Ctrl+Shift+R) sekali saat
+   sinyal stabil agar Service Worker memperbarui cache ke V59.
+4. Uji coba jepret foto ke arah pintu/jendela terang dengan Transparansi
+   Latar Kartu 100% (dan coba juga bila dinaikkan ke 28% bila perlu).

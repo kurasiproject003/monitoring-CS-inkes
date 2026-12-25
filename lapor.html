@@ -6,27 +6,27 @@
   <title>Laporan Cepat QR — CS In-House InKes WDH</title>
   <meta name="theme-color" content="#0f766e" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@700;800&family=Roboto:wght@500;700&display=swap" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Medium.woff2?v=20261225-58" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58" />
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Bold.woff2?v=20261225-58" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Medium.woff2?v=20261225-59" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-59" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Bold.woff2?v=20261225-59" />
   <style id="wdh-wm-fonts">
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-Medium.woff2?v=20261225-58") format("woff2");
+      src: url("./NotoSansExtraCondensed-Medium.woff2?v=20261225-59") format("woff2");
       font-weight: 500;
       font-style: normal;
       font-display: block;
     }
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58") format("woff2");
+      src: url("./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-59") format("woff2");
       font-weight: 600;
       font-style: normal;
       font-display: block;
     }
     @font-face {
       font-family: "Noto Sans ExtraCondensed";
-      src: url("./NotoSansExtraCondensed-Bold.woff2?v=20261225-58") format("woff2");
+      src: url("./NotoSansExtraCondensed-Bold.woff2?v=20261225-59") format("woff2");
       font-weight: 700;
       font-style: normal;
       font-display: block;
@@ -1772,7 +1772,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V58)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V59)</button>
     </div>
   </section>
 
@@ -1959,7 +1959,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V58</strong> (cache-buster <code>v=20261225-58</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V59</strong> (cache-buster <code>v=20261225-59</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1967,8 +1967,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261225-58"></script>
-  <script type="module" src="lapor.js?v=20261225-58"></script>
+  <script src="./watermark.js?v=20261225-59"></script>
+  <script type="module" src="lapor.js?v=20261225-59"></script>
   <script>
     (function () {
       try {
@@ -2455,7 +2455,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-58";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-59";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2518,7 +2518,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261225-58");
+    params.set("v", "20261225-59");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2700,7 +2700,7 @@
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
             "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V58</strong> (<code>20261225-58</code>)</p>"
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V59</strong> (<code>20261225-59</code>)</p>"
           );
         });
       }
@@ -2726,7 +2726,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261225-58");
+          url.searchParams.set("v", "20261225-59");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

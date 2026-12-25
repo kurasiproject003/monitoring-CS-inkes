@@ -1,6 +1,17 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261225-58 (V58)
+ * Versi: v20261225-59 (V59)
+ *
+ * Pembaruan V59 (v20261225-59):
+ *  - Menghapus kotak penuh Auto-Scrim gelap di belakang kartu (header & grid 4x2 body),
+ *    diganti strip kaca gelap menyatu per baris teks yang mengikuti panjang teksnya sendiri
+ *    (Waktu, Personil, Area, Alamat 2-baris stepped mulus, Koordinat, & label Kode Asli).
+ *  - Opasitas tiap strip adaptif per posisi luminance (0.48 - 0.72) tanpa membuat latar penuh:
+ *    jernih di area gelap, otomatis sedikit lebih pekat hanya di baris yang menimpa latar silau/putih.
+ *  - Menghapus 3 garis aksen kecil tepi biru neon pada bingkai kartu (kiri atas, kanan atas,
+ *    kiri bawah). Garis tipis emas horizontal di bawah header LAPORAN HARIAN tetap dipertahankan.
+ *  - Meratakan sisi kiri pill header LAPORAN HARIAN (armor_clean) sejajar dengan strip baris isi.
+ *  - Menghaluskan batas bawah radial scrim stempel kanan atas agar tidak muncul garis potong tipis.
  *
  * Pembaruan V58 (v20261225-58):
  *  - Auto-Scrim Cerdas 2D (grid 4x2 halus) berbasis sampling luminance foto asli & overlay
@@ -140,14 +151,13 @@
 
   var STABILO_BLUE = "#00e5ff";
   var CREAM_PILL_BG = "rgba(245, 232, 200, 0.40)"; // 60% tembus pandang (opasitas 40%, header armor_clean)
-  var DARK_GLASS_PILL_BG = "rgba(10, 16, 28, 0.56)"; // kaca gelap lembut untuk teks biru stabilo Personil/Area
+  var DARK_GLASS_PILL_BG = "rgba(10, 16, 28, 0.56)"; // kaca gelap lembut (default / classic)
   var DARK_GLASS_BORDER = "rgba(125, 211, 252, 0.28)";
+  var STRIP_BORDER_COLOR = "rgba(125, 211, 252, 0.22)"; // border tipis seragam untuk strip V59
 
-  // V58: Auto-scrim cerdas 2D (grid 4x2) berbasis sampling luminance foto & overlay logo
+  // Sampling luminance foto & overlay logo untuk opasitas strip adaptif V59 (tanpa kotak penuh)
   var _sampleCanvas = null;
   var _sampleCtx = null;
-  var _scrimGridCanvas = null;
-  var _scrimGridCtx = null;
   var _lumaCache = {
     ts: 0, w: 0, h: 0,
     hdr: 0.45,
@@ -169,17 +179,6 @@
     return _sampleCtx;
   }
 
-  function getScrimGridCtx(cols, rows) {
-    if (typeof document === "undefined") return null;
-    if (!_scrimGridCanvas) {
-      _scrimGridCanvas = document.createElement("canvas");
-      _scrimGridCtx = _scrimGridCanvas.getContext("2d");
-    }
-    if (!_scrimGridCtx) return null;
-    if (_scrimGridCanvas.width !== cols) _scrimGridCanvas.width = cols;
-    if (_scrimGridCanvas.height !== rows) _scrimGridCanvas.height = rows;
-    return _scrimGridCtx;
-  }
 
   function calcBlendedLuma(values) {
     if (!values || !values.length) return 0.45;
@@ -356,9 +355,9 @@
       return Promise.resolve(false);
     }
     var specs = [
-      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-58" },
-      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-58" },
-      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-58" },
+      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261225-59" },
+      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261225-59" },
+      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261225-59" },
     ];
     wmFontsPromise = Promise.all(
       specs.map(function (sp) {
@@ -1120,7 +1119,7 @@
       trGrad.addColorStop(0.65, rgbaStr(8, 12, 20, trScrimA * 0.55));
       trGrad.addColorStop(1.0, "rgba(8, 12, 20, 0)");
       ctx.fillStyle = trGrad;
-      ctx.fillRect(Math.max(0, trCx - trR), 0, trR * 2, trCy + trR * 0.65);
+      ctx.fillRect(Math.max(0, trCx - trR), 0, trR * 2, trCy + trR);
       ctx.restore();
     }
 
@@ -1694,7 +1693,7 @@
     var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v58",
+      "v59",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
@@ -1839,25 +1838,7 @@
 
 
 
-    // 4) Aksen garis cahaya cyan pada pinggiran bingkai
-    octx.save();
-    octx.strokeStyle = t.cyanBright;
-    octx.shadowColor = t.cyanGlow;
-    octx.shadowBlur = 8 * cU;
-    octx.lineWidth = 2.6 * cU;
-    octx.beginPath();
-    octx.moveTo(x + cut + 4 * cU, y);
-    octx.lineTo(x + cut + 80 * cU, y);
-    octx.stroke();
-    octx.beginPath();
-    octx.moveTo(x + w, bodyY + 20 * cU);
-    octx.lineTo(x + w, bodyY + 125 * cU);
-    octx.stroke();
-    octx.beginPath();
-    octx.moveTo(x + cut + 6 * cU, y + h);
-    octx.lineTo(x + cut + 68 * cU, y + h);
-    octx.stroke();
-    octx.restore();
+    // 4) V59: 3 garis kecil tepi biru neon dihapus sesuai permintaan (garis emas horizontal header tetap aktif)
 
     // 5) Logo kiri (InKes) & kanan (K3) + ring segmen cyan (hanya pada template "armor")
     if (!isClean) {
@@ -1890,8 +1871,8 @@
     if (isClean) {
       // V56: Rata kiri, krem 60% transparan, Maroon terang (outline putih) + Krem tegas (outline emas menyala)
       var cleanFontSize = 45.0 * cU;
-      var cleanPadX = 22 * cU;
-      var cleanMaxW = w - m.padX * 2 - cleanPadX * 2 - 6 * cU;
+      var cleanPadX = 16 * cU;
+      var cleanMaxW = w - m.padX * 2 - cleanPadX * 2 + 12 * cU;
       var cleanUpper = resolvedHeader.toUpperCase();
       var cleanWords = cleanUpper.split(/\s+/);
       var cA = cleanWords.length > 1 ? cleanWords.slice(0, -1).join(" ") + " " : "";
@@ -1907,10 +1888,10 @@
       var cAW = cA ? octx.measureText(cA).width : 0;
       var cBW = octx.measureText(cB).width;
       var cTotalW = cAW + cGap + cBW;
-      var silX = x + m.padX;
+      var silX = x + m.padX - 12 * cU;
       var silH = hdrH * 0.68;
       var silY = y + (hdrH - silH) / 2;
-      var silW = Math.min(w - m.padX * 2, cTotalW + cleanPadX * 2);
+      var silW = Math.min(w - (m.padX - 12 * cU) * 2, cTotalW + cleanPadX * 2);
       var silR = 12 * cU;
 
       // Siluet krem 60% tembus pandang (opasitas 40%), tanpa garis tepi
@@ -1998,79 +1979,127 @@
     return frameCache;
   }
 
+  function drawRoundedPolygon(ctx, pts, r) {
+    var n = pts.length;
+    if (n < 3) return;
+    ctx.beginPath();
+    var startX = (pts[n - 1][0] + pts[0][0]) * 0.5;
+    var startY = (pts[n - 1][1] + pts[0][1]) * 0.5;
+    ctx.moveTo(startX, startY);
+    for (var i = 0; i < n; i++) {
+      var prev = pts[(i - 1 + n) % n];
+      var curr = pts[i];
+      var next = pts[(i + 1) % n];
+      var dx1 = curr[0] - prev[0];
+      var dy1 = curr[1] - prev[1];
+      var dx2 = next[0] - curr[0];
+      var dy2 = next[1] - curr[1];
+      var d1 = Math.sqrt(dx1 * dx1 + dy1 * dy1);
+      var d2 = Math.sqrt(dx2 * dx2 + dy2 * dy2);
+      var cr = Math.max(0, Math.min(r, d1 * 0.45, d2 * 0.45));
+      ctx.arcTo(curr[0], curr[1], next[0], next[1], cr);
+    }
+    ctx.closePath();
+  }
+
   function drawArmorCard(ctx, m, meta, logos, tplName, sceneLuma) {
     var t = tplName === "armor_clean" ? TEMPLATES.armor_clean : TEMPLATES.armor;
     var cU = m.cU;
-    var cut = 24 * cU;
     var panelAlpha = getPanelAlpha();
     var hAlpha = getHelmetAlpha();
     getCustomBg();
     var activeBgImg = (customBgImg && customBgImg.complete && customBgImg.naturalWidth > 0) ? customBgImg : logos.helmet;
-    var luma = sceneLuma || { hdr: 0.55, grid: [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55] };
-    var gridL = (luma.grid && luma.grid.length === 8) ? luma.grid : [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55];
+    var luma = sceneLuma || { hdr: 0.50, grid: [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50] };
+    var gridL = (luma.grid && luma.grid.length === 8) ? luma.grid : [0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50];
 
-    // 1) V58 Auto-Scrim HEADER (di bawah layer.canvas agar judul LAPORAN HARIAN tetap utuh & terbaca di jendela putih)
-    var pCoverHdr = 0.85 * panelAlpha;
-    var effHdrLuma = luma.hdr * (1 - pCoverHdr) + 0.08 * pCoverHdr;
-    var hdrScrimA = calcScrimAlpha(effHdrLuma, 0.20, 0.62);
-    if (hdrScrimA > 0.01) {
-      ctx.save();
-      drawChamferRect(ctx, m.cardX + 2.5 * cU, m.cardY + 2.5 * cU, m.cardW - 5 * cU, m.cardH - 5 * cU, cut - 2 * cU);
-      ctx.clip();
-      ctx.beginPath();
-      ctx.rect(m.cardX, m.cardY, m.cardW, m.headerH + 1 * cU);
-      ctx.clip();
-      ctx.fillStyle = rgbaStr(8, 12, 20, hdrScrimA);
-      ctx.fillRect(m.cardX, m.cardY, m.cardW, m.headerH + 1 * cU);
-      ctx.restore();
-    }
-
+    // V59: Tanpa kotak gelap Auto-Scrim penuh (header & body bersih; panel maroon hanya muncul jika slider > 0%)
     var layer = getOrBuildArmorStaticLayer(m, logos, tplName, meta.headerTitle);
     ctx.drawImage(layer.canvas, m.cardX - layer.pad, m.cardY - layer.pad);
 
-    // 2) V58 Auto-Scrim BODY 2D (grid 4x2 halus, independen dari panelAlpha & berada di ATAS logo/helm putih)
+    // Hitung luminance efektif per sel 4x2 (dipakai hanya untuk menyesuaikan kepekatan tiap strip teks)
     var ovStats = (hAlpha > 0.02 && activeBgImg)
       ? getOverlayGridStats(activeBgImg, m.cardW, m.bodyH, cU)
       : { luma: [0, 0, 0, 0, 0, 0, 0, 0], cov: [0, 0, 0, 0, 0, 0, 0, 0] };
     var pCoverBody = 0.88 * panelAlpha;
-    var cellScrims = [];
-    var maxBodyScrim = 0;
+    var effGrid = [];
     for (var gi = 0; gi < 8; gi++) {
       var l1 = gridL[gi] * (1 - pCoverBody) + 0.06 * pCoverBody;
       var ovCov = ovStats.cov[gi] || 0;
       var ovL = ovStats.luma[gi] || 0;
       var effOvA = Math.min(1, hAlpha * ovCov);
-      var l2 = (ovCov > 0.01) ? (l1 * (1 - effOvA) + ovL * effOvA) : l1;
-      var sa = calcScrimAlpha(l2, 0.185, 0.64);
-      cellScrims.push(sa);
-      if (sa > maxBodyScrim) maxBodyScrim = sa;
-    }
-    if (maxBodyScrim > 0.01) {
-      var gctx = getScrimGridCtx(4, 2);
-      if (gctx) {
-        gctx.clearRect(0, 0, 4, 2);
-        for (var gr = 0; gr < 2; gr++) {
-          for (var gc = 0; gc < 4; gc++) {
-            var csa = cellScrims[gr * 4 + gc];
-            gctx.fillStyle = rgbaStr(8, 12, 20, csa);
-            gctx.fillRect(gc, gr, 1, 1);
-          }
-        }
-        ctx.save();
-        drawChamferRect(ctx, m.cardX + 2.5 * cU, m.cardY + 2.5 * cU, m.cardW - 5 * cU, m.cardH - 5 * cU, cut - 2 * cU);
-        ctx.clip();
-        ctx.beginPath();
-        ctx.rect(m.cardX, m.bodyY + 1.5 * cU, m.cardW, m.bodyH);
-        ctx.clip();
-        ctx.imageSmoothingEnabled = true;
-        if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(_scrimGridCanvas, m.cardX, m.bodyY, m.cardW, m.bodyH);
-        ctx.restore();
-      }
+      effGrid.push((ovCov > 0.01) ? (l1 * (1 - effOvA) + ovL * effOvA) : l1);
     }
 
-    // 3) V58: Dual-layer Soft Halo + Micro-Stroke super tipis + Tight Shadow (font tetap ramping)
-    var brightBoost = Math.min(1, maxBodyScrim / 0.55);
+    function sampleRegionLuma(rx, ry, rw, rh) {
+      var cw = Math.max(1, m.cardW / 4);
+      var ch = Math.max(1, m.bodyH / 2);
+      var c0 = Math.max(0, Math.min(3, Math.floor((rx - m.cardX) / cw)));
+      var c1 = Math.max(0, Math.min(3, Math.floor((rx + rw - m.cardX) / cw)));
+      var r0 = Math.max(0, Math.min(1, Math.floor((ry - m.bodyY) / ch)));
+      var r1 = Math.max(0, Math.min(1, Math.floor((ry + rh - m.bodyY) / ch)));
+      var sum = 0;
+      var cnt = 0;
+      var mx = 0;
+      for (var rr = r0; rr <= r1; rr++) {
+        for (var cc = c0; cc <= c1; cc++) {
+          var v = effGrid[rr * 4 + cc];
+          sum += v;
+          if (v > mx) mx = v;
+          cnt++;
+        }
+      }
+      if (!cnt) return 0.50;
+      return 0.45 * (sum / cnt) + 0.55 * mx;
+    }
+
+    function stripFillColor(rx, ry, rw, rh) {
+      var effL = sampleRegionLuma(rx, ry, rw, rh);
+      // 0.48 di area gelap/panel maroon -> 0.72 hanya di baris yang menimpa jendela/logo putih silau
+      var a = Math.max(0.48, Math.min(0.72, 0.48 + 0.24 * Math.max(0, Math.min(1, effL))));
+      return rgbaStr(10, 16, 28, a);
+    }
+
+    var stripPadX = 12 * cU;
+    var stripPadY = 2 * cU;
+    var stripLeftX = m.cardX + m.padX - stripPadX;
+    var stripMaxRight = m.cardX + m.cardW - stripPadX;
+    var stripRadius = 9 * cU;
+
+    function drawStripRect(sx, sy, sw, sh, sr) {
+      if (sw <= 2 || sh <= 2) return;
+      ctx.save();
+      drawRoundedRect(ctx, sx, sy, sw, sh, sr);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.26)";
+      ctx.shadowBlur = 4.5 * cU;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 1.4 * cU;
+      ctx.fillStyle = stripFillColor(sx, sy, sw, sh);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = STRIP_BORDER_COLOR;
+      ctx.lineWidth = 1.0 * cU;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawSteppedStrip(pts, minX, minY, spanW, spanH, sr) {
+      ctx.save();
+      drawRoundedPolygon(ctx, pts, sr);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.26)";
+      ctx.shadowBlur = 4.5 * cU;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 1.4 * cU;
+      ctx.fillStyle = stripFillColor(minX, minY, spanW, spanH);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = STRIP_BORDER_COLOR;
+      ctx.lineWidth = 1.0 * cU;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -2078,84 +2107,87 @@
     ctx.lineJoin = "round";
     ctx.miterLimit = 2;
 
+    // V59: Teks di atas strip kaca gelap — cukup halo halus + micro-stroke tipis + tight shadow agar tetap ramping & tajam
     function drawReadableText(txt, tx, ty, fillColor, isSub) {
-      // Lapis 1: Halo gelap lebar lembut (bantalan baca seperti acuan gambar 2)
       ctx.save();
-      ctx.shadowColor = rgbaStr(0, 0, 0, 0.50 + 0.24 * brightBoost);
-      ctx.shadowBlur = (isSub ? 9 : 11) * cU;
+      ctx.shadowColor = "rgba(0, 0, 0, 0.48)";
+      ctx.shadowBlur = (isSub ? 5.5 : 7.0) * cU;
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 0;
       ctx.fillStyle = fillColor;
       ctx.fillText(txt, tx, ty);
       ctx.restore();
 
-      // Lapis 2: Micro-stroke tipis di belakang fill (~0.75-1.0 cU keluar dari tepi huruf)
       ctx.save();
-      ctx.strokeStyle = rgbaStr(2, 6, 23, 0.30 + 0.30 * brightBoost);
-      ctx.lineWidth = (isSub ? 1.5 : 2.05) * cU;
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.36)";
+      ctx.lineWidth = (isSub ? 1.3 : 1.75) * cU;
       ctx.strokeText(txt, tx, ty);
       ctx.restore();
 
-      // Lapis 3: Tight shadow + isi warna tajam
       ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
-      ctx.shadowBlur = 2.8 * cU;
-      ctx.shadowOffsetX = 0.7 * cU;
-      ctx.shadowOffsetY = 1.3 * cU;
+      ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+      ctx.shadowBlur = 2.4 * cU;
+      ctx.shadowOffsetX = 0.6 * cU;
+      ctx.shadowOffsetY = 1.1 * cU;
       ctx.fillStyle = fillColor;
       ctx.fillText(txt, tx, ty);
       ctx.restore();
     }
 
+    // 1) Baris Waktu (label + jam + garis pembatas neon + tanggal menyatu dalam 1 strip kaca gelap)
     var waktuTopY = m.bodyY + m.padTop;
     var clockMidY = waktuTopY + m.clockRowH * 0.5;
+    var mainTxt = m.clockMainText || m.clockText || "";
+    var mainSz = m.clockSize || 96 * cU;
+    var dateLines = (m.waktuLines && m.waktuLines.length) ? m.waktuLines : [];
+
+    ctx.font = m.clockMainFont || m.clockFont || m.bodyFont;
+    var totalClkW = ctx.measureText(mainTxt).width;
+    var divGap = m.timeDividerGap || (20 * cU);
+    var divW = m.timeDividerW || (2.6 * cU);
+    var dateGapEff = m.dateGap || (divGap * 2 + divW);
+    var dateX = m.cardX + m.valX + totalClkW + dateGapEff;
+    var maxDateW = 0;
+    if (dateLines.length) {
+      ctx.font = m.subMetaFont || m.bodyFont;
+      for (var dmi = 0; dmi < dateLines.length; dmi++) {
+        var dw = ctx.measureText(dateLines[dmi]).width;
+        if (dw > maxDateW) maxDateW = dw;
+      }
+    }
+    var wStripRight = dateLines.length
+      ? (dateX + maxDateW + stripPadX)
+      : (m.cardX + m.valX + totalClkW + stripPadX);
+    var wStripW = Math.min(wStripRight - stripLeftX, stripMaxRight - stripLeftX);
+    var wStripY = waktuTopY + stripPadY;
+    var wStripH = m.clockRowH - stripPadY * 2;
+    drawStripRect(stripLeftX, wStripY, wStripW, wStripH, 12 * cU);
+
     ctx.save();
     ctx.font = m.labelFont || m.bodyFont;
     drawReadableText("Waktu", m.cardX + m.padX, clockMidY, t.labelGold, true);
     drawReadableText(":", m.cardX + m.colonX, clockMidY, t.labelGold, true);
 
-    // V57: Jam biru stabilo besar tanpa WIB & tanpa background krem; pembatas vertikal biru neon transparan + tanggal putih
-    var mainTxt = m.clockMainText || m.clockText || "";
-    var mainSz = m.clockSize || 96 * cU;
-
     ctx.font = m.clockMainFont || m.clockFont || m.bodyFont;
     drawReadableText(mainTxt, m.cardX + m.valX, clockMidY, STABILO_BLUE, false);
-    var totalClkW = ctx.measureText(mainTxt).width;
 
-    var dateLines = (m.waktuLines && m.waktuLines.length) ? m.waktuLines : [];
     if (dateLines.length) {
-      var divGap = m.timeDividerGap || (20 * cU);
-      var divW = m.timeDividerW || (2.6 * cU);
       var divX = m.cardX + m.valX + totalClkW + divGap + divW * 0.5;
       var dLineH = m.dateLineH || (48 * cU);
       var dateBlockH = dateLines.length * dLineH;
-      var divHalf = Math.min(m.clockRowH * 0.45, Math.max(mainSz * 0.39, dateBlockH * 0.46));
+      var divHalf = Math.min(m.clockRowH * 0.43, Math.max(mainSz * 0.38, dateBlockH * 0.45));
 
-      // V58: Penyangga gelap tipis agar pembatas vertikal biru neon tetap terlihat di jendela putih
-      ctx.save();
-      ctx.strokeStyle = rgbaStr(2, 6, 23, 0.44 + 0.16 * brightBoost);
-      ctx.lineWidth = divW + 3.2 * cU;
-      ctx.lineCap = "round";
-      ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
-      ctx.shadowBlur = 6 * cU;
-      ctx.beginPath();
-      ctx.moveTo(divX, clockMidY - divHalf);
-      ctx.lineTo(divX, clockMidY + divHalf);
-      ctx.stroke();
-      ctx.restore();
-
-      // Pembatas vertikal biru neon transparan (serasi dengan aksen garis kanan tanggal)
       ctx.save();
       var divGrad = ctx.createLinearGradient(0, clockMidY - divHalf, 0, clockMidY + divHalf);
       divGrad.addColorStop(0.0, "rgba(125, 211, 252, 0.16)");
-      divGrad.addColorStop(0.22, "rgba(56, 189, 248, 0.78)");
-      divGrad.addColorStop(0.50, "rgba(125, 211, 252, 0.88)");
-      divGrad.addColorStop(0.78, "rgba(56, 189, 248, 0.78)");
+      divGrad.addColorStop(0.22, "rgba(56, 189, 248, 0.80)");
+      divGrad.addColorStop(0.50, "rgba(125, 211, 252, 0.92)");
+      divGrad.addColorStop(0.78, "rgba(56, 189, 248, 0.80)");
       divGrad.addColorStop(1.0, "rgba(125, 211, 252, 0.16)");
       ctx.strokeStyle = divGrad;
       ctx.lineWidth = divW;
       ctx.lineCap = "round";
-      ctx.shadowColor = "rgba(56, 189, 248, 0.78)";
+      ctx.shadowColor = "rgba(56, 189, 248, 0.82)";
       ctx.shadowBlur = 7 * cU;
       ctx.beginPath();
       ctx.moveTo(divX, clockMidY - divHalf);
@@ -2164,7 +2196,6 @@
       ctx.restore();
 
       ctx.font = m.subMetaFont || m.bodyFont;
-      var dateX = m.cardX + m.valX + totalClkW + (m.dateGap || (divGap * 2 + divW));
       var dateStartY = dateLines.length === 1
         ? clockMidY
         : waktuTopY + Math.max(dLineH * 0.5, (m.clockRowH - dateBlockH) / 2 + dLineH * 0.5);
@@ -2174,7 +2205,7 @@
     }
     ctx.restore();
 
-    // V57: Render baris isi menggunakan slot tinggi identik dengan computeCardMetrics (zero-drift)
+    // 2) Baris Isi (Personil, Area, Alamat, Koordinat) — label + isi menyatu dalam strip mengikuti panjang teks
     var rowTop = waktuTopY + m.clockRowH + (m.afterClockGap || (24 * cU));
     var armRows = m.bodyRows || [];
     for (var ari = 0; ari < armRows.length; ari++) {
@@ -2183,53 +2214,79 @@
       var arGap = (ari === armRows.length - 1) ? 0 : (ar.isSub ? (m.subRowGap || 14 * cU) : m.rowGap);
       var arFont = ar.isSub ? (m.subMetaFont || m.bodyFont) : m.bodyFont;
       var firstMidY = rowTop + arH * 0.5;
+      var isHighlightRow = (ar.label === "Personil" || ar.label === "Area") && ar.lines.length > 0;
+      var valColor = isHighlightRow ? STABILO_BLUE : "#ffffff";
+
+      ctx.font = arFont;
+      var lineRights = [];
+      var maxRight = stripLeftX + stripRadius * 3;
+      for (var li = 0; li < ar.lines.length; li++) {
+        var lw = ctx.measureText(ar.lines[li]).width;
+        var lr = Math.min(m.cardX + m.valX + lw + stripPadX, stripMaxRight);
+        lineRights.push(lr);
+        if (lr > maxRight) maxRight = lr;
+      }
+
+      if (ar.lines.length === 1) {
+        drawStripRect(stripLeftX, rowTop + stripPadY, maxRight - stripLeftX, arH - stripPadY * 2, stripRadius);
+      } else if (ar.lines.length === 2) {
+        var x0 = stripLeftX;
+        var xValS = m.cardX + m.valX - stripPadX;
+        var x1 = lineRights[0];
+        var x2 = Math.max(xValS + stripRadius * 2.5, lineRights[1]);
+        if (Math.abs(x1 - x2) <= stripRadius * 2.2) {
+          var snapX = Math.max(x1, x2);
+          x1 = snapX;
+          x2 = snapX;
+        }
+        if (xValS - x0 <= stripRadius * 2.2) {
+          xValS = x0;
+        }
+        var sy0 = rowTop + stripPadY;
+        var syMid = rowTop + arH;
+        var sy1 = rowTop + arH * 2 - stripPadY;
+        var poly = [
+          [x0, sy0],
+          [x1, sy0],
+        ];
+        if (x2 !== x1) {
+          poly.push([x1, syMid], [x2, syMid]);
+        }
+        poly.push([x2, sy1], [xValS, sy1]);
+        if (xValS !== x0) {
+          poly.push([xValS, syMid], [x0, syMid]);
+        }
+        drawSteppedStrip(poly, x0, sy0, maxRight - x0, sy1 - sy0, stripRadius);
+      } else if (ar.lines.length > 2) {
+        drawStripRect(stripLeftX, rowTop + stripPadY, maxRight - stripLeftX, ar.lines.length * arH - stripPadY * 2, stripRadius);
+      }
 
       ctx.font = m.labelFont || m.bodyFont;
       drawReadableText(ar.label, m.cardX + m.padX, firstMidY, t.labelGold, true);
       drawReadableText(":", m.cardX + m.colonX, firstMidY, t.labelGold, true);
 
       ctx.font = arFont;
-      var usePill = (ar.label === "Personil" || ar.label === "Area") && ar.lines.length > 0;
-      var valColor = usePill ? STABILO_BLUE : "#ffffff";
-      if (usePill) {
-        var maxLineW = 0;
-        for (var j = 0; j < ar.lines.length; j++) {
-          var lw = ctx.measureText(ar.lines[j]).width;
-          if (lw > maxLineW) maxLineW = lw;
-        }
-        var pPadX = 10 * cU;
-        var pPadY = 2 * cU;
-        var pX = m.cardX + m.valX - pPadX;
-        var pY = rowTop + pPadY;
-        var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
-        var pH = ar.lines.length * arH - pPadY * 2;
-        var pR = 8 * cU;
-        ctx.save();
-        drawRoundedRect(ctx, pX, pY, pW, pH, pR);
-        ctx.fillStyle = DARK_GLASS_PILL_BG;
-        ctx.fill();
-        ctx.strokeStyle = DARK_GLASS_BORDER;
-        ctx.lineWidth = 1.2 * cU;
-        ctx.stroke();
-        ctx.restore();
-      }
       for (var i = 0; i < ar.lines.length; i++) {
         drawReadableText(ar.lines[i], m.cardX + m.valX, rowTop + arH * (i + 0.5), valColor, ar.isSub);
       }
       rowTop += ar.lines.length * arH + arGap;
     }
 
-    // Baris Kode Asli — dipatok langsung mengikuti baris terakhir + beforeCodeGap (anti mepet)
+    // 3) Baris Kode Asli — strip kaca gelap menyatu rata dengan kotak putih solid [ WDH-... ]
     var pillCenterY = m.bodyY + (m.codePillTopRel || (rowTop - m.bodyY + (m.beforeCodeGap || 24 * cU))) + m.codePillH / 2;
-    ctx.font = m.labelFont || m.bodyFont;
-    drawReadableText("Kode Asli", m.cardX + m.padX, pillCenterY, t.labelGold, true);
-    drawReadableText(":", m.cardX + m.colonX, pillCenterY, t.labelGold, true);
-
     ctx.font = m.codeFont;
     var pillW = Math.min(m.valMaxW + 8 * cU, ctx.measureText(meta.kodeAsli).width + 32 * cU);
     var pillX = m.cardX + m.valX - 4 * cU;
     var pillY = pillCenterY - m.codePillH / 2;
 
+    var codeStripRight = pillX + 8 * cU;
+    drawStripRect(stripLeftX, pillY, codeStripRight - stripLeftX, m.codePillH, stripRadius);
+
+    ctx.font = m.labelFont || m.bodyFont;
+    drawReadableText("Kode Asli", m.cardX + m.padX, pillCenterY, t.labelGold, true);
+    drawReadableText(":", m.cardX + m.colonX, pillCenterY, t.labelGold, true);
+
+    ctx.font = m.codeFont;
     ctx.save();
     ctx.shadowBlur = 0;
     ctx.shadowColor = "transparent";

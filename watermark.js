@@ -1,6 +1,14 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261223-28
+ * Versi: v20261225-56 (V56)
+ *
+ * Pembaruan V56 (v20261225-56):
+ *  - Teks Jam, Personil, dan Area diubah ke biru stabilo (#00e5ff) dengan outline gelap tipis.
+ *  - Ukuran Jam diperbesar otomatis (auto-fit hingga 104 cU; label zona waktu 0.48x) memenuhi ruang kosong
+ *    di baris Waktu tanpa background krem; warna hari/tanggal/tahun tetap (#f8fafc).
+ *  - Background krem pada Judul Laporan, Personil, dan Area menjadi 60% tembus pandang (rgba(245, 232, 200, 0.40)).
+ *  - Judul Laporan (armor_clean): kombinasi Maroon terang (#c8103c, outline putih) + Krem tegas (#fff4d1, outline emas menyala).
+ *  - Kotak Kode Asli tetap putih solid (#ffffff) dengan siku cyan.
  *
  * Pembaruan v20261223-28:
  *  - Sinkronisasi versi & cacheKey v28 dengan update alur Rekam Video non-destruktif
@@ -105,6 +113,9 @@
     panelAlpha: 0.72,        // opasitas latar kartu (0.72 = 28% transparan)
     headerTitle: "LAPORAN HARIAN",
   };
+
+  var STABILO_BLUE = "#00e5ff";
+  var CREAM_PILL_BG = "rgba(245, 232, 200, 0.40)"; // 60% tembus pandang (opasitas 40%)
 
   var TEMPLATES = {
     classic: {
@@ -929,7 +940,6 @@
     var valMaxW = Math.max(240 * cU, cardW - valX - padX - 16 * cU);
 
     var bodyFont = "800 " + 46 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
-    var clockFont = "900 " + 64 * cU + 'px "Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
     var subMetaFont = "800 " + 42 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
     var labelFont = "800 " + 40 * cU + 'px "Roboto Condensed", "Arial Narrow", "Roboto", sans-serif';
     var codeFont = "800 " + 32.0 * cU + 'px "Roboto Condensed", "Arial Narrow", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
@@ -940,14 +950,54 @@
     var datePartText = timeMatch ? rawWaktu.replace(timeMatch[0], "").replace(/^[\s,•\-|]+|[\s,•\-|]+$/g, "") : "";
     if (!datePartText && timeMatch) datePartText = rawWaktu;
 
-    ctx.font = clockFont;
-    var clockWidth = ctx.measureText(clockText).width;
-    var dateGap = 16 * cU;
-    var dateAvailW = Math.max(120 * cU, valMaxW - clockWidth - dateGap);
-    ctx.font = subMetaFont;
-    var waktuLines = datePartText
-      ? wrapTextLines(ctx, datePartText, dateAvailW)
-      : wrapTextLines(ctx, rawWaktu, valMaxW);
+    var splitClk = clockText.match(/^(\d{1,2}:\d{2}(?::\d{2})?)\s*(WIB|WITA|WIT)?$/i);
+    var clockMainText = splitClk ? splitClk[1] : clockText;
+    var clockTzText = (splitClk && splitClk[2]) ? splitClk[2].toUpperCase() : "";
+
+    var waktuValMaxW = Math.max(240 * cU, cardW - valX - 8 * cU);
+    var dateGap = 14 * cU;
+    var clockTzGap = 8 * cU;
+    var clockFontFamily = '"Roboto Condensed", "DIN Alternate", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    var clockSize = 104 * cU;
+    var clockTzSize = Math.round(clockSize * 0.48);
+    var clockMainFont = "900 " + clockSize + "px " + clockFontFamily;
+    var clockTzFont = "900 " + clockTzSize + "px " + clockFontFamily;
+    var clockWidth = 0;
+    var clockMainWidth = 0;
+    var waktuLines = [];
+
+    // V56: Auto-fit ukuran jam terbesar yang tetap menjaga tanggal <= 2 baris rapi
+    while (clockSize >= 68 * cU) {
+      clockTzSize = Math.round(clockSize * 0.48);
+      clockMainFont = "900 " + clockSize + "px " + clockFontFamily;
+      clockTzFont = "900 " + clockTzSize + "px " + clockFontFamily;
+
+      ctx.font = clockMainFont;
+      clockMainWidth = ctx.measureText(clockMainText).width;
+      var tzW = 0;
+      if (clockTzText) {
+        ctx.font = clockTzFont;
+        tzW = clockTzGap + ctx.measureText(clockTzText).width;
+      }
+      clockWidth = clockMainWidth + tzW;
+
+      var dateAvailW = Math.max(120 * cU, waktuValMaxW - clockWidth - dateGap);
+      ctx.font = subMetaFont;
+      waktuLines = datePartText
+        ? wrapTextLines(ctx, datePartText, dateAvailW)
+        : wrapTextLines(ctx, rawWaktu, waktuValMaxW);
+
+      var allFit = true;
+      for (var wi = 0; wi < waktuLines.length; wi++) {
+        if (ctx.measureText(waktuLines[wi]).width > dateAvailW + 1) {
+          allFit = false;
+          break;
+        }
+      }
+      if (!datePartText || (waktuLines.length <= 2 && allFit)) break;
+      clockSize -= 2 * cU;
+    }
+    var clockFont = clockMainFont;
 
     var rawPersonil = String(meta.personilText || "").trim();
     var personilParts = rawPersonil.split("•");
@@ -987,7 +1037,7 @@
     var coordsLines = (meta.showCoords && meta.coordsText) ? fitLinesStrict(wrapTextLines(ctx, meta.coordsText, valMaxW), 1) : [];
 
     var dateLineH = 48 * cU;
-    var clockRowH = Math.max(lineH * 1.24, 70 * cU, waktuLines.length * dateLineH + 14 * cU);
+    var clockRowH = Math.max(lineH * 1.24, clockSize * 0.96, waktuLines.length * dateLineH + 14 * cU);
     var subRowH = Math.max(lineH * 0.84, 46 * cU);
     var bodyH =
       padTop +
@@ -1026,13 +1076,22 @@
       valMaxW: valMaxW,
       bodyFont: bodyFont,
       clockFont: clockFont,
+      clockMainFont: clockMainFont,
+      clockTzFont: clockTzFont,
+      clockSize: clockSize,
+      clockTzSize: clockTzSize,
+      clockTzGap: clockTzGap,
+      clockMainWidth: clockMainWidth,
+      clockWidth: clockWidth,
+      dateGap: dateGap,
       subMetaFont: subMetaFont,
       labelFont: labelFont,
       codeFont: codeFont,
       clockText: clockText,
+      clockMainText: clockMainText,
+      clockTzText: clockTzText,
       clockRowH: clockRowH,
       subRowH: subRowH,
-      codeFont: codeFont,
       waktuLines: waktuLines,
       personilLines: personilLines,
       areaLines: areaLines,
@@ -1120,16 +1179,36 @@
     ctx.fillStyle = t.bodyText;
     ctx.fillText("Waktu", m.cardX + m.padX, curY);
     ctx.fillText(":", m.cardX + m.colonX, curY);
-    ctx.font = m.clockFont || m.bodyFont;
-    ctx.fillStyle = "#0f172a";
-    var clkTxt = m.clockText || "";
-    ctx.fillText(clkTxt, m.cardX + m.valX, curY);
-    var clkW = ctx.measureText(clkTxt).width;
+    var clsMainTxt = m.clockMainText || m.clockText || "";
+    var clsTzTxt = m.clockTzText || "";
+    var clsMainSz = m.clockSize || 64 * cU;
+    var clsTzSz = m.clockTzSize || Math.round(clsMainSz * 0.48);
+    var clsTzGap = m.clockTzGap || 8 * cU;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.94)";
+    ctx.font = m.clockMainFont || m.clockFont || m.bodyFont;
+    ctx.lineWidth = Math.max(5.0 * cU, clsMainSz * 0.068);
+    ctx.strokeText(clsMainTxt, m.cardX + m.valX, curY);
+    ctx.fillStyle = STABILO_BLUE;
+    ctx.fillText(clsMainTxt, m.cardX + m.valX, curY);
+    var clkW = ctx.measureText(clsMainTxt).width;
+    if (clsTzTxt) {
+      ctx.font = m.clockTzFont || m.clockFont || m.bodyFont;
+      var clsTzY = curY + (clsMainSz - clsTzSz) * 0.30;
+      ctx.lineWidth = Math.max(4.0 * cU, clsTzSz * 0.088);
+      ctx.strokeText(clsTzTxt, m.cardX + m.valX + clkW + clsTzGap, clsTzY);
+      ctx.fillStyle = STABILO_BLUE;
+      ctx.fillText(clsTzTxt, m.cardX + m.valX + clkW + clsTzGap, clsTzY);
+      clkW += clsTzGap + ctx.measureText(clsTzTxt).width;
+    }
+    ctx.restore();
     var dateStr = (m.waktuLines && m.waktuLines.length) ? m.waktuLines.join(" ").trim() : "";
     if (dateStr) {
       ctx.font = m.subMetaFont || m.bodyFont;
       ctx.fillStyle = "#0f172a";
-      var dateX = m.cardX + m.valX + clkW + 16 * cU;
+      var dateX = m.cardX + m.valX + clkW + (m.dateGap || 14 * cU);
       var maxDateW = (m.cardX + m.cardW - m.padX - 8 * cU) - dateX;
       if (maxDateW > 40 * cU) {
         var clippedDate = dateStr;
@@ -1163,7 +1242,7 @@
         var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
         var pR = 7 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.fillStyle = CREAM_PILL_BG;
         ctx.beginPath();
         ctx.moveTo(pX + pR, pY);
         ctx.lineTo(pX + pW - pR, pY);
@@ -1178,9 +1257,23 @@
         ctx.fill();
         ctx.restore();
       }
-      ctx.fillStyle = (label === "Personil") ? "#047857" : ((label === "Area") ? "#0369a1" : (usePill ? "#0f172a" : t.bodyText));
-      for (var i = 0; i < lines.length; i++) {
-        ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+      if (usePill) {
+        ctx.save();
+        ctx.lineJoin = "round";
+        ctx.miterLimit = 2;
+        ctx.lineWidth = 4.6 * cU;
+        ctx.strokeStyle = "rgba(2, 6, 23, 0.94)";
+        ctx.fillStyle = STABILO_BLUE;
+        for (var i = 0; i < lines.length; i++) {
+          ctx.strokeText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+          ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = t.bodyText;
+        for (var i = 0; i < lines.length; i++) {
+          ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
+        }
       }
       curY += lines.length * m.lineH + m.rowGap;
       ctx.fillStyle = t.rowDivider;
@@ -1226,12 +1319,12 @@
     var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v28",
+      "v56",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),
       Math.round(m.cardH),
-      "v54",
+      "v56",
       Math.round(m.headerH),
       Math.round(m.cU * 100),
       alpha.toFixed(2),
@@ -1428,32 +1521,35 @@
     octx.save();
     octx.textBaseline = "middle";
     if (isClean) {
-      // V54: Rata kiri, tanpa kartu/garis tepi, siluet krem transparan ~75%, teks Maroon & Oranye
-      var cleanFontSize = 42.0 * cU;
-      var cleanPadX = 18 * cU;
-      var cleanMaxW = w - m.padX * 2 - cleanPadX * 2;
+      // V56: Rata kiri, krem 60% transparan, Maroon terang (outline putih) + Krem tegas (outline emas menyala)
+      var cleanFontSize = 45.0 * cU;
+      var cleanPadX = 22 * cU;
+      var cleanMaxW = w - m.padX * 2 - cleanPadX * 2 - 6 * cU;
       var cleanUpper = resolvedHeader.toUpperCase();
       var cleanWords = cleanUpper.split(/\s+/);
       var cA = cleanWords.length > 1 ? cleanWords.slice(0, -1).join(" ") + " " : "";
       var cB = cleanWords.length > 1 ? cleanWords[cleanWords.length - 1] : cleanUpper;
+      var cGap = cA ? 4 * cU : 0;
       var cleanFont = "900 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
       octx.font = cleanFont;
-      while (octx.measureText(cA + cB).width > cleanMaxW && cleanFontSize > 22 * cU) {
+      while (((cA ? octx.measureText(cA).width : 0) + cGap + octx.measureText(cB).width) > cleanMaxW && cleanFontSize > 22 * cU) {
         cleanFontSize -= 2 * cU;
         cleanFont = "900 " + cleanFontSize + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
         octx.font = cleanFont;
       }
-      var cTotalW = octx.measureText(cA + cB).width;
+      var cAW = cA ? octx.measureText(cA).width : 0;
+      var cBW = octx.measureText(cB).width;
+      var cTotalW = cAW + cGap + cBW;
       var silX = x + m.padX;
-      var silH = hdrH * 0.62;
+      var silH = hdrH * 0.68;
       var silY = y + (hdrH - silH) / 2;
       var silW = Math.min(w - m.padX * 2, cTotalW + cleanPadX * 2);
       var silR = 12 * cU;
 
-      // Siluet krem transparan ~75% (opasitas 25%), tanpa garis tepi
+      // Siluet krem 60% tembus pandang (opasitas 40%), tanpa garis tepi
       octx.save();
       drawRoundedRect(octx, silX, silY, silW, silH, silR);
-      octx.fillStyle = "rgba(245, 232, 200, 0.25)";
+      octx.fillStyle = CREAM_PILL_BG;
       octx.fill();
       octx.restore();
 
@@ -1462,21 +1558,46 @@
       octx.textAlign = "left";
       octx.lineJoin = "round";
       octx.miterLimit = 2;
-      octx.shadowColor = "rgba(0, 0, 0, 0.55)";
-      octx.shadowBlur = 4 * cU;
+
       if (cA) {
-        octx.lineWidth = 3.2 * cU;
-        octx.strokeStyle = "rgba(255, 250, 240, 0.65)";
+        // Kata pertama: Maroon terang + outline putih tegas
+        octx.save();
+        octx.lineWidth = 5.4 * cU;
+        octx.strokeStyle = "#ffffff";
+        octx.shadowColor = "rgba(15, 23, 42, 0.48)";
+        octx.shadowBlur = 5 * cU;
         octx.strokeText(cA, cStartX, cCenterY);
-        octx.fillStyle = "#800020"; // Maroon
+        octx.shadowBlur = 0;
+        octx.shadowColor = "transparent";
+        octx.fillStyle = "#c8103c";
         octx.fillText(cA, cStartX, cCenterY);
+        octx.restore();
       }
-      var cBX = cStartX + octx.measureText(cA).width;
-      octx.lineWidth = 3.2 * cU;
-      octx.strokeStyle = "rgba(20, 12, 8, 0.55)";
+
+      // Kata kedua: Krem tegas + outline emas menyala berlapis
+      var cBX = cStartX + cAW + cGap;
+      octx.save();
+      octx.lineWidth = 8.4 * cU;
+      octx.strokeStyle = "rgba(69, 26, 3, 0.55)";
+      octx.shadowColor = "rgba(250, 204, 21, 0.95)";
+      octx.shadowBlur = 14 * cU;
       octx.strokeText(cB, cBX, cCenterY);
-      octx.fillStyle = "#f97316"; // Oranye
+
+      octx.lineWidth = 5.4 * cU;
+      octx.strokeStyle = "#f59e0b";
+      octx.shadowColor = "rgba(253, 224, 71, 0.95)";
+      octx.shadowBlur = 9 * cU;
+      octx.strokeText(cB, cBX, cCenterY);
+
+      octx.shadowBlur = 0;
+      octx.shadowColor = "transparent";
+      octx.lineWidth = 3.0 * cU;
+      octx.strokeStyle = "#d97706";
+      octx.strokeText(cB, cBX, cCenterY);
+
+      octx.fillStyle = "#fff4d1";
       octx.fillText(cB, cBX, cCenterY);
+      octx.restore();
     } else {
       var titleFont = "800 " + 38.0 * cU + 'px "Roboto Condensed", "Arial Narrow", "DIN Alternate", "Roboto", sans-serif';
       octx.font = titleFont;
@@ -1516,12 +1637,14 @@
     ctx.font = m.bodyFont;
     ctx.lineJoin = "round";
 
-    function drawReadableText(txt, tx, ty, fillColor, isSub) {
+    function drawReadableText(txt, tx, ty, fillColor, isSub, customStrokeW) {
       ctx.save();
       ctx.lineJoin = "round";
       ctx.miterLimit = 2;
-      ctx.lineWidth = (isSub ? 4.2 : 5.4) * cU;
-      ctx.strokeStyle = "rgba(2, 6, 23, 0.92)";
+      ctx.lineWidth = (typeof customStrokeW === "number" && customStrokeW > 0)
+        ? customStrokeW
+        : (isSub ? 4.2 : 5.4) * cU;
+      ctx.strokeStyle = "rgba(2, 6, 23, 0.94)";
       ctx.strokeText(txt, tx, ty);
       ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
       ctx.shadowBlur = 4 * cU;
@@ -1533,19 +1656,33 @@
     }
 
     var waktuTopY = m.bodyY + m.padTop;
-    var clockMidY = waktuTopY + Math.min(m.clockRowH * 0.5, 36 * cU);
+    var clockMidY = waktuTopY + m.clockRowH * 0.5;
     ctx.save();
     ctx.font = m.labelFont || m.bodyFont;
     drawReadableText("Waktu", m.cardX + m.padX, clockMidY, t.labelGold, false);
     drawReadableText(":", m.cardX + m.colonX, clockMidY, t.labelGold, false);
-    ctx.font = m.clockFont || m.bodyFont;
-    var clkTxt = m.clockText || "";
-    drawReadableText(clkTxt, m.cardX + m.valX, clockMidY, "#fef08a", false);
-    var clkW = ctx.measureText(clkTxt).width;
+
+    // V56: Jam biru stabilo besar tanpa background krem; hari/tanggal/tahun tetap putih
+    var mainTxt = m.clockMainText || m.clockText || "";
+    var tzTxt = m.clockTzText || "";
+    var mainSz = m.clockSize || 64 * cU;
+    var tzSz = m.clockTzSize || Math.round(mainSz * 0.48);
+    var tzGap = m.clockTzGap || 8 * cU;
+
+    ctx.font = m.clockMainFont || m.clockFont || m.bodyFont;
+    drawReadableText(mainTxt, m.cardX + m.valX, clockMidY, STABILO_BLUE, false, Math.max(5.6 * cU, mainSz * 0.072));
+    var totalClkW = ctx.measureText(mainTxt).width;
+    if (tzTxt) {
+      ctx.font = m.clockTzFont || m.clockFont || m.bodyFont;
+      var tzY = clockMidY + (mainSz - tzSz) * 0.30;
+      drawReadableText(tzTxt, m.cardX + m.valX + totalClkW + tzGap, tzY, STABILO_BLUE, false, Math.max(4.4 * cU, tzSz * 0.092));
+      totalClkW += tzGap + ctx.measureText(tzTxt).width;
+    }
+
     var dateLines = (m.waktuLines && m.waktuLines.length) ? m.waktuLines : [];
     if (dateLines.length) {
       ctx.font = m.subMetaFont || m.bodyFont;
-      var dateX = m.cardX + m.valX + clkW + 16 * cU;
+      var dateX = m.cardX + m.valX + totalClkW + (m.dateGap || 14 * cU);
       var dLineH = m.dateLineH || (48 * cU);
       var dateBlockH = dateLines.length * dLineH;
       var dateStartY = dateLines.length === 1
@@ -1562,45 +1699,30 @@
     function row(label, lines) {
       drawReadableText(label, m.cardX + m.padX, curY, t.labelGold);
       drawReadableText(":", m.cardX + m.colonX, curY, t.labelGold);
-      var valColor = (label === "Personil") ? "#047857" : ((label === "Area") ? "#0369a1" : "#ffffff");
       var usePill = (label === "Personil" || label === "Area") && lines.length > 0;
+      var valColor = usePill ? STABILO_BLUE : "#ffffff";
       if (usePill) {
         var maxLineW = 0;
         for (var j = 0; j < lines.length; j++) {
           var lw = ctx.measureText(lines[j]).width;
           if (lw > maxLineW) maxLineW = lw;
         }
-        var pPadX = 8 * cU;
-        var pPadY = 3.5 * cU;
+        var pPadX = 10 * cU;
+        var pPadY = 4 * cU;
         var pX = m.cardX + m.valX - pPadX;
         var pY = curY - m.lineH * 0.45 - pPadY;
         var pW = Math.min(maxLineW + pPadX * 2, m.cardW - m.valX - m.padX + pPadX * 2);
         var pH = lines.length * m.lineH - m.lineH * 0.08 + pPadY * 2;
-        var pR = 7 * cU;
+        var pR = 8 * cU;
         ctx.save();
-        ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
-        ctx.beginPath();
-        ctx.moveTo(pX + pR, pY);
-        ctx.lineTo(pX + pW - pR, pY);
-        ctx.quadraticCurveTo(pX + pW, pY, pX + pW, pY + pR);
-        ctx.lineTo(pX + pW, pY + pH - pR);
-        ctx.quadraticCurveTo(pX + pW, pY + pH, pX + pW - pR, pY + pH);
-        ctx.lineTo(pX + pR, pY + pH);
-        ctx.quadraticCurveTo(pX, pY + pH, pX, pY + pH - pR);
-        ctx.lineTo(pX, pY + pR);
-        ctx.quadraticCurveTo(pX, pY, pX + pR, pY);
-        ctx.closePath();
+        drawRoundedRect(ctx, pX, pY, pW, pH, pR);
+        ctx.fillStyle = CREAM_PILL_BG;
         ctx.fill();
         ctx.restore();
       }
       for (var i = 0; i < lines.length; i++) {
         if (usePill) {
-          ctx.save();
-          ctx.shadowBlur = 0;
-          ctx.shadowColor = "transparent";
-          ctx.fillStyle = valColor;
-          ctx.fillText(lines[i], m.cardX + m.valX, curY + i * m.lineH);
-          ctx.restore();
+          drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, valColor, false, 4.8 * cU);
         } else {
           drawReadableText(lines[i], m.cardX + m.valX, curY + i * m.lineH, valColor);
         }

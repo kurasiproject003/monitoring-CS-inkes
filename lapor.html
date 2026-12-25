@@ -1746,7 +1746,7 @@
     </div>
     <div class="wdh-bottom-links">
       <button type="button" id="btnNavTentang" class="wdh-app-nav-btn">Tentang Kami</button>
-      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V55)</button>
+      <button type="button" id="btnNavUpdateVersion" class="wdh-app-nav-btn primary">Last Update (V56)</button>
     </div>
   </section>
 
@@ -1933,7 +1933,7 @@
     <div class="wdh-info-box">
       <h3 id="wdhInfoTitle">Versi Aplikasi</h3>
       <div id="wdhInfoBody">
-        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V55</strong> (cache-buster <code>v=20261225-55</code>).</p>
+        <p><strong>Monitoring CS InKes</strong> — Versi <strong>V56</strong> (cache-buster <code>v=20261225-56</code>).</p>
       </div>
       <div class="wdh-info-actions">
         <button type="button" id="wdhInfoClose" class="wdh-info-btn ok">Tutup</button>
@@ -1941,8 +1941,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261225-55"></script>
-  <script type="module" src="lapor.js?v=20261225-55"></script>
+  <script src="./watermark.js?v=20261225-56"></script>
+  <script type="module" src="lapor.js?v=20261225-56"></script>
   <script>
     (function () {
       try {
@@ -2429,7 +2429,7 @@
   var btnVideoStep2 = document.getElementById("btnQrVideoFromStep2");
   if (!overlay || !mount) return;
 
-  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-55";
+  var currentKameraUrl = "./kamera.html?mode=video&from=lapor_overlay&subfolder=Video_Laporan&videoSubFolder=Video_Laporan&v=20261225-56";
   var prevBodyOverflow = "";
   var activeFrame = null;
 
@@ -2492,7 +2492,7 @@
     params.set("keepDraft", "1");
     params.set("subfolder", "Video_Laporan");
     params.set("videoSubFolder", "Video_Laporan");
-    params.set("v", "20261225-55");
+    params.set("v", "20261225-56");
 
     try { localStorage.setItem("wdh_video_subfolder_v1", "Video_Laporan"); } catch (e) {}
     return "./kamera.html?" + params.toString();
@@ -2674,7 +2674,7 @@
             "Tentang Kami",
             "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
             "<p>Sistem pelaporan lapangan harian, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V55</strong> (<code>20261225-55</code>)</p>"
+            "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V56</strong> (<code>20261225-56</code>)</p>"
           );
         });
       }
@@ -2700,7 +2700,7 @@
             }
           } catch (err) {}
           var url = new URL(window.location.href);
-          url.searchParams.set("v", "20261225-55");
+          url.searchParams.set("v", "20261225-56");
           url.searchParams.set("_upd", String(Date.now()));
           window.location.replace(url.toString());
         });

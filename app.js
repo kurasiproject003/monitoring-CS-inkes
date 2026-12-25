@@ -3238,7 +3238,7 @@ if (document.readyState === "loading") {
       "Tentang Kami",
       "<p><strong>Institut Kesehatan (InKes) — Tim Fasilitas &amp; Kebersihan</strong></p>" +
       "<p>Sistem monitoring kehadiran, inspeksi gedung, dokumentasi foto/video ber-watermark, dan verifikasi terintegrasi Google Drive &amp; Firebase.</p>" +
-      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V55</strong> (<code>20261225-55</code>)</p>"
+      "<p style=\"font-size:0.8rem; opacity:0.8; margin-bottom:0;\">Versi aplikasi: <strong>V56</strong> (<code>20261225-56</code>)</p>"
     );
   });
 
@@ -3261,7 +3261,7 @@ if (document.readyState === "loading") {
       }
     } catch (_) {}
     const url = new URL(window.location.href);
-    url.searchParams.set("v", "20261225-55");
+    url.searchParams.set("v", "20261225-56");
     url.searchParams.set("_upd", String(Date.now()));
     window.location.replace(url.toString());
   });

@@ -2,8 +2,8 @@
 
 Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapangan, absensi harian, inspeksi fasilitas, pengambilan foto/video ber-*timestamp watermark*, papan informasi & panduan kerja, serta verifikasi keaslian media untuk tim *Cleaning Service* / *Building Coordinator* di **Institut Widya Dharma Husada (InKes WDH)**, Tangerang Selatan.
 
-* **Versi aktif**: `V67` (`20261226-67`)
-* **Cache Service Worker**: `monitoring-cs-inkes-v20261226-67-r1`
+* **Versi aktif**: `V68` (`20261226-68` / `r2`)
+* **Cache Service Worker**: `monitoring-cs-inkes-v20261226-68-r2`
 * **Backend**: Firebase (`monitoring-db057`), Google Apps Script (`Code_GAS_Drive.txt`, versi `2026.12.23`), dan Google Drive
 * **Riwayat perubahan lengkap**: lihat [`CHANGELOG.md`](./CHANGELOG.md)
 
@@ -13,7 +13,7 @@ Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapang
 
 ### 1. Halaman Utama & Dasbor (`index.html`, `app.js`, `style.css`)
 * **Navigasi Drawer Samping (`#leftDrawer`)**: Menu teks ringkas tanpa bungkus kartu dengan penanda aktif garis vertikal `3px` di tepi kiri (`Dasbor`, `Info & Panduan Kerja`, `Monitoring Tim (SPV)`, serta menu aksi cepat berkartu: Foto/Kirim Laporan, Rekam Video Laporan, Laporan Bulanan CS-INKES, dan Cek Keaslian Foto & Video).
-* **Kartu Jadwal Rutin Aktif (`V67`)**:
+* **Kartu Jadwal Rutin Aktif (sejak `V67`)**:
   * **Standby**: Kartu putih polos saat di luar jam jadwal rutin.
   * **Aktif**: Garis tepi hijau neon ketika sesi rutin sedang berlangsung, dilengkapi bilah progres waktu (`Sisa X mnt (Y%)`) yang berubah penanda saat sisa waktu `≤ 15 menit`.
   * **Chip Area Profil**: Menampilkan daftar area tugas dari profil pengguna dengan status pelaporan hari ini (`is-done` / `is-pending`), sambil melewati label area umum seperti `Semua Area` atau `Seluruh Gedung`.
@@ -31,7 +31,7 @@ Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapang
   * **Notifikasi Real-Time & Konfirmasi Wajib Dibaca (`#infoAckModal`)**: Himbauan prioritas `PENTING` yang belum dikonfirmasi tampil otomatis dalam antrean popup dan menyimpan tanda baca per pengguna ke Firestore (`users/{uid}.ackAnnouncements`) serta `localStorage` (`wdh_ack_ann_<uid>`).
 * **Monitoring Tim (SPV)**: Panel pemantauan kehadiran/laporan harian per tanggal (`#spvDateFilter` dengan kontras penuh di mode terang & gelap), cetak/unduh poster QR Laporan, serta pengaturan integrasi Google Drive.
 * **Setting Sistem (Footer Drawer)**:
-  * **Integrasi GDrive** (khusus SPV), **Edit Profil**, **Tema Terang / Gelap** (`wdh_app_theme`), **Tentang Kami**, dan **Last Update (V67)**.
+  * **Integrasi GDrive** (khusus SPV), **Edit Profil**, **Tema Terang / Gelap** (`wdh_app_theme`), **Tentang Kami**, dan **Last Update (V68)**.
 
 ### 2. Alur Pelaporan 4 Tahap (`lapor.html`, `lapor.js`)
 * **Navigasi 4 Tahap**: `Akun` → `Area` → `Foto/Video` → `Keterangan`, dilengkapi tombol **Langsung Rekam Video Area Ini**, **Ubah Foto**, toggle pratinjau **Tampilkan Foto Tersimpan**, serta tombol **Upload ke Drive & Kirim**.
@@ -48,12 +48,14 @@ Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapang
 ### 3. Kamera Foto & Video Terpadu (`kamera.html`, `kamera.js`, `kamera.css`)
 * **Mode FOTO**: Memakai kamera bawaan HP (`<input type="file" capture="environment">`) tanpa *crop*/*zoom* WebRTC, lalu distempel watermark sesuai rasio asli foto.
 * **Mode VIDEO**: Perekaman langsung via `MediaRecorder` + WebRTC *live canvas* dengan output utama `.mp4` (kompatibel WhatsApp) dan fallback `.webm`.
+* **Tombol Cepat Template (`V68`)**: 3 pilihan instan di mode foto (`Armor Polos`, `Armor InKes`, `Lama Soft`) yang tersinkronisasi dengan `lapor.html`.
 * **Parameter URL**: `?area=<NAMA_AREA_ENCODE>&from=<index|lapor>&mode=<photo|video>`.
 
 ### 4. Mesin Watermark & Timestamp (`watermark.js`)
 * **Tipografi Offline**: Menggunakan font lokal **`Noto Sans ExtraCondensed`** (`Medium 500`, `SemiBold 600`, `Bold 700`) dalam format `.woff2` yang di-*precache* oleh `sw.js`.
 * **Strip Kaca Gelap Adaptif (`V59`)**: Latar strip gelap mengikuti panjang teks tiap baris dengan opasitas adaptif (`0.48–0.72`) berdasarkan *luminance* foto.
-* **Teks Tepi Kanan Polos (`V66`)**: Dua teks tepi kanan atas dan vertikal tampil putih polos (`#ffffff`) tanpa garis aksen biru, scrim, outline, maupun bayangan.
+* **Badge Saturn Verified & Teks Tepi Kanan (`V68`)**: Stempel kanan atas menampilkan ikon planet Saturnus (`drawSaturnBadge`) + `"Saturn verified"`, serta teks vertikal tepi kanan `"🛡️ 100% asli terverifikasi sistem"`, keduanya tanpa garis biru dan dilengkapi *outline* serta *shadow* tipis tegas agar tetap kontras di berbagai latar.
+* **Riwayat Teks Tepi Polos (`V66`)**: Sempat diubah putih polos tanpa *outline*/*shadow* sebelum dipertegas kembali pada `V68`.
 * **Kotak Kode Asli Ramah OCR (`V66`)**: Memakai font monospace lebar normal (`Bold 34 cU`) dengan *padding* putih kiri/kanan lebih lega di dalam kotak putih solid agar terbaca akurat oleh pemindai OCR.
 * **Template**:
   * `armor_clean` (*Armor Polos*): Tema Iron Man tanpa nama/logo institusi.
@@ -87,7 +89,7 @@ Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapang
 | `cek.html`, `cek.js` | Verifikasi kode `WDH-...`, pemindai OCR Tesseract.js multi-pass, dan pratinjau *crop* manual. |
 | `qrcode-gen.js` | Generator QR Code di sisi klien untuk poster QR laporan. |
 | `firebase-config.js` | Konfigurasi Firebase terpusat (`monitoring-db057`). |
-| `manifest.json`, `sw.js` | Konfigurasi instalasi PWA dan *service worker* cache (`monitoring-cs-inkes-v20261226-67-r1`). |
+| `manifest.json`, `sw.js` | Konfigurasi instalasi PWA dan *service worker* cache (`monitoring-cs-inkes-v20261226-68-r2`). |
 | `Code_GAS_Drive.txt` | Kode Google Apps Script (*Drive Bridge* versi `2026.12.23`) untuk foto, `Video_Laporan`, ZIP, dan foto profil. |
 | `Code_GAS_Drive_PATCH_v28.txt` | Arsip potongan patch pemisahan subfolder `Video_Laporan` (v28). |
 | `NotoSansExtraCondensed-{Medium,SemiBold,Bold}.woff2` | Font lokal offline untuk teks isi kartu watermark. |
@@ -138,6 +140,6 @@ Aplikasi web operasional (PWA / GitHub Pages) untuk monitoring kebersihan lapang
 
 ## Deployment & Troubleshooting Cache
 
-1. **Unggah Berkas Rilis**: Timpa 11 berkas inti dari paket pembaruan aplikasi (`app.js`, `cek.html`, `cek.js`, `firebase-config.js`, `index.html`, `kamera.html`, `lapor.html`, `lapor.js`, `manifest.json`, `sw.js`, `watermark.js`) ke root repositori GitHub Pages.
-2. **Sinkronisasi Versi**: Pastikan parameter query `?v=20261226-67` pada berkas HTML/manifest/watermark konsisten dengan `CACHE_NAME` di `sw.js` (`monitoring-cs-inkes-v20261226-67-r1`).
+1. **Unggah Berkas Rilis**: Timpa seluruh berkas yang diperbarui dari paket rilis `V68 r2` (`index.html`, `app.js`, `lapor.html`, `kamera.html`, `cek.html`, `manifest.json`, `watermark.js`, `sw.js`, `README.md`, `CHANGELOG.md`) ke root repositori GitHub Pages.
+2. **Sinkronisasi Versi**: Pastikan parameter query `?v=20261226-68` pada berkas HTML/manifest/watermark konsisten dengan `CACHE_NAME` di `sw.js` (`monitoring-cs-inkes-v20261226-68-r2`).
 3. **Pembaruan di HP Pengguna**: Jika tampilan lama masih muncul setelah deploy, lakukan *hard refresh*, tekan **Hapus Cache & Muat Ulang** (`#btnResetSwCache`), atau pastikan versi `CACHE_NAME` di `sw.js` sudah dinaikkan.

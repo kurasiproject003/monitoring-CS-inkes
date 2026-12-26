@@ -1,8 +1,25 @@
 # Changelog — Monitoring CS In-House InKes WDH (`monitoring-cs-inkes`)
 
-Seluruh perubahan utama yang tercatat di bawah ini disusun secara kronologis terbalik berdasarkan kode sumber dan arsip patch yang terverifikasi hingga rilis **V67 (`20261226-67`)**.
+Seluruh perubahan utama yang tercatat di bawah ini disusun secara kronologis terbalik berdasarkan kode sumber dan arsip patch yang terverifikasi hingga rilis **V68 (`20261226-68` / `r2`)**.
 
-> **Cakupan Arsip**: Rincian di bawah berfokus pada versi yang terekam langsung dalam kode sumber/patch (`V5–V10`, `V20`, `V27–V28`, `V56–V67`). Detail mikro di antara `V21–V26` dan `V29–V55` tidak dicantumkan agar tetap akurat tanpa asumsi.
+> **Cakupan Arsip**: Rincian di bawah berfokus pada versi yang terekam langsung dalam kode sumber/patch (`V5–V10`, `V20`, `V27–V28`, `V56–V68`). Detail mikro di antara `V21–V26` dan `V29–V55` tidak dicantumkan agar tetap akurat tanpa asumsi.
+
+---
+
+## V68 (`20261226-68` / `CACHE_NAME: monitoring-cs-inkes-v20261226-68-r2`)
+**Ditambahkan & Diperbarui**
+* **Badge Saturn Verified di Watermark (`watermark.js`)**:
+  * Menambahkan fungsi `drawSaturnBadge(...)` (ikon planet Saturnus dengan cincin belakang/depan & pita tipis menyesuaikan tema `armor_clean`, `armor`, dan `classic`) disertai label **`Saturn verified`** di kanan atas.
+  * Mengubah teks vertikal tepi kanan menjadi **`🛡️ 100% asli terverifikasi sistem`** (tanpa garis aksen biru).
+  * Menerapkan *outline* (`rgba(2, 6, 23, 0.88)`) dan *shadow* tipis tegas (`shadowBlur: 4.5`) pada kedua teks tepi agar tetap tajam di latar terang maupun gelap.
+* **Tombol Cepat Template di Kamera (`kamera.html`)**: Menambahkan tombol cepat ke-3 **`Armor Polos`** (`data-wm-quick="armor_clean"`) pada `.wm-quick-switch` serta menyelaraskan label menjadi **`Armor Polos`**, **`Armor InKes`**, dan **`Lama Soft`** seperti di `lapor.html` (default aktif `armor_clean`).
+* **Sinkronisasi Penuh Rilis `V68 r2` (10 File)**:
+  * Menyelaraskan tombol `Last Update (V68)`, modal versi (`V68` / `20261226-68`), tautan *cache-buster* kamera & muat ulang (`v=20261226-68`), `cek.html`, dan `manifest.json`.
+  * Memperbarui query font `.woff2?v=20261226-68`, header dokumentasi, dan `cacheKey` layer statis `watermark.js` (`"v59"` → `"v68"`).
+  * Menaikkan `CACHE_NAME` di `sw.js` dari `-r1` ke `monitoring-cs-inkes-v20261226-68-r2` serta memperbarui `README.md` dan `CHANGELOG.md`.
+
+**Catatan Aset Repositori**
+* Berkas referensi `logo-INKES.webp` belum ada dengan nama persis tersebut di root arsip (yang tersedia: `(logo-INKES.webp`, `logo_INKES.webp`, dan fallback aktif `logo-INKES.png`). Tidak diubah pada rilis ini agar aman; perapihan nama file dapat dilakukan terpisah.
 
 ---
 

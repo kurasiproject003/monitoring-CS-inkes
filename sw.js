@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261226-68-r1";
+const CACHE_NAME = "monitoring-cs-inkes-v20261226-68-r2";
 const OFFLINE_APP_ASSETS = [
   "./cek.html",
   "./cek.js",

@@ -1,6 +1,11 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261226-68 (V68 — Saturn Verified)
+ * Versi: v20261226-68 (V68 — Saturn Verified, r2)
+ * Pembaruan V68 (v20261226-68):
+ *  - Menambahkan badge planet Saturnus (`drawSaturnBadge`) + teks "Saturn verified" di kanan atas
+ *    dan teks vertikal "🛡️ 100% asli terverifikasi sistem" di tepi kanan dengan outline & shadow tipis tegas.
+ *  - Sinkronisasi query font offline `.woff2?v=20261226-68` dan cacheKey layer statis menjadi "v68".
+ *
  * Pembaruan V66 (v20261226-67):
  *  - Menghilangkan garis biru aksen, auto-scrim gelap, outline, dan shadow pada dua teks
  *    tepi kanan atas & tepi kanan vertikal sehingga hanya tampil teks putih polos (#ffffff).
@@ -361,9 +366,9 @@
       return Promise.resolve(false);
     }
     var specs = [
-      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261226-67" },
-      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261226-67" },
-      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261226-67" },
+      { weight: "500", file: "./NotoSansExtraCondensed-Medium.woff2?v=20261226-68" },
+      { weight: "600", file: "./NotoSansExtraCondensed-SemiBold.woff2?v=20261226-68" },
+      { weight: "700", file: "./NotoSansExtraCondensed-Bold.woff2?v=20261226-68" },
     ];
     wmFontsPromise = Promise.all(
       specs.map(function (sp) {
@@ -1691,7 +1696,7 @@
     var hasHelmetImg = !!(activeBgImg && activeBgImg.complete && activeBgImg.naturalWidth > 0);
     var resolvedHeader = String(headerTitle || getHeaderTitle()).trim() || DEFAULT_CONFIG.headerTitle;
     var cacheKey = [
-      "v59",
+      "v68",
       resolvedHeader,
       tplName,
       Math.round(m.cardW),

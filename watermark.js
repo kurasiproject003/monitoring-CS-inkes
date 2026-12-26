@@ -1,6 +1,9 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261226-68 (V68 — Saturn Verified, r2)
+ * Versi: v20261226-68 (V68 — Saturn Verified, r3)
+ * Pembaruan V68 r3 (v20261226-68):
+ *  - Mendukung logo kustom `./logo-saturnus.webp` pada badge kanan atas Watermark
+ *    dengan fallback otomatis ke `drawSaturnBadge(...)` jika file tidak tersedia.
  * Pembaruan V68 (v20261226-68):
  *  - Menambahkan badge planet Saturnus (`drawSaturnBadge`) + teks "Saturn verified" di kanan atas
  *    dan teks vertikal "🛡️ 100% asli terverifikasi sistem" di tepi kanan dengan outline & shadow tipis tegas.
@@ -489,6 +492,12 @@
       "./ironman-head.png",
       "./ironman-helmet.png",
     ],
+    saturn: [
+      "./logo-saturnus.webp",
+      "./logo-Saturnus.webp",
+      "./logo-saturnus.png",
+      "./logo-saturnus.jpg",
+    ],
   };
 
   // Cache offscreen canvas agar perekaman video HP tetap ringan
@@ -937,12 +946,14 @@
       loadFirstLogo(p.inkes),
       loadFirstLogo(p.k3),
       loadFirstLogo(p.helmet),
+      loadFirstLogo(p.saturn),
       ensureWatermarkFonts(),
     ]).then(function (res) {
       return {
         inkes: res[0],
         k3: res[1],
         helmet: res[2],
+        saturn: res[3],
         csInkes: null,
       };
     });
@@ -1165,21 +1176,38 @@
     ctx.restore();
   }
 
-  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName) {
+  function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName, sceneLuma, logos) {
     var isArmor = isArmorTemplate(tplName);
     var isClean = tplName === "armor_clean";
     var sU = u * DEFAULT_CONFIG.stampScale;
     var vU = u * DEFAULT_CONFIG.vertScale;
+    var saturnImg = logos && logos.saturn && logos.saturn.naturalWidth > 0 ? logos.saturn : null;
 
-    // 1) Kanan sebelah atas: Logo Saturnus + teks "Saturn verified" (tanpa garis biru, dengan outline & shadow tipis tegas)
+    // 1) Kanan sebelah atas: Logo Saturnus (logo-saturnus.webp jika tersedia, fallback ke drawSaturnBadge) + teks "Saturn verified"
     var saturnR = 13 * sU;
-    var saturnCx = width - 22 * u - saturnR * 1.55;
+    var saturnSize = saturnR * 2.55;
+    var saturnCx = width - 22 * u - (saturnImg ? saturnSize / 2 : saturnR * 1.55);
     var saturnCy = 28 * sU;
-    var trRight = saturnCx - saturnR * 1.95;
+    var trRight = saturnImg
+      ? (saturnCx - saturnSize / 2 - 8 * sU)
+      : (saturnCx - saturnR * 1.95);
     var trTextY = saturnCy;
     var saturnFont = "700 " + 17.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
 
-    drawSaturnBadge(ctx, saturnCx, saturnCy, saturnR, tplName);
+    if (saturnImg) {
+      var imgRatio = saturnImg.naturalWidth / Math.max(1, saturnImg.naturalHeight);
+      var drawW = imgRatio >= 1 ? saturnSize : saturnSize * imgRatio;
+      var drawH = imgRatio >= 1 ? saturnSize / imgRatio : saturnSize;
+      ctx.save();
+      ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
+      ctx.shadowBlur = 4.5 * sU;
+      ctx.shadowOffsetX = 0.6 * sU;
+      ctx.shadowOffsetY = 1.0 * sU;
+      ctx.drawImage(saturnImg, saturnCx - drawW / 2, saturnCy - drawH / 2, drawW, drawH);
+      ctx.restore();
+    } else {
+      drawSaturnBadge(ctx, saturnCx, saturnCy, saturnR, tplName);
+    }
 
     ctx.save();
     ctx.textAlign = "right";
@@ -2363,7 +2391,7 @@
     var metrics = computeCardMetrics(ctx, width, height, u, resolvedMeta, tplName);
     var sceneLuma = getSceneLuma(ctx, width, height, metrics);
 
-    drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName, sceneLuma);
+    drawCornerAndEdge(ctx, width, height, u, resolvedMeta.kodeAsli, tplName, sceneLuma, logos);
 
     if (isArmorTemplate(tplName)) {
       drawArmorCard(ctx, metrics, resolvedMeta, logos, tplName, sceneLuma);

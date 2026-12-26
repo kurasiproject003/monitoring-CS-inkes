@@ -1,4 +1,4 @@
-const CACHE_NAME = "monitoring-cs-inkes-v20261226-68-r2";
+const CACHE_NAME = "monitoring-cs-inkes-v20261226-68-r3";
 const OFFLINE_APP_ASSETS = [
   "./cek.html",
   "./cek.js",
@@ -28,6 +28,7 @@ const FONT_FILENAMES = [
 const ICON_ASSETS = [
   "./manifest.json",
   "./ironman-head.webp",
+  "./logo-saturnus.webp",
   "./icon-192.png",
   "./icon-512.png",
   "./icon-maskable-512.png",
@@ -37,6 +38,7 @@ const ICON_ASSETS = [
 const ICON_FILENAMES = [
   "/manifest.json",
   "/ironman-head.webp",
+  "/logo-saturnus.webp",
   "/icon-192.png",
   "/icon-512.png",
   "/icon-maskable-512.png",

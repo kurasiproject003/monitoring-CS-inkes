@@ -1,4 +1,4 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
   GoogleAuthProvider,
@@ -7,8 +7,9 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+  onAuthStateChanged,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore,
   doc,
@@ -19,16 +20,12 @@ import {
   collection,
   onSnapshot,
   serverTimestamp
-} from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDfeYeDK1vJ5tBW9nmFl5CoGC5ql3bTpis",
-  authDomain: "monitoring-db057.firebaseapp.com",
-  projectId: "monitoring-db057",
-  storageBucket: "monitoring-db057.firebasestorage.app",
-  messagingSenderId: "1022876805782",
-  appId: "1:1022876805782:web:9a79a931445bdda4b570b7"
-};
+const FIREBASE_CONFIG = window.WDH_FIREBASE_CONFIG;
+if (!FIREBASE_CONFIG || !FIREBASE_CONFIG.apiKey) {
+  throw new Error("Konfigurasi Firebase belum dimuat (firebase-config.js tidak ditemukan).");
+}
 
 const DEFAULT_SPV_EMAILS = [
   "khusnuladim3@gmail.com",
@@ -45,11 +42,11 @@ const MAX_HASH_HISTORY_DAYS = 3;
 const MAX_HASH_HISTORY_ITEMS = 150;
 
 const WORKDAY_SESSIONS = [
-  { id: "pagi-opening", label: "Jadwal Pagi 1 — Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
-  { id: "pagi-lanjutan", label: "Jadwal Pagi 2 — Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
-  { id: "siang-rutin", label: "Jadwal Siang — Pembersihan & Cek AC (12:30 - 17:00)", startMin: 750, endMin: 1020 },
-  { id: "malam-sore", label: "Jadwal Malam 1 — Cek AC Kelas (18:00 - 19:00)", startMin: 1080, endMin: 1140 },
-  { id: "malam-closing", label: "Jadwal Malam 2 — Closing Operasional (21:00 - 22:00)", startMin: 1260, endMin: 1320 },
+  { id: "pagi-opening", label: "Jadwal Pagi 1 | Opening Routine (06:00 - 08:30)", startMin: 360, endMin: 510 },
+  { id: "pagi-lanjutan", label: "Jadwal Pagi 2 | Sesi Pagi Lanjutan (09:00 - 11:30)", startMin: 540, endMin: 690 },
+  { id: "siang-rutin", label: "Jadwal Siang | Pembersihan & Cek AC (12:30 - 17:00)", startMin: 750, endMin: 1020 },
+  { id: "malam-sore", label: "Jadwal Malam 1 | Cek AC Kelas (18:00 - 19:00)", startMin: 1080, endMin: 1140 },
+  { id: "malam-closing", label: "Jadwal Malam 2 | Closing Operasional (21:00 - 22:00)", startMin: 1260, endMin: 1320 },
   { id: "temuan-khusus", label: "Laporan Rutin / Temuan Sarpras / Event", startMin: -1, endMin: -1 }
 ];
 
@@ -254,6 +251,45 @@ let unsubTodayAtt = null;
 
 const urlParams = new URLSearchParams(window.location.search);
 const qrPresetArea = (urlParams.get("area") || "").trim();
+const qrDirectStepParam = (urlParams.get("step") || "").trim();
+const qrDirectModeParam = (urlParams.get("direct") || "").trim().toLowerCase();
+const isDirectPhotoMode =
+  qrDirectStepParam === "3" ||
+  qrDirectModeParam === "foto" ||
+  qrDirectModeParam === "photo";
+
+const STEP_DISPLAY_NUM = { 1: "1", 2: "2", 3: "2", 4: "3" };
+
+function isStep2HiddenMode() {
+  const pillStep2 = document.getElementById("pillStep2");
+  return isDirectPhotoMode || !pillStep2 || pillStep2.classList.contains("hidden");
+}
+
+function getEffectiveAreaValue() {
+  const inputVal = (document.getElementById("qrAreaInput")?.value || "").trim();
+  if (inputVal) return inputVal;
+  if (qrPresetArea) return qrPresetArea;
+  const gVal = (document.getElementById("qrGedungSelectStep3")?.value || "").trim();
+  const aVal = (document.getElementById("qrAreaSelectStep3")?.value || "").trim();
+  if (gVal && aVal) return `${gVal} - ${aVal}`;
+  if (gVal || aVal) return gVal || aVal;
+  try {
+    const saved = (localStorage.getItem("wdh_wm_custom_area_v1") || "").trim();
+    if (saved) return saved;
+  } catch (_) {}
+  return "All Area";
+}
+
+function focusStep3AreaSelector() {
+  const box = document.getElementById("step3AreaEditBox");
+  const target = document.getElementById("qrGedungSelectStep3") || document.getElementById("qrAreaSelectStep3");
+  if (box) {
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.classList.add("v52-focus-flash");
+    setTimeout(() => box.classList.remove("v52-focus-flash"), 1400);
+  }
+  if (target) target.focus();
+}
 
 function isDriveUploadConfigured() {
   return Boolean(systemConfig.gasUrl && systemConfig.driveFolderUrl);
@@ -353,16 +389,16 @@ function openQrVideoCameraApp() {
     const lanjut = confirm(
       `⚠️ ANDA BELUM UPLOAD KE GOOGLE DRIVE!\n\n` +
       `Masih ada ${queuedPhotos.length} foto yang belum dikirim ke Google Drive.\n` +
-      `• Tekan "Batal" untuk upload foto dulu di Tahap 4.\n` +
+      `• Tekan "Batal" untuk upload foto dulu di Tahap 3.\n` +
       `• Tekan "OK" untuk tetap membuka Kamera Rekam Video Live.`
     );
     if (!lanjut) return;
   }
   const areaVal = (document.getElementById("qrAreaInput")?.value || "").trim();
   if (!areaVal) {
-    alert("Isi atau pilih lokasi/area pekerjaan terlebih dahulu sebelum merekam video.");
-    goToStep(2);
-    document.getElementById("qrAreaInput")?.focus();
+    alert("Isi atau pilih Gedung/Lantai area pekerjaan terlebih dahulu sebelum merekam video.");
+    goToStep(3);
+    focusStep3AreaSelector();
     return;
   }
   const qs = new URLSearchParams();
@@ -648,7 +684,7 @@ function updateDriveStatusBanners() {
       icon3.textContent = "⚠️";
       title3.textContent = "Anda BELUM upload ke Google Drive!";
       desc3.innerHTML = isDriveUploadConfigured()
-        ? `${queuedPhotos.length} foto di bawah baru tersimpan sementara di halaman ini. Lanjut ke <b>Tahap 4</b> lalu tekan <b>Upload ke Drive &amp; Kirim</b>.`
+        ? `${queuedPhotos.length} foto di bawah baru tersimpan sementara di halaman ini. Lanjut ke <b>Tahap 3</b> lalu tekan <b>Upload ke Drive &amp; Kirim</b>.`
         : `${queuedPhotos.length} foto di bawah belum dikirim (dan Link Folder Google Drive belum diatur SPV).`;
     } else if (lastUploadSummaryNote) {
       banner3.classList.remove("hidden", "pending", "warning");
@@ -713,14 +749,15 @@ function goToStep(stepNum) {
     const numEl = document.getElementById(`numStep${s}`);
     pill.classList.remove("active", "done");
 
+    const displayNum = isStep2HiddenMode() ? (STEP_DISPLAY_NUM[s] || String(s)) : String(s);
     if (s < stepNum || (s === 1 && accountReady && stepNum > 1)) {
       pill.classList.add("done");
       numEl.textContent = "✓";
     } else if (s === stepNum) {
       pill.classList.add("active");
-      numEl.textContent = String(s);
+      numEl.textContent = displayNum;
     } else {
-      numEl.textContent = String(s);
+      numEl.textContent = displayNum;
     }
   }
 
@@ -736,7 +773,7 @@ function goToStep(stepNum) {
   }
 }
 
-function resetForNewReport(targetStep = 2) {
+function resetForNewReport(targetStep = 3) {
   queuedPhotos = [];
   pendingSubmitSnapshot = [];
   selectedTemplates.clear();
@@ -750,14 +787,17 @@ function resetForNewReport(targetStep = 2) {
 
   document.getElementById("qrOptionalNote").value = "";
   document.getElementById("qrSubmitStatus").textContent = "";
-  if (targetStep === 2 && !qrPresetArea) {
+  const resolvedTarget = isStep2HiddenMode() && targetStep === 2 ? 3 : targetStep;
+  if (resolvedTarget === 2 && !qrPresetArea) {
     document.getElementById("qrAreaInput").value = "";
     document.querySelectorAll("#quickAreaChips .area-chip").forEach((c) => c.classList.remove("active"));
+  } else if (resolvedTarget === 3 && !document.getElementById("qrAreaInput").value.trim()) {
+    document.getElementById("qrAreaInput").value = getEffectiveAreaValue();
   }
   updateProgressUI(0, "Menyiapkan unggahan (0%)...");
   renderQueuedPhotos();
   renderTemplateChips();
-  goToStep(targetStep);
+  goToStep(resolvedTarget);
 }
 
 [1, 2, 3, 4].forEach((s) => {
@@ -772,7 +812,7 @@ function resetForNewReport(targetStep = 2) {
         alert("✅ Anda SUDAH upload laporan ini ke Google Drive!\nTekan tombol 'Buat Laporan Baru (Tahap 2)' untuk mengirim laporan baru agar tidak duplikat.");
         return;
       }
-      resetForNewReport(s);
+      resetForNewReport(isStep2HiddenMode() && s === 2 ? 3 : s);
       return;
     }
     if (accountReady && s < activeStep) {
@@ -827,10 +867,24 @@ document.getElementById("btnQrGoogleLogin").addEventListener("click", async () =
 
 async function handleAuthUser(user) {
   if (!user) {
+    if (unsubTodayAtt) {
+      unsubTodayAtt();
+      unsubTodayAtt = null;
+    }
     currentUser = null;
     currentProfile = null;
+    isSpvUser = false;
     accountReady = false;
+    queuedPhotos = [];
+    pendingSubmitSnapshot = [];
+    draftRestoreDone = false;
+    restoredDraftNoticeCount = 0;
+    try {
+      localStorage.removeItem("wdh_user_role");
+      sessionStorage.removeItem("wdh_user_role");
+    } catch (_) {}
     document.getElementById("btnEditBioQuick").classList.add("hidden");
+    syncLaporSettingControls();
     showStep1SubView("step1Login");
     return;
   }
@@ -841,6 +895,12 @@ async function handleAuthUser(user) {
 
   const emailLower = (user.email || "").toLowerCase().trim();
   isSpvUser = DEFAULT_SPV_EMAILS.includes(emailLower) || systemConfig.spvEmails.includes(emailLower);
+  try {
+    const roleVal = isSpvUser ? "spv" : "staff";
+    localStorage.setItem("wdh_user_role", roleVal);
+    sessionStorage.setItem("wdh_user_role", roleVal);
+  } catch (_) {}
+  syncLaporSettingControls();
 
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
@@ -994,14 +1054,146 @@ async function completeStep1AndJumpToStep2() {
     document.getElementById("qrManualAreaBox").classList.remove("hidden");
   }
 
-  await restoreDraftForCurrentUser();
+  if (!draftRestoreDone) {
+    await restoreDraftForCurrentUser();
+  }
+  syncLaporSettingControls();
   listenTodayAttendanceMini();
-  goToStep(2);
+  if (isStep2HiddenMode()) {
+    if (!document.getElementById("qrAreaInput").value.trim()) {
+      document.getElementById("qrAreaInput").value = getEffectiveAreaValue();
+    }
+    goToStep(3);
+  } else {
+    goToStep(2);
+  }
 }
 
 document.getElementById("btnEditBioQuick").addEventListener("click", () => {
   if (currentProfile) openBiodataForm(currentProfile);
 });
+
+// =========================================================================
+// V53: SINKRONISASI SETTING SISTEM (SPV, GDRIVE, EDIT PROFIL, LOGOUT)
+// =========================================================================
+function syncLaporSettingControls() {
+  const btnGdrive = document.getElementById("btnSettingGdrive");
+  const btnAuth = document.getElementById("btnSettingAuth");
+  const loggedIn = Boolean(currentUser);
+
+  if (btnGdrive) {
+    const allowSpv = loggedIn && isSpvUser;
+    btnGdrive.classList.toggle("hidden", !allowSpv);
+    btnGdrive.setAttribute("aria-hidden", String(!allowSpv));
+  }
+
+  if (btnAuth) {
+    const labelSpan = btnAuth.querySelector("span") || btnAuth;
+    if (loggedIn) {
+      labelSpan.textContent = "Keluar Akun";
+      btnAuth.classList.add("danger");
+    } else {
+      labelSpan.textContent = "Login / Masuk Akun";
+      btnAuth.classList.remove("danger");
+    }
+  }
+}
+
+(function bindLaporSettingControls() {
+  const btnGdrive = document.getElementById("btnSettingGdrive");
+  const btnEditProfil = document.getElementById("btnSettingEditProfil");
+  const btnAuth = document.getElementById("btnSettingAuth");
+
+  const closeDropdown = () => {
+    if (typeof window.__wdhCloseSettingDropdown === "function") {
+      window.__wdhCloseSettingDropdown();
+    }
+  };
+  const openInfo = (title, html) => {
+    if (typeof window.__wdhOpenInfoModal === "function") {
+      window.__wdhOpenInfoModal(title, html);
+    } else {
+      alert(title);
+    }
+  };
+
+  if (btnGdrive) {
+    btnGdrive.addEventListener("click", () => {
+      closeDropdown();
+      if (!currentUser || !isSpvUser) return;
+      const gasOk = Boolean(systemConfig.gasUrl && systemConfig.gasUrl.trim());
+      const folderOk = Boolean(systemConfig.driveFolderUrl && systemConfig.driveFolderUrl.trim());
+      const statusHtml =
+        `<p>Pengaturan koneksi Google Drive &amp; GAS khusus akun <strong>SPV</strong>.</p>` +
+        `<p style="margin:6px 0;">URL Apps Script (GAS): <strong>${gasOk ? "Terpasang" : "Belum diatur"}</strong><br>` +
+        `Folder Tujuan Drive: <strong>${folderOk ? "Terpasang" : "Belum diatur"}</strong></p>` +
+        `<div style="margin-top:12px;">` +
+        `<a href="index.html?view=viewSettings" style="display:inline-flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:#0f766e;color:#ffffff;font-weight:800;font-size:0.86rem;text-decoration:none;">Buka Pengaturan GDrive &rarr;</a>` +
+        `</div>`;
+      openInfo("Integrasi GDrive", statusHtml);
+    });
+  }
+
+  if (btnEditProfil) {
+    btnEditProfil.addEventListener("click", () => {
+      closeDropdown();
+      if (!currentUser) {
+        openInfo(
+          "Edit Profil",
+          "<p>Silakan masuk dengan akun Google terlebih dahulu untuk mengubah profil Anda.</p>"
+        );
+        return;
+      }
+      if (currentProfile) {
+        openBiodataForm(currentProfile);
+      } else {
+        openBiodataForm({
+          name: currentUser.displayName || (currentUser.email || "").split("@")[0] || "",
+          shift: isSpvUser ? "Supervisor (SPV)" : "Pagi (06:00 - 14:00)",
+          zone: "",
+          whatsapp: ""
+        });
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
+
+  if (btnAuth) {
+    btnAuth.addEventListener("click", async () => {
+      closeDropdown();
+      if (!currentUser) {
+        showStep1SubView("step1Login");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      const acctLabel = currentProfile?.name || currentUser.email || "akun ini";
+      const extraWarn =
+        queuedPhotos.length > 0 && !isSuccessScreenVisible
+          ? `\n\nAda ${queuedPhotos.length} foto yang belum dikirim (draft lokal tetap tersimpan untuk akun Anda).`
+          : "";
+      if (!confirm(`Keluar dari ${acctLabel}?${extraWarn}`)) return;
+
+      btnAuth.disabled = true;
+      try {
+        if (unsubTodayAtt) {
+          unsubTodayAtt();
+          unsubTodayAtt = null;
+        }
+        try {
+          localStorage.removeItem("wdh_user_role");
+          sessionStorage.removeItem("wdh_user_role");
+        } catch (_) {}
+        await signOut(auth);
+      } catch (err) {
+        alert("Gagal keluar akun: " + (err?.code || err?.message || err));
+      } finally {
+        btnAuth.disabled = false;
+      }
+    });
+  }
+
+  syncLaporSettingControls();
+})();
 
 // =========================================================================
 // REAL-TIME CLOCK & ABSEN MASUK MINI
@@ -1082,8 +1274,26 @@ document.getElementById("btnToStep3").addEventListener("click", () => {
 // =========================================================================
 // TAHAP 3: ISI FOTO (WATERMARK + ANTI-DUPLIKAT + STATUS GOOGLE DRIVE)
 // =========================================================================
-document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => goToStep(2));
-document.getElementById("btnBackToStep2").addEventListener("click", () => goToStep(2));
+document.getElementById("btnEditAreaFromStep3").addEventListener("click", () => {
+  if (isStep2HiddenMode()) {
+    focusStep3AreaSelector();
+  } else {
+    goToStep(2);
+  }
+});
+document.getElementById("btnBackToStep2").addEventListener("click", () => {
+  if (isStep2HiddenMode()) {
+    if (queuedPhotos.length > 0 && !isSuccessScreenVisible) {
+      const leave = confirm(
+        `Masih ada ${queuedPhotos.length} foto yang belum di-upload ke Google Drive.\nKembali ke Dasbor sekarang?`
+      );
+      if (!leave) return;
+    }
+    window.location.href = "index.html";
+  } else {
+    goToStep(2);
+  }
+});
 
 document.getElementById("btnQrCamera").addEventListener("click", () => {
   document.getElementById("qrCameraInput").click();
@@ -1272,7 +1482,7 @@ function renderQueuedPhotos(skippedDupCount = 0) {
       const lanjut = confirm(
         `⚠️ ANDA BELUM UPLOAD KE GOOGLE DRIVE!\n\n` +
         `${queuedPhotos.length} foto ini BELUM masuk ke Google Drive & Web Monitoring.\n\n` +
-        `• Tekan "Batal" untuk lanjut ke Tahap 4 & upload ke Google Drive terlebih dahulu.\n` +
+        `• Tekan "Batal" untuk lanjut ke Tahap 3 & upload ke Google Drive terlebih dahulu.\n` +
         `• Tekan "OK" jika tetap ingin membagikan ke WA sekarang (jangan lupa kembali untuk upload ke Google Drive).`
       );
       if (!lanjut) return;
@@ -1385,7 +1595,7 @@ function wrapCanvasText(ctx, text, maxWidth) {
 async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   const logos = await getTimemarkLogos();
   const personilText = meta.area ? `${meta.personil} • ${meta.area}` : meta.personil;
-  const authCode = meta.verifyCode || "WDH-2026-ASLI";
+  const authCode = meta.verifyCode || generatePhotoAuthCode();
 
   // Gunakan renderer tunggal window.WdhWatermark agar foto & video 100% identik
   if (window.WdhWatermark && typeof window.WdhWatermark.draw === "function") {
@@ -1411,9 +1621,10 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
 
   // Kanan atas
   const trRight = canvasW - 22 * u;
-  ctx.shadowColor = "rgba(0, 0, 0, 0.78)";
-  ctx.shadowBlur = 8 * u;
-  ctx.shadowOffsetY = 2 * u;
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 0;
   ctx.textAlign = "right";
   ctx.font = `800 ${32 * u}px sans-serif`;
   const wdhW = ctx.measureText("WDH").width;
@@ -1432,10 +1643,7 @@ async function renderTimemarkOverlay(ctx, canvasW, canvasH, meta) {
   ctx.rotate(-Math.PI / 2);
   ctx.textAlign = "center";
   ctx.font = `700 ${18.5 * u}px monospace`;
-  ctx.lineWidth = 2.6 * u;
-  ctx.strokeStyle = "rgba(15, 23, 42, 0.56)";
-  ctx.strokeText(vertText, 0, 0);
-  ctx.fillStyle = "rgba(255, 255, 255, 0.98)";
+  ctx.fillStyle = "#ffffff";
   ctx.fillText(vertText, 0, 0);
   ctx.restore();
 
@@ -1692,7 +1900,7 @@ function showUploadSuccess(summary) {
   const btnSubmit = document.getElementById("btnQrSubmit");
   if (btnSubmit) btnSubmit.disabled = false;
 
-  // Tandai seluruh 4 tahap menjadi centang hijau ✓
+  // Tandai seluruh tahap menjadi centang hijau ✓
   for (let s = 1; s <= 4; s++) {
     const pill = document.getElementById(`pillStep${s}`);
     const numEl = document.getElementById(`numStep${s}`);
@@ -1762,7 +1970,7 @@ function showUploadSuccess(summary) {
     });
   }
 
-  // Kosongkan antrian agar mengetuk Tahap 3 tidak memunculkan foto lama lagi (mencegah duplikat)
+  // Kosongkan antrian agar mengetuk Tahap 2 (Foto/Video) tidak memunculkan foto lama lagi (mencegah duplikat)
   queuedPhotos = [];
   pendingSubmitSnapshot = [];
   selectedTemplates.clear();
@@ -1842,7 +2050,12 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
   const chosenTemplates = Array.from(selectedTemplates);
 
   if (!area) {
-    goToStep(2);
+    if (isStep2HiddenMode()) {
+      goToStep(3);
+      focusStep3AreaSelector();
+    } else {
+      goToStep(2);
+    }
     return;
   }
   if (!queuedPhotos.length) {
@@ -2026,7 +2239,7 @@ document.getElementById("btnQrSubmit").addEventListener("click", async () => {
 });
 
 document.getElementById("btnQrSendAnother").addEventListener("click", () => {
-  resetForNewReport(2);
+  resetForNewReport(isStep2HiddenMode() ? 3 : 2);
 });
 
 document.getElementById("btnQrGoWeb").addEventListener("click", () => {

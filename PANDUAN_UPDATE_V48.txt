@@ -1,0 +1,23 @@
+================================================================================
+PANDUAN UPDATE monitoring-cs-inkes V48 (melanjutkan V47)
+================================================================================
+
+HANYA FILE YANG DIUBAH (upload & timpa file di root repo GitHub):
+1. watermark.js
+   - Kanan atas (foto & video): Teks lama (CS-INKES WDH / 100% ASLI) dihapus
+     dan diganti dengan logo Saturnus + tulisan "Saturnus" berukuran kecil
+     dan proporsional.
+   - Teks vertikal sisi kanan: Diganti menjadi "🛡️100% asli terverifikasi sistem".
+   - DEFAULT_LOGO_PATHS & loadLogos() kini memuat ./logo-saturnus.webp.
+   - Kartu bawah (LAPORAN HARIAN, Waktu, Personil, Area, Alamat, Koordinat,
+     Kode Asli) dan seluruh fitur lain dari V47 TIDAK diubah sama sekali.
+
+2. logo-saturnus.webp
+   - Aset logo Saturnus baru (512x512 WebP) untuk watermark kanan atas.
+
+3. lapor.html & kamera.html
+   - Hanya menaikkan cache-buster watermark.js?v=20261223-47 -> v=20261226-48
+     agar browser langsung memuat tampilan watermark terbaru.
+
+4. Setelah upload ke GitHub, lakukan Hard Refresh (Ctrl+Shift+R) atau hapus
+   cache browser di HP agar tampilan baru langsung aktif.

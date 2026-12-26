@@ -5,13 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b6b5d" />
   <title>Kamera Laporan Foto &amp; Video — CS In-House InKes WDH</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261221-4" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261221-4" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261221-4" />
-  <link rel="manifest" href="./manifest.json?v=20261221-4" />
-  <link rel="stylesheet" href="./kamera.css?v=20261221-1" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=20261226-68" />
+  <link rel="shortcut icon" type="image/png" href="./icon-192.png?v=20261226-68" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=20261226-68" />
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png?v=20261226-68" />
+  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png?v=20261226-68" />
+  <link rel="manifest" href="./manifest.json?v=20261226-68" />
+  <link rel="stylesheet" href="./kamera.css?v=20261226-68" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Medium.woff2?v=20261226-68" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-SemiBold.woff2?v=20261226-68" />
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="./NotoSansExtraCondensed-Bold.woff2?v=20261226-68" />
+  <style id="wdh-wm-fonts">
+    @font-face {
+      font-family: "Noto Sans ExtraCondensed";
+      src: url("./NotoSansExtraCondensed-Medium.woff2?v=20261226-68") format("woff2");
+      font-weight: 500;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: "Noto Sans ExtraCondensed";
+      src: url("./NotoSansExtraCondensed-SemiBold.woff2?v=20261226-68") format("woff2");
+      font-weight: 600;
+      font-style: normal;
+      font-display: block;
+    }
+    @font-face {
+      font-family: "Noto Sans ExtraCondensed";
+      src: url("./NotoSansExtraCondensed-Bold.woff2?v=20261226-68") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+  </style>
   <style>
     #liveCanvas[hidden],
     .native-photo-stage[hidden] {
@@ -45,12 +71,17 @@
       height: 64px;
       margin: 0 auto 12px;
       border-radius: 50%;
-      background: rgba(11, 107, 93, 0.36);
-      border: 2px solid rgba(253, 224, 71, 0.65);
+      background: linear-gradient(180deg, #ffffff 0%, #fefce8 100%);
+      border: 2px solid #facc15;
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.62), 0 0 28px rgba(234, 179, 8, 0.28);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 28px;
+    }
+    .native-photo-icon .cam-iris-icon {
+      width: 36px;
+      height: 32px;
     }
 
     .native-photo-badge {
@@ -85,16 +116,16 @@
       align-items: center;
       justify-content: center;
       gap: 8px;
-      border: none;
+      border: 2px solid #facc15;
       border-radius: 999px;
       padding: 11px 22px;
-      background: #0b6b5d;
-      color: #fde047;
+      background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%);
+      color: #92400e;
       font-size: 13px;
       font-weight: 800;
       letter-spacing: 0.02em;
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(11, 107, 93, 0.42);
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.68), 0 0 28px rgba(234, 179, 8, 0.32);
     }
 
     .btn-native-launch:active {
@@ -123,6 +154,10 @@
         height: 48px;
         font-size: 22px;
         margin-bottom: 8px;
+      }
+      .native-photo-icon .cam-iris-icon {
+        width: 28px;
+        height: 24px;
       }
 
       .native-photo-card p {
@@ -288,7 +323,7 @@
     <!-- Tampilan standby mode FOTO (kamera bawaan HP) -->
     <div class="native-photo-stage" id="nativePhotoStage" hidden>
       <div class="native-photo-card">
-        <div class="native-photo-icon" aria-hidden="true">📷</div>
+        <div class="native-photo-icon" aria-hidden="true"><svg class="cam-iris-icon" viewBox="0 0 32 28" width="36" height="32" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg></div>
         <span class="native-photo-badge">Kamera Bawaan HP</span>
         <h2>Mode Foto Siap</h2>
         <p>Menggunakan rasio penuh asli sensor kamera HP (tanpa crop/zoom), lengkap dengan fokus &amp; HDR bawaan. Watermark InKes WDH dipasang otomatis setelah foto diambil.</p>
@@ -297,7 +332,8 @@
           <button type="button" class="wm-quick-btn" data-wm-quick="classic">Lama Soft</button>
         </div>
         <button type="button" class="btn-native-launch" id="btnNativePhotoLaunch">
-          Buka Kamera HP
+          <svg class="cam-iris-icon" viewBox="0 0 32 28" width="20" height="18" aria-hidden="true" style="flex-shrink:0;display:block;"><rect x="6" y="4.6" width="4.4" height="2.4" rx="1" fill="#d97706"/><path d="M10.5 7 L12.2 3.6 Q12.6 3 13.4 3 H18.6 Q19.4 3 19.8 3.6 L21.5 7 Z" fill="#1e293b"/><rect x="2.5" y="7" width="27" height="17" rx="3.4" fill="#1e293b"/><circle cx="25.6" cy="10.2" r="1.2" fill="#fef08a"/><circle cx="16" cy="15.5" r="7.4" fill="#fefce8" stroke="#d97706" stroke-width="0.9"/><g stroke="#fefce8" stroke-width="0.7" stroke-linejoin="round"><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(60 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#d97706" transform="rotate(120 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#fbbf24" transform="rotate(180 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#b45309" transform="rotate(240 16 15.5)"/><path d="M18.37,16.13 L16.63,17.87 L13.16,21.34 A6.50,6.50 0 0,0 19.64,20.89 Z" fill="#f59e0b" transform="rotate(300 16 15.5)"/></g></svg>
+          <span>Buka Kamera HP</span>
         </button>
       </div>
     </div>
@@ -366,7 +402,7 @@
         </button>
       </div>
 
-      <p class="cam-hint" id="camHint">Ketuk tombol putih untuk mengambil foto ber-watermark</p>
+      <p class="cam-hint" id="camHint">Ketuk tombol emas untuk mengambil foto ber-watermark</p>
     </footer>
 
     <!-- Overlay Loading Kamera -->
@@ -396,6 +432,7 @@
         <div class="wm-settings-box">
           <label class="field-label" for="wmTemplateSelect" style="margin-top:0;">Template Watermark</label>
           <select id="wmTemplateSelect" class="field-input">
+            <option value="armor_clean">Armor Polos (Header Editable)</option>
             <option value="armor">Baru — Armor Futuristik (Emas–Maroon–Cyan)</option>
             <option value="classic">Lama — Soft Maroon–Biru Muda</option>
           </select>
@@ -403,10 +440,16 @@
           <div id="wmArmorControls">
             <div class="wm-range-head">
               <label for="wmHelmetAlphaRange">Transparansi Kepala Iron Man</label>
-              <strong id="wmHelmetAlphaVal">28%</strong>
+              <strong id="wmHelmetAlphaVal">75%</strong>
             </div>
-            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="0.60" step="0.02" value="0.28" />
-            <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo.</p>
+            <input type="range" id="wmHelmetAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="75" />
+
+            <div class="wm-range-head" style="margin-top:8px;">
+              <label for="wmPanelAlphaRange">Transparansi Latar Kartu</label>
+              <strong id="wmPanelAlphaVal">28%</strong>
+            </div>
+            <input type="range" id="wmPanelAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="28" />
+            <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo. Teks tetap terbaca di latar putih berkat strip kaca gelap per baris (V59).</p>
           </div>
 
           <div class="wm-range-head">
@@ -461,7 +504,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 
   <!-- Opsional: letakkan firebase-config.js (salin dari app.js web induk) agar config terpusat -->
-  <script src="./firebase-config.js?v=20261221-1"></script>
+  <script src="./firebase-config.js?v=20261226-68"></script>
 
   <!-- Renderer Watermark Tunggal & Logika Kamera -->
     <!-- Overlay loading lingkaran berputar saat Kirim Laporan / Simpan HP (V41) -->
@@ -473,8 +516,8 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261226-48"></script>
-  <script src="./kamera.js?v=20261223-47"></script>
+  <script src="./watermark.js?v=20261226-68"></script>
+  <script src="./kamera.js?v=20261226-68"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(function () {});

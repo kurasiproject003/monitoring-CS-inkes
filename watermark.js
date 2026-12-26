@@ -1,6 +1,6 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261226-67 (V66)
+ * Versi: v20261226-68 (V68 — Saturn Verified)
  * Pembaruan V66 (v20261226-67):
  *  - Menghilangkan garis biru aksen, auto-scrim gelap, outline, dan shadow pada dua teks
  *    tepi kanan atas & tepi kanan vertikal sehingga hanya tampil teks putih polos (#ffffff).
@@ -1094,51 +1094,110 @@
   // =========================================================================
   // STAMP KANAN ATAS & TEKS VERTIKAL TEPI KANAN
   // =========================================================================
+  function drawSaturnBadge(ctx, cx, cy, r, tplName) {
+    var isArmor = isArmorTemplate(tplName);
+    var isClean = tplName === "armor_clean";
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.shadowColor = "rgba(2, 6, 23, 0.72)";
+    ctx.shadowBlur = r * 0.35;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = r * 0.1;
+
+    // Cincin belakang Saturnus
+    ctx.save();
+    ctx.rotate(-0.34);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.62, r * 0.42, 0, Math.PI, Math.PI * 2);
+    ctx.strokeStyle = isClean ? "rgba(255, 255, 255, 0.90)" : "rgba(250, 204, 21, 0.94)";
+    ctx.lineWidth = Math.max(1.6, r * 0.2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Bola planet Saturnus
+    var grad = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+    if (isClean) {
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.65, "#e2e8f0");
+      grad.addColorStop(1, "#64748b");
+    } else if (isArmor) {
+      grad.addColorStop(0, "#fef08a");
+      grad.addColorStop(0.55, "#eab308");
+      grad.addColorStop(1, "#854d0e");
+    } else {
+      grad.addColorStop(0, "#fde68a");
+      grad.addColorStop(0.6, "#f59e0b");
+      grad.addColorStop(1, "#9f1239");
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+    ctx.lineWidth = Math.max(1.0, r * 0.08);
+    ctx.stroke();
+
+    // Pita tipis pada planet
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.fillRect(-r, -r * 0.14, r * 2, r * 0.14);
+    ctx.fillRect(-r, r * 0.18, r * 2, r * 0.1);
+    ctx.restore();
+
+    // Cincin depan Saturnus
+    ctx.save();
+    ctx.rotate(-0.34);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.62, r * 0.42, 0, 0, Math.PI);
+    ctx.strokeStyle = isClean ? "rgba(255, 255, 255, 0.98)" : "rgba(253, 224, 71, 0.98)";
+    ctx.lineWidth = Math.max(1.8, r * 0.22);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   function drawCornerAndEdge(ctx, width, height, u, kodeAsli, tplName) {
     var isArmor = isArmorTemplate(tplName);
     var isClean = tplName === "armor_clean";
     var sU = u * DEFAULT_CONFIG.stampScale;
     var vU = u * DEFAULT_CONFIG.vertScale;
 
-    // 1) Stempel kanan atas (V66: tanpa garis biru, auto-scrim, shadow, atau outline pada teks verifikasi)
-    var trRight = width - 22 * u;
-    var trLine1Y = 26 * sU;
-    var trLine2Y = isClean ? 24 * sU : trLine1Y + 23 * sU;
-    var line1Font = "800 " + 28 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    var line2Font = "700 " + 13.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
-    var subText = isArmor ? "100% ASLI • TERVERIFIKASI SISTEM" : "100% Asli • Terverifikasi Sistem";
+    // 1) Kanan sebelah atas: Logo Saturnus + teks "Saturn verified" (tanpa garis biru, dengan outline & shadow tipis tegas)
+    var saturnR = 13 * sU;
+    var saturnCx = width - 22 * u - saturnR * 1.55;
+    var saturnCy = 28 * sU;
+    var trRight = saturnCx - saturnR * 1.95;
+    var trTextY = saturnCy;
+    var saturnFont = "700 " + 17.5 * sU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
+
+    drawSaturnBadge(ctx, saturnCx, saturnCy, saturnR, tplName);
 
     ctx.save();
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-
-    if (!isClean) {
-      ctx.font = line1Font;
-      var wdhW = ctx.measureText("WDH").width;
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText("WDH", trRight, trLine1Y);
-      ctx.fillStyle = isArmor ? "#facc15" : "#fde047";
-      ctx.fillText("CS-INKES ", trRight - wdhW, trLine1Y);
-    }
-
-    ctx.font = line2Font;
+    ctx.font = saturnFont;
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.88)";
+    ctx.lineWidth = Math.max(1.6, 2.8 * sU);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 4.5 * sU;
+    ctx.shadowOffsetX = 0.8 * sU;
+    ctx.shadowOffsetY = 1.2 * sU;
+    ctx.strokeText("Saturn verified", trRight, trTextY);
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(subText, trRight, trLine2Y);
+    ctx.fillText("Saturn verified", trRight, trTextY);
     ctx.restore();
 
-    var trBottomY = trLine2Y + 22 * sU;
+    var trBottomY = saturnCy + saturnR + 20 * sU;
 
-    // 2) Teks vertikal tepi kanan (V66: hanya teks putih polos, tanpa garis biru, auto-scrim, shadow, atau outline)
-    var vertText = isClean
-      ? kodeAsli + "  •  100% ASLI"
-      : isArmor
-        ? kodeAsli + "  •  CS-INKES WDH 100% ASLI"
-        : kodeAsli + "  •  CS-INKES WDH 100% Asli";
-    var vertFont = "700 " + 15.5 * vU + "px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+    // 2) Kanan samping teks vertikal: "🛡️100% asli terverifikasi sistem" (tanpa garis biru, dengan outline & shadow tipis tegas)
+    var vertText = "\uD83D\uDEE1\uFE0F 100% asli terverifikasi sistem";
+    var vertFont = "700 " + 15.5 * vU + 'px "Inter", system-ui, -apple-system, Arial, sans-serif';
     ctx.save();
     ctx.font = vertFont;
     var textLen = ctx.measureText(vertText).width;
@@ -1155,10 +1214,15 @@
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = vertFont;
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.strokeStyle = "rgba(2, 6, 23, 0.88)";
+    ctx.lineWidth = Math.max(1.6, 2.6 * vU);
+    ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+    ctx.shadowBlur = 4.5 * vU;
+    ctx.shadowOffsetX = 0.8 * vU;
+    ctx.shadowOffsetY = 1.2 * vU;
+    ctx.strokeText(vertText, 0, 0);
     ctx.fillStyle = "#ffffff";
     ctx.fillText(vertText, 0, 0);
     ctx.restore();

@@ -1,6 +1,10 @@
 /**
  * watermark.js — Triple Template Renderer (Identik untuk FOTO & VIDEO)
- * Versi: v20261226-68 (V68 — Saturn Verified, r3)
+ * Versi: v20261226-68-r4 (V68 — Saturn Verified, r4)
+ * Pembaruan V68 r4 (v20261226-68-r4):
+ *  - Menambahkan fitur Logo Kustom di atas judul laporan kiri bawah (`getCustomTopLogo`,
+ *    `setCustomTopLogo`, `getTopLogoAlpha`, `setTopLogoAlpha`, `drawCustomTopLogo`),
+ *    sejajar kiri dengan pembungkus teks laporan & mepet tepat di atas judul.
  * Pembaruan V68 r3 (v20261226-68):
  *  - Mendukung logo kustom `./logo-saturnus.webp` pada badge kanan atas Watermark
  *    dengan fallback otomatis ke `drawSaturnBadge(...)` jika file tidak tersedia.
@@ -144,6 +148,59 @@
     loadCustomBgImage(clean);
     return clean;
   }
+  var STORAGE_KEY_CUSTOM_TOP_LOGO = "wdh_wm_custom_top_logo_v1";
+  var STORAGE_KEY_TOP_LOGO_ALPHA = "wdh_wm_top_logo_alpha_v1";
+  var customTopLogoImg = null;
+  var customTopLogoDataUrl = "";
+  var customTopLogoReady = null;
+  function loadCustomTopLogoImage(dataUrl) {
+    customTopLogoDataUrl = String(dataUrl || "").trim();
+    if (!customTopLogoDataUrl) {
+      customTopLogoImg = null;
+      customTopLogoReady = Promise.resolve(null);
+      return customTopLogoReady;
+    }
+    var img = new Image();
+    img.decoding = "async";
+    customTopLogoReady = new Promise(function (resolve) {
+      var settled = false;
+      function done(result) {
+        if (!settled) {
+          settled = true;
+          resolve(result);
+        }
+      }
+      img.onload = function () { done(img); };
+      img.onerror = function () { done(null); };
+      img.src = customTopLogoDataUrl;
+      if (img.complete && img.naturalWidth > 0) done(img);
+    });
+    customTopLogoImg = img;
+    return customTopLogoReady;
+  }
+  function getCustomTopLogo() {
+    if (!customTopLogoDataUrl) {
+      customTopLogoDataUrl = readStorage(STORAGE_KEY_CUSTOM_TOP_LOGO, "");
+      if (customTopLogoDataUrl && !customTopLogoImg) {
+        loadCustomTopLogoImage(customTopLogoDataUrl);
+      }
+    }
+    return customTopLogoDataUrl;
+  }
+  function ensureCustomTopLogoLoaded() {
+    var src = getCustomTopLogo();
+    if (!src) return Promise.resolve(null);
+    if (customTopLogoImg && customTopLogoImg.complete && customTopLogoImg.naturalWidth > 0) {
+      return Promise.resolve(customTopLogoImg);
+    }
+    return customTopLogoReady || loadCustomTopLogoImage(src);
+  }
+  function setCustomTopLogo(dataUrl) {
+    var clean = String(dataUrl || "").trim();
+    writeStorage(STORAGE_KEY_CUSTOM_TOP_LOGO, clean);
+    loadCustomTopLogoImage(clean);
+    return clean;
+  }
   var STORAGE_KEY_PANEL_ALPHA = "wdh_wm_panel_alpha_v1";
   // Dinaikkan ke v2 agar skala lama (1.47) di localStorage tidak menimpa ukuran baru
   var STORAGE_KEY_SCALE = "wdh_wm_card_scale_v2";
@@ -159,6 +216,7 @@
     vertScale: 1.12,         // skala teks vertikal tepi kanan
     maxLandscapeRatio: 0.44,
     helmetAlpha: 0.25,       // opasitas helm (0.25 = 75% transparan)
+    topLogoAlpha: 1.00,      // opasitas logo kustom di atas judul (1.00 = 0% transparan / solid)
     panelAlpha: 0.72,        // opasitas latar kartu (0.72 = 28% transparan)
     headerTitle: "LAPORAN HARIAN",
   };
@@ -546,6 +604,20 @@
     var clamped = Math.max(0, Math.min(1, num));
     writeStorage(STORAGE_KEY_ALPHA, clamped);
     frameCache.key = "";
+    return clamped;
+  }
+
+  function getTopLogoAlpha() {
+    var raw = parseFloat(readStorage(STORAGE_KEY_TOP_LOGO_ALPHA, DEFAULT_CONFIG.topLogoAlpha));
+    if (isNaN(raw)) return DEFAULT_CONFIG.topLogoAlpha;
+    return Math.max(0, Math.min(1, raw));
+  }
+
+  function setTopLogoAlpha(alpha) {
+    var num = parseFloat(alpha);
+    if (isNaN(num)) return getTopLogoAlpha();
+    var clamped = Math.max(0, Math.min(1, num));
+    writeStorage(STORAGE_KEY_TOP_LOGO_ALPHA, clamped);
     return clamped;
   }
 
@@ -947,6 +1019,7 @@
       loadFirstLogo(p.k3),
       loadFirstLogo(p.helmet),
       loadFirstLogo(p.saturn),
+      ensureCustomTopLogoLoaded(),
       ensureWatermarkFonts(),
     ]).then(function (res) {
       return {
@@ -954,6 +1027,7 @@
         k3: res[1],
         helmet: res[2],
         saturn: res[3],
+        topLogo: res[4],
         csInkes: null,
       };
     });
@@ -2370,6 +2444,47 @@
     ctx.restore();
   }
 
+  function drawCustomTopLogo(ctx, m, u, tplName, logos) {
+    getCustomTopLogo();
+    var img = (customTopLogoImg && customTopLogoImg.complete && customTopLogoImg.naturalWidth > 0)
+      ? customTopLogoImg
+      : (logos && logos.topLogo && logos.topLogo.complete && logos.topLogo.naturalWidth > 0 ? logos.topLogo : null);
+    if (!img) return;
+    var alpha = getTopLogoAlpha();
+    if (alpha <= 0.005) return;
+
+    var cU = m.cU;
+    var isClean = tplName === "armor_clean";
+    // Sejajar rata kiri dengan pembungkus teks judul laporan (silX pada armor_clean)
+    var anchorX = isClean ? (m.cardX + m.padX - 12 * cU) : m.cardX;
+    // Mepet tepat di atas tepi atas pembungkus judul laporan (silY pada armor_clean)
+    var anchorBottomY = isClean
+      ? (m.cardY + (m.headerH - m.headerH * 0.68) / 2)
+      : m.cardY;
+    var gap = 10 * cU;
+    var maxW = 360 * cU;
+    var maxH = Math.min(300 * cU, Math.max(40 * u, anchorBottomY - gap - 16 * u));
+
+    var nw = img.naturalWidth;
+    var nh = img.naturalHeight;
+    if (!nw || !nh || maxW <= 0 || maxH <= 0) return;
+
+    var scale = Math.min(maxW / nw, maxH / nh);
+    var drawW = nw * scale;
+    var drawH = nh * scale;
+    var drawX = anchorX;
+    var drawY = anchorBottomY - gap - drawH;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.shadowColor = "rgba(0, 0, 0, 0.35)";
+    ctx.shadowBlur = 5 * cU;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 2 * cU;
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    ctx.restore();
+  }
+
   function draw(ctx, width, height, meta, logos) {
     meta = meta || {};
     logos = logos || {};
@@ -2398,6 +2513,8 @@
     } else {
       drawClassicCard(ctx, metrics, resolvedMeta, logos, sceneLuma);
     }
+
+    drawCustomTopLogo(ctx, metrics, u, tplName, logos);
   }
 
   var api = {
@@ -2412,6 +2529,10 @@
     setHelmetAlpha: setHelmetAlpha,
     getCustomBg: getCustomBg,
     setCustomBg: setCustomBg,
+    getCustomTopLogo: getCustomTopLogo,
+    setCustomTopLogo: setCustomTopLogo,
+    getTopLogoAlpha: getTopLogoAlpha,
+    setTopLogoAlpha: setTopLogoAlpha,
     getPanelAlpha: getPanelAlpha,
     setPanelAlpha: setPanelAlpha,
     getCardScale: getCardScale,
@@ -2439,6 +2560,7 @@
   root.WdhWatermark = api;
   if (typeof document !== "undefined") {
     ensureWatermarkFonts();
+    getCustomTopLogo();
   }
   if (typeof module !== "undefined" && module.exports) {
     module.exports = api;

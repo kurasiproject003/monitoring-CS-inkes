@@ -216,6 +216,14 @@
       accent-color: #facc15;
     }
 
+    .wm-range-ends {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
     .wm-mini-note {
       margin: 6px 0 0;
       font-size: 10.5px;
@@ -234,6 +242,37 @@
       margin-left: 6px;
     }
 
+    /* Kontrol V68 r4: Logo Kustom Atas Judul & Header Editable */
+    .wm-r4-divider {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    .wm-file-input {
+      width: 100%;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+    }
+
+    .wm-top-logo-preview-wrap {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .wm-top-logo-preview {
+      max-height: 44px;
+      max-width: 96px;
+      object-fit: contain;
+      border-radius: 6px;
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      background: repeating-conic-gradient(#cbd5e1 0% 25%, #f8fafc 0% 50%) 50% / 10px 10px;
+      padding: 2px;
+    }
+
     @media (max-height: 640px) {
       .wm-quick-switch {
         margin-bottom: 10px;
@@ -243,7 +282,7 @@
         font-size: 11px;
       }
     }
-  
+
     /* Modern circular loading ring (V41) */
     .wdh-busy-overlay {
       position: fixed;
@@ -306,7 +345,6 @@
     @keyframes wdhSpinRing {
       to { transform: rotate(360deg); }
     }
-
   </style>
 </head>
 <body>
@@ -439,6 +477,14 @@
           </select>
 
           <div id="wmArmorControls">
+            <div id="wmHeaderTitleGroup">
+              <div class="wm-range-head">
+                <label for="wmHeaderTitleInput">Judul Header Kartu</label>
+                <button type="button" class="wm-reset-link" id="btnResetHeaderTitle">Reset</button>
+              </div>
+              <input type="text" id="wmHeaderTitleInput" class="field-input" maxlength="40" placeholder="LAPORAN HARIAN" />
+            </div>
+
             <div class="wm-range-head">
               <label for="wmHelmetAlphaRange">Transparansi Kepala Iron Man</label>
               <strong id="wmHelmetAlphaVal">75%</strong>
@@ -453,7 +499,30 @@
             <p class="wm-mini-note">Otomatis memakai file <b>ironman-head.webp</b> (transparan) di root repo. Teks tetap terbaca di latar putih berkat strip kaca gelap per baris (V59).</p>
           </div>
 
-          <div class="wm-range-head">
+          <div class="wm-r4-divider" id="wmTopLogoRow">
+            <div class="wm-range-head" style="margin-top:0;">
+              <label for="wmTopLogoFileInput">Logo Kustom (Atas Judul Laporan)</label>
+              <button type="button" class="wm-reset-link" id="wmTopLogoReset">Reset</button>
+            </div>
+            <input type="file" id="wmTopLogoFileInput" class="wm-file-input" accept="image/*" />
+            <div id="wmTopLogoPreviewWrap" class="wm-top-logo-preview-wrap">
+              <img id="wmTopLogoPreview" class="wm-top-logo-preview" alt="Pratinjau logo atas judul" />
+              <span class="wm-mini-note" style="margin:0;">Otomatis aktif di atas judul laporan.</span>
+            </div>
+            <p id="wmTopLogoStatus" class="wm-mini-note">Opsional: pilih gambar PNG/WebP/JPG (otomatis terpasang di atas judul laporan).</p>
+
+            <div class="wm-range-head">
+              <label for="wmTopLogoAlphaRange">Transparansi Logo Atas Judul</label>
+              <strong id="wmTopLogoAlphaVal">0%</strong>
+            </div>
+            <input type="range" id="wmTopLogoAlphaRange" class="wm-range-input" min="0" max="100" step="2" value="0" />
+            <div class="wm-range-ends">
+              <span>0% (Solid)</span>
+              <span>100% (Hilang)</span>
+            </div>
+          </div>
+
+          <div class="wm-range-head wm-r4-divider">
             <label for="wmCardScaleRange">Skala Kartu Timestamp</label>
             <span>
               <strong id="wmCardScaleVal">1.00×</strong>
@@ -507,8 +576,7 @@
   <!-- Opsional: letakkan firebase-config.js (salin dari app.js web induk) agar config terpusat -->
   <script src="./firebase-config.js?v=20261226-68"></script>
 
-  <!-- Renderer Watermark Tunggal & Logika Kamera -->
-    <!-- Overlay loading lingkaran berputar saat Kirim Laporan / Simpan HP (V41) -->
+  <!-- Overlay loading lingkaran berputar saat Kirim Laporan / Simpan HP (V41) -->
   <div id="wdhBusyOverlay" class="wdh-busy-overlay" hidden aria-live="polite" aria-busy="true">
     <div class="wdh-busy-card">
       <div class="wdh-spinner-ring" aria-hidden="true"></div>
@@ -517,11 +585,169 @@
     </div>
   </div>
 
-  <script src="./watermark.js?v=20261226-68"></script>
+  <!-- Renderer Watermark Tunggal & Logika Kamera -->
+  <script src="./watermark.js?v=20261226-68-r4"></script>
   <script src="./kamera.js?v=20261226-68"></script>
+
+  <!-- Sinkronisasi Judul Header & Logo Kustom Atas Judul (V68 r4, sinkron dengan lapor.html via localStorage) -->
+  <script>
+    (function () {
+      var WM = window.WdhWatermark;
+      if (!WM) return;
+
+      var headerInput = document.getElementById("wmHeaderTitleInput");
+      var headerReset = document.getElementById("btnResetHeaderTitle");
+      var fileInput = document.getElementById("wmTopLogoFileInput");
+      var btnReset = document.getElementById("wmTopLogoReset");
+      var statusEl = document.getElementById("wmTopLogoStatus");
+      var previewWrap = document.getElementById("wmTopLogoPreviewWrap");
+      var previewImg = document.getElementById("wmTopLogoPreview");
+      var alphaRange = document.getElementById("wmTopLogoAlphaRange");
+      var alphaVal = document.getElementById("wmTopLogoAlphaVal");
+
+      function toTransPct(alpha) {
+        return Math.round((1 - Math.max(0, Math.min(1, alpha))) * 100);
+      }
+
+      function syncHeaderUI() {
+        if (headerInput && document.activeElement !== headerInput && typeof WM.getHeaderTitle === "function") {
+          headerInput.value = WM.getHeaderTitle();
+        }
+      }
+
+      function syncAlphaUI() {
+        var alpha = typeof WM.getTopLogoAlpha === "function" ? WM.getTopLogoAlpha() : 1;
+        var pct = toTransPct(alpha);
+        if (alphaRange) alphaRange.value = String(pct);
+        if (alphaVal) alphaVal.textContent = pct + "%";
+        if (previewImg) previewImg.style.opacity = String(alpha);
+      }
+
+      function updateStatus(customMsg) {
+        var dataUrl = typeof WM.getCustomTopLogo === "function" ? WM.getCustomTopLogo() : "";
+        var hasLogo = !!dataUrl;
+        if (previewWrap && previewImg) {
+          if (hasLogo) {
+            if (previewImg.getAttribute("src") !== dataUrl) {
+              previewImg.setAttribute("src", dataUrl);
+            }
+            previewWrap.style.display = "flex";
+          } else {
+            previewImg.removeAttribute("src");
+            previewWrap.style.display = "none";
+          }
+        }
+        if (statusEl) {
+          statusEl.textContent = customMsg || (hasLogo
+            ? "✓ Logo kustom aktif dan otomatis terpasang di atas judul laporan (foto & video)."
+            : "Opsional: pilih gambar PNG/WebP/JPG (otomatis terpasang di atas judul laporan).");
+        }
+        syncAlphaUI();
+        syncHeaderUI();
+      }
+
+      function encodeScaled(img, maxDim, quality) {
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          var s = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * s));
+          h = Math.max(1, Math.round(h * s));
+        }
+        var c = document.createElement("canvas");
+        c.width = w;
+        c.height = h;
+        var ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        var url = c.toDataURL("image/webp", quality);
+        if (!url || url.indexOf("data:image/webp") !== 0) {
+          url = c.toDataURL("image/png");
+        }
+        return url;
+      }
+
+      function tryPersist(dataUrl) {
+        if (typeof WM.setCustomTopLogo === "function") WM.setCustomTopLogo(dataUrl);
+        try {
+          return window.localStorage && window.localStorage.getItem("wdh_wm_custom_top_logo_v1") === dataUrl;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      if (headerInput) {
+        headerInput.addEventListener("input", function () {
+          if (typeof WM.setHeaderTitle === "function") {
+            WM.setHeaderTitle(this.value);
+          }
+        });
+      }
+
+      if (headerReset) {
+        headerReset.addEventListener("click", function () {
+          if (typeof WM.setHeaderTitle === "function") {
+            var def = WM.setHeaderTitle("LAPORAN HARIAN");
+            if (headerInput) headerInput.value = def;
+          }
+        });
+      }
+
+      if (fileInput) {
+        fileInput.addEventListener("change", function () {
+          var file = this.files && this.files[0];
+          if (!file) return;
+          if (statusEl) statusEl.textContent = "Memproses logo...";
+          var reader = new FileReader();
+          reader.onload = function (e) {
+            var img = new Image();
+            img.onload = function () {
+              var dataUrl = encodeScaled(img, 512, 0.88);
+              var saved = tryPersist(dataUrl);
+              if (!saved) {
+                dataUrl = encodeScaled(img, 360, 0.76);
+                saved = tryPersist(dataUrl);
+              }
+              updateStatus(saved
+                ? "✓ Logo kustom berhasil disimpan & otomatis terpasang di atas judul laporan."
+                : "⚠ Logo terpasang sementara (memori browser penuh; gunakan file lebih kecil agar tersimpan permanen).");
+            };
+            img.onerror = function () {
+              if (statusEl) statusEl.textContent = "⚠ File gambar gagal dibaca. Coba format PNG/WebP/JPG lain.";
+            };
+            img.src = e.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      if (alphaRange) {
+        alphaRange.addEventListener("input", function () {
+          var pct = parseFloat(this.value || "0");
+          var opacity = 1 - (pct / 100);
+          if (typeof WM.setTopLogoAlpha === "function") WM.setTopLogoAlpha(opacity);
+          if (alphaVal) alphaVal.textContent = Math.round(pct) + "%";
+          if (previewImg) previewImg.style.opacity = String(opacity);
+        });
+      }
+
+      if (btnReset) {
+        btnReset.addEventListener("click", function () {
+          if (typeof WM.setCustomTopLogo === "function") WM.setCustomTopLogo("");
+          if (fileInput) fileInput.value = "";
+          updateStatus();
+        });
+      }
+
+      window.addEventListener("storage", function () { updateStatus(); });
+      window.addEventListener("pageshow", function () { updateStatus(); });
+      updateStatus();
+    })();
+  </script>
+
   <script>
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+      navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function () {});
     }
   </script>
 </body>
